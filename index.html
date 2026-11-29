@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-BBH8gxBnW8+iVHrAJg7xfVh87ZkvjKYESNOEzQWjqVU=' 'sha256-uriYN6ffgivSxJZOZN4SpV4lYHntvr3lYMi25x2TNTo=' 'sha256-LRUW1TyW7aNHEnGB+A4AcIwuUVxusFh0iJiyFo8RKQc=' 'sha256-EIv3+k9DiSqbYb+K1lGiBECnwIDYEj3RVZfjiJsp0l0=' 'sha256-ouGz4T8UVL7o43QSRdpv6feYxUtQTyXoaUSfpRZMFeg=' 'sha256-Ogm8WN9evIZH3c+KlMsrt/eD4j8cIl1dQYhRO/rm6SE=' 'sha256-eKPFcmINUczlQ9U8/2IOk2v7OfWA9N5xcX/6qLbX6r0=' 'sha256-3WfVe3AZhao/1qHPw6PMaOl7wKrnHZT8xHKMcID9ops=' 'sha256-syZQXiSo6GJZUaqQXoN33jlLQXMyukFGtyauhu8Z9rM=' 'sha256-GxTuwd0HmNI3KCR3MvOnFsr9gi7vUda2P/lU+7pzavs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://script.google.com https://script.googleusercontent.com https://dns.google https://cloudflare-dns.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-BBH8gxBnW8+iVHrAJg7xfVh87ZkvjKYESNOEzQWjqVU=' 'sha256-uriYN6ffgivSxJZOZN4SpV4lYHntvr3lYMi25x2TNTo=' 'sha256-LRUW1TyW7aNHEnGB+A4AcIwuUVxusFh0iJiyFo8RKQc=' 'sha256-EIv3+k9DiSqbYb+K1lGiBECnwIDYEj3RVZfjiJsp0l0=' 'sha256-ouGz4T8UVL7o43QSRdpv6feYxUtQTyXoaUSfpRZMFeg=' 'sha256-Ogm8WN9evIZH3c+KlMsrt/eD4j8cIl1dQYhRO/rm6SE=' 'sha256-eKPFcmINUczlQ9U8/2IOk2v7OfWA9N5xcX/6qLbX6r0=' 'sha256-3WfVe3AZhao/1qHPw6PMaOl7wKrnHZT8xHKMcID9ops=' 'sha256-vFQXmb7hdKz2crJ5YWwG+gFRs+txrtX7eP7S4edIOR4=' 'sha256-JWfWixabL5un9WvjCELil4jyDGm11OgnfROtPAsaoMY=' 'sha256-GxTuwd0HmNI3KCR3MvOnFsr9gi7vUda2P/lU+7pzavs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://script.google.com https://script.googleusercontent.com https://dns.google https://cloudflare-dns.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="description" content="ARZA SDN BHD QS CRM — tenders, contract BQ, pricing, procurement and projects.">
 <meta name="theme-color" content="#1f1f8a">
@@ -623,7 +623,7 @@ table.pft td:first-child{width:56%}
 <footer class="foot">
   <div class="fl"><span class="conn hidden" id="conn"><i></i><span></span></span><span class="fclock" id="fclock"></span></div>
   <div class="fc"><b>QS CRM ARZA SDN BHD</b> — Powered by <a href="https://darkwizlab.com" target="_blank" rel="noopener">Darkwiz Lab</a> 2026</div>
-  <div class="fr"><button id="btnVer" class="ver" title="What's new">v4.1.1</button></div>
+  <div class="fr"><button id="btnVer" class="ver" title="What's new">v4.2.0</button></div>
 </footer>
 
 <div class="modal hidden" id="verModal" role="dialog" aria-label="Change log"><div class="box">
@@ -2719,11 +2719,235 @@ table.pft td:first-child{width:56%}
 })(this);
 </script>
 <script>
+/*
+ * QS CRM v4.2.0 — Term contracts & work orders: Excel import templates and readers, aging, payment-request letter groups.
+ * Pure functions: data in, figures out. Works in the browser (global TermC) and in Node (module.exports).
+ * The database (crm_tcimportsor / crm_tcimportwo / crm_tcclaim) checks everything again; these only shape the rows.
+ */
+(function (root) {
+  'use strict';
+
+  var WO_STATUS = ['Received', 'Inspected', 'Quoted', 'Approved', 'In progress', 'Completed', 'Certified', 'Claimed', 'Uploaded to TAFIS', 'Paid'];
+  var WO_SIDE = ['On hold', 'Cancelled'];
+  var CATEGORIES = ['Corrective', 'Emergency', 'Routine', 'Additional works'];
+  // filter groups on the work-order list
+  var WO_GROUPS = [
+    ['open', 'Open (received to in progress, on hold)', function (w) { return rank(w.status) >= 0 && rank(w.status) <= 4 || w.status === 'On hold'; }],
+    ['late', 'Overdue vs SLA', function (w) { return !!w.late; }],
+    ['tocert', 'Completed, not certified', function (w) { return w.status === 'Completed'; }],
+    ['toclaim', 'Certified, not claimed', function (w) { return w.status === 'Certified' && !w.claim_id; }],
+    ['claimed', 'Claimed / TAFIS, not paid', function (w) { return w.status === 'Claimed' || w.status === 'Uploaded to TAFIS'; }],
+    ['paid', 'Paid', function (w) { return w.status === 'Paid'; }],
+    ['cancelled', 'Cancelled', function (w) { return w.status === 'Cancelled'; }],
+    ['', 'All', function () { return true; }]
+  ];
+  function rank(s) { return WO_STATUS.indexOf(s); }
+  function group(k) { for (var i = 0; i < WO_GROUPS.length; i++) if (WO_GROUPS[i][0] === k) return WO_GROUPS[i]; return WO_GROUPS[WO_GROUPS.length - 1]; }
+
+  // ---------- import templates: [key, header, width, required, help, aliases] ----------
+  var SOR_COLS = [
+    ['item_id', 'Item', 10, true, 'SOR item no. as in the contract (unique)', ['item no', 'item no.', 'no', 'no.', 'ref', 'code', 'sor item']],
+    ['section', 'Section', 22, false, 'Trade / section heading', ['trade', 'heading', 'bill', 'element']],
+    ['description', 'Description', 60, true, 'Description of the work item', ['desc', 'item description', 'work description']],
+    ['unit', 'Unit', 8, false, 'm2, m, no, sum, hr …', ['uom']],
+    ['rate', 'Rate (B$)', 12, false, 'Contract rate in B$ (before the contract ± %)', ['rate', 'rate b$', 'rate (bnd)', 'unit rate', 'price']],
+    ['remarks', 'Remarks', 30, false, 'Optional', ['remark', 'notes', 'note']]
+  ];
+  var WO_COLS = [
+    ['client_wo_no', 'Client WO no.', 16, false, 'The client\'s work-order no. (duplicates are skipped)', ['wo no', 'wo no.', 'work order no', 'work order no.', 'client wo', 'client wo no', 'wo number', 'job no', 'job no.']],
+    ['received_on', 'Date received', 13, true, 'Date the WO was received', ['date', 'wo date', 'received', 'date issued', 'issue date']],
+    ['location', 'Location', 28, false, 'Estate / house no. / school / block', ['house no', 'address', 'site', 'block', 'school']],
+    ['category', 'Category', 15, false, CATEGORIES.join(' / ') + ' (blank = Corrective)', ['type', 'work type']],
+    ['priority', 'Priority', 13, false, 'Exactly as in the SLA table (Set-up tab), e.g. P3 Normal', ['pri']],
+    ['description', 'Description', 50, true, 'Work description', ['desc', 'scope', 'work description', 'details']],
+    ['value', 'Value (B$)', 13, false, 'Approved value of the WO in B$ (needed from Certified)', ['amount', 'amount (b$)', 'value', 'amount b$', 'wo value', 'approved value']],
+    ['status', 'Status', 18, false, 'Received, Inspected, Quoted, Approved, In progress, Completed, Certified, Claimed (= awaiting payment), Uploaded to TAFIS, Paid, On hold, Cancelled', ['wo status', 'progress']],
+    ['completed_on', 'Completed date', 13, false, 'Date the work was completed', ['completed', 'completion date', 'date completed']],
+    ['certified_on', 'Certified date', 13, false, 'Date of the client sign-off / job completion certificate', ['certified', 'jcc date', 'sign-off date', 'signoff date']],
+    ['cert_ref', 'JCC / cert. ref', 14, false, 'Job completion certificate no. (optional)', ['jcc no', 'jcc', 'cert ref', 'certificate no']],
+    ['claim_no', 'Claim no.', 14, false, 'Claim it was claimed on (WOs with the same no. become one claim)', ['claim', 'claim ref', 'invoice no', 'invoice no.']],
+    ['claim_date', 'Claim date', 13, false, 'Date the claim was submitted', ['date claimed', 'submitted', 'claim submitted', 'invoice date']],
+    ['tafis_on', 'TAFIS date', 13, false, 'Date uploaded to TAFIS', ['tafis', 'uploaded to tafis', 'tafis upload date']],
+    ['paid_on', 'Paid date', 13, false, 'Date the payment was received', ['paid', 'payment date', 'date paid']],
+    ['remarks', 'Remarks', 30, false, 'Optional', ['remark', 'notes', 'note']]
+  ];
+  var DATE_KEYS = ['received_on', 'completed_on', 'certified_on', 'claim_date', 'tafis_on', 'paid_on'];
+
+  // sample rows (synthetic - to try the import on a trial contract; replace with the real lists)
+  var SAMPLE_SOR = [
+    ['SAMPLE-A.1', 'A Building works', 'Hack off loose plaster and re-plaster wall, 15 mm', 'm2', 18.5, 'sample'],
+    ['SAMPLE-A.2', 'A Building works', 'Supply and fix 12 mm gypsum ceiling board incl. framing', 'm2', 32, 'sample'],
+    ['SAMPLE-B.1', 'B Painting', 'Prepare and apply 2 coats emulsion paint to walls', 'm2', 6, 'sample'],
+    ['SAMPLE-C.1', 'C Plumbing', 'Replace WC flush valve complete', 'no', 85, 'sample'],
+    ['SAMPLE-C.2', 'C Plumbing', 'Clear blocked floor trap / drain', 'no', 110, 'sample'],
+    ['SAMPLE-D.1', 'D Electrical', 'Replace 2 x 18 W LED batten fitting', 'no', 95, 'sample'],
+    ['SAMPLE-E.1', 'E Daywork', 'General worker, normal hours', 'hr', 4.5, 'sample']
+  ];
+  var SAMPLE_WO = [
+    ['SAMPLE/WO/001', '2026-06-03', 'Estate A, house 12', 'Corrective', 'P3 Normal', 'Blocked kitchen drain', 220, 'Paid', '2026-06-06', '2026-06-10', 'JCC-001', 'SAMPLE/C01', '2026-07-01', '2026-07-08', '2026-09-15', 'sample'],
+    ['SAMPLE/WO/002', '2026-06-12', 'Estate A, house 7', 'Corrective', 'P3 Normal', 'Replace damaged ceiling boards, kitchen', 640, 'Uploaded to TAFIS', '2026-06-20', '2026-06-25', 'JCC-002', 'SAMPLE/C01', '2026-07-01', '2026-07-08', '', 'sample'],
+    ['SAMPLE/WO/003', '2026-07-02', 'School B, block 2', 'Emergency', 'P1 Emergency', 'Burst water pipe at toilet', 380, 'Claimed', '2026-07-02', '2026-07-05', 'JCC-003', 'SAMPLE/C02', '2026-08-01', '', '', 'sample'],
+    ['SAMPLE/WO/004', '2026-08-04', 'Estate C, house 3', 'Additional works', 'P4 Planned', 'New grab bars at bathroom (quotation)', 1250, 'Certified', '2026-08-20', '2026-08-28', 'JCC-004', '', '', '', '', 'sample'],
+    ['SAMPLE/WO/005', '2026-09-08', 'Estate A, house 21', 'Corrective', 'P2 Urgent', 'Replace LED fittings, living room', 285, 'Completed', '2026-09-10', '', '', '', '', '', '', 'sample'],
+    ['SAMPLE/WO/006', '2026-10-15', 'School B, block 1', 'Routine', 'P3 Normal', 'Repaint corridor walls', '', 'In progress', '', '', '', '', '', '', '', 'sample'],
+    ['SAMPLE/WO/007', '2026-11-02', 'Estate C, house 9', 'Corrective', 'P3 Normal', 'Leaking roof at bedroom', '', 'Received', '', '', '', '', '', '', '', 'sample']
+  ];
+
+  function norm(s) { return String(s == null ? '' : s).toLowerCase().replace(/[\s_]+/g, ' ').replace(/\s*\(\s*/g, ' (').replace(/[:*]+$/, '').trim(); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  /* a cell to YYYY-MM-DD: Date, Excel serial number, 2026-01-31, 31/01/2026 (day first, Brunei), 31-01-26, 31 Jan 2026 */
+  var MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
+  function isoDate(v) {
+    if (v == null || v === '') return '';
+    if (Object.prototype.toString.call(v) === '[object Date]') { if (isNaN(v.getTime())) return ''; return v.getFullYear() + '-' + pad(v.getMonth() + 1) + '-' + pad(v.getDate()); }
+    if (typeof v === 'number' && isFinite(v)) {
+      if (v < 20000 || v > 80000) return String(v);
+      var ms = Math.round((v - 25569) * 86400000), d = new Date(ms);
+      return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
+    }
+    var s = String(v).trim(), m;
+    if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T].*)?$/))) return ok(+m[1], +m[2], +m[3], s);
+    if ((m = s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})$/))) return ok(m[3].length === 2 ? 2000 + (+m[3]) : +m[3], +m[2], +m[1], s);
+    if ((m = s.match(/^(\d{1,2})[\s\-]+([A-Za-z]{3,9})\.?[\s\-,]+(\d{2,4})$/))) {
+      var mo = MON[m[2].toLowerCase()] || MON[m[2].slice(0, 3).toLowerCase()];
+      if (mo) return ok(m[3].length === 2 ? 2000 + (+m[3]) : +m[3], mo, +m[1], s);
+    }
+    return s;
+    function ok(y, mo, d, raw) {
+      var t = new Date(Date.UTC(y, mo - 1, d));
+      return t.getUTCFullYear() === y && t.getUTCMonth() === mo - 1 && t.getUTCDate() === d ? y + '-' + pad(mo) + '-' + pad(d) : raw;
+    }
+  }
+  function cellText(v) {
+    if (v == null) return '';
+    if (Object.prototype.toString.call(v) === '[object Date]') return isoDate(v);
+    return String(v).replace(/\s+/g, ' ').trim();
+  }
+  /* find the header row (in the first 15 rows) and map columns by header text or alias */
+  function findHeader(aoa, cols) {
+    var best = null;
+    for (var r = 0; r < Math.min(aoa.length, 15); r++) {
+      var row = aoa[r] || [], map = {}, hits = 0;
+      for (var c = 0; c < row.length; c++) {
+        var h = norm(row[c]); if (!h) continue;
+        for (var i = 0; i < cols.length; i++) {
+          var k = cols[i][0]; if (map[k] != null) continue;
+          if (h === norm(cols[i][1]) || cols[i][5].indexOf(h) >= 0 || h === k.replace(/_/g, ' ')) { map[k] = c; hits++; break; }
+        }
+      }
+      if (hits >= 2 && (!best || hits > best.hits)) best = { row: r, map: map, hits: hits };
+    }
+    return best;
+  }
+  /* rows of a sheet (array of arrays) -> import rows {row: Excel row no., key: value}; blank and SAMPLE-marked header-help rows skipped */
+  function readSheet(aoa, kind) {
+    var cols = kind === 'sor' ? SOR_COLS : WO_COLS, H = findHeader(aoa, cols);
+    if (!H) return { rows: [], missing: cols.filter(function (c) { return c[3]; }).map(function (c) { return c[1]; }), error: 'No header row found - use the template header (' + cols.map(function (c) { return c[1]; }).join(' | ') + ')' };
+    var missing = cols.filter(function (c) { return c[3] && H.map[c[0]] == null; }).map(function (c) { return c[1]; });
+    var rows = [];
+    for (var r = H.row + 1; r < aoa.length; r++) {
+      var a = aoa[r] || [], o = { row: r + 1 }, any = false;
+      cols.forEach(function (c) {
+        var i = H.map[c[0]]; if (i == null) return;
+        var v = a[i];
+        v = DATE_KEYS.indexOf(c[0]) >= 0 ? isoDate(v) : c[0] === 'rate' || c[0] === 'value' ? (typeof v === 'number' ? String(Math.round(v * 10000) / 10000) : cellText(v).replace(/^B\$\s*/i, '').replace(/,/g, '')) : cellText(v);
+        if (v !== '') any = true;
+        o[c[0]] = v;
+      });
+      if (!any) continue;
+      if (kind === 'sor' && !o.item_id && !o.rate && o.description) continue;   // section heading rows
+      rows.push(o);
+    }
+    return { rows: rows, missing: missing, header: H.row + 1, mapped: Object.keys(H.map) };
+  }
+  function template(kind) {
+    var cols = kind === 'sor' ? SOR_COLS : WO_COLS, S = kind === 'sor' ? SAMPLE_SOR : SAMPLE_WO;
+    return {
+      head: cols.map(function (c) { return c[1]; }), widths: cols.map(function (c) { return c[2]; }), rows: S.map(function (r) { return r.slice(); }),
+      help: [['Column', 'Required', 'What to put']].concat(cols.map(function (c) { return [c[1], c[3] ? 'yes' : '', c[4]]; }))
+    };
+  }
+
+  // ---------- money ----------
+  function r2(x) { return Math.round((+x || 0) * 100) / 100; }
+  function days(a, b) { return Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000); }
+  var BUCKETS = [['d0', '0–30 days', 0, 30], ['d31', '31–60 days', 31, 60], ['d61', '61–90 days', 61, 90], ['d90', 'Over 90 days', 91, 1e9]];
+  function bucketOf(n) { for (var i = 0; i < BUCKETS.length; i++) if (n >= BUCKETS[i][2] && n <= BUCKETS[i][3]) return BUCKETS[i][0]; return 'd0'; }
+  /* unpaid claims by age (from the TAFIS date, else the submission date) and by status; retention held separately */
+  function aging(claims, today) {
+    var A = { d0: 0, d31: 0, d61: 0, d90: 0, total: 0, n: 0, tafis: 0, submitted: 0, retention: 0, gross: 0, paid: 0, released: 0 };
+    (claims || []).forEach(function (c) {
+      if (c.status === 'Draft') return;
+      A.gross = r2(A.gross + (+c.gross || 0)); A.paid = r2(A.paid + (+c.paid || 0)); A.released = r2(A.released + (+c.released || 0));
+      A.retention = r2(A.retention + (+c.retention || 0) - (+c.released || 0));
+      var o = r2(c.outstanding != null ? c.outstanding : (+c.net || 0) - (+c.paid || 0)); if (o <= 0) return;
+      var from = c.tafis_on || c.submitted_on, n = from ? Math.max(days(from, today), 0) : 0, b = bucketOf(n);
+      A[b] = r2(A[b] + o); A.total = r2(A.total + o); A.n++;
+      if (c.tafis_on) A.tafis = r2(A.tafis + o); else A.submitted = r2(A.submitted + o);
+    });
+    return A;
+  }
+  /* the payment-request letter: claims uploaded to TAFIS, claims submitted (not yet uploaded), retention held - each with totals */
+  function letterGroups(claims, today) {
+    var g = { tafis: [], submitted: [], retention: [], t: { tafis: 0, submitted: 0, retention: 0, all: 0 } };
+    (claims || []).forEach(function (c) {
+      if (c.status === 'Draft') return;
+      var o = r2(c.outstanding != null ? c.outstanding : (+c.net || 0) - (+c.paid || 0)), from = c.tafis_on || c.submitted_on;
+      var row = { claim_no: c.claim_no, period: c.period, submitted_on: c.submitted_on, tafis_on: c.tafis_on, gross: +c.gross || 0, retention: +c.retention || 0, net: +c.net || 0,
+        paid: +c.paid || 0, outstanding: o, age: from ? Math.max(days(from, today), 0) : null, wo_count: c.wo_count || 0, lines: c.lines || [] };
+      if (o > 0) { (c.tafis_on ? g.tafis : g.submitted).push(row); g.t[c.tafis_on ? 'tafis' : 'submitted'] = r2(g.t[c.tafis_on ? 'tafis' : 'submitted'] + o); }
+      var held = r2((+c.retention || 0) - (+c.released || 0));
+      if (held > 0) { g.retention.push({ claim_no: c.claim_no, period: c.period, retention: held, submitted_on: c.submitted_on }); g.t.retention = r2(g.t.retention + held); }
+    });
+    var by = function (a, b) { return String(a.tafis_on || a.submitted_on || '').localeCompare(String(b.tafis_on || b.submitted_on || '')); };
+    g.tafis.sort(by); g.submitted.sort(by); g.retention.sort(function (a, b) { return String(a.period).localeCompare(String(b.period)); });
+    g.t.all = r2(g.t.tafis + g.t.submitted + g.t.retention);
+    return g;
+  }
+  /* % of the term elapsed */
+  function termElapsed(start, end, today) {
+    if (!start || !end) return null; var t = days(start, end); if (t <= 0) return null;
+    return Math.max(0, Math.min(1, days(start, today) / t));
+  }
+  /* claimed / paid totals for the dashboard */
+  function totals(wos, claims) {
+    var T = { open: 0, late: 0, tocert: 0, toclaim: 0, toclaimValue: 0, claimed: 0, value: 0 };
+    (wos || []).forEach(function (w) {
+      if (group('open')[2](w)) T.open++;
+      if (w.late) T.late++;
+      if (w.status === 'Completed') T.tocert++;
+      if (w.status === 'Certified' && !w.claim_id) { T.toclaim++; if (w.money) T.toclaimValue = r2(T.toclaimValue + (+w.money.value || 0)); }
+      if (w.status === 'Claimed' || w.status === 'Uploaded to TAFIS') T.claimed++;
+    });
+    (claims || []).forEach(function (c) { if (c.status !== 'Draft') T.value = r2(T.value + (+c.gross || 0)); });
+    return T;
+  }
+
+  var api = { WO_STATUS: WO_STATUS, WO_SIDE: WO_SIDE, CATEGORIES: CATEGORIES, WO_GROUPS: WO_GROUPS, SOR_COLS: SOR_COLS, WO_COLS: WO_COLS, BUCKETS: BUCKETS,
+    rank: rank, group: group, isoDate: isoDate, findHeader: findHeader, readSheet: readSheet, template: template, aging: aging, letterGroups: letterGroups,
+    termElapsed: termElapsed, totals: totals, days: days };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.TermC = api;
+})(this);
+</script>
+<script>
 (function(){
 'use strict';
 /* ---------- version & user ---------- */
-var APP = { name:'ARZA QS CRM SYSTEM', version:'4.1.1', user:'Gemz' };
+var APP = { name:'ARZA QS CRM SYSTEM', version:'4.2.0', user:'Gemz' };
 var CHANGELOG = [
+  { v:'4.2.0', date:'29 Nov 2026', items:[
+    'Projects › term contracts: a term-contract project now has the tabs Overview, Work orders, Claims, Schedule of rates and Set-up.',
+    'Work orders: client WO no. (duplicates refused), ARZA WO no. (P02-WO-0001 …), date received, location, category, priority, engineer. The SLA dates (response, completion) come from the priority; overdue work orders are flagged.',
+    'Work-order status: Received \u2192 Inspected \u2192 Quoted \u2192 Approved \u2192 In progress \u2192 Completed \u2192 Certified \u2192 Claimed \u2192 Uploaded to TAFIS \u2192 Paid, with On hold and Cancelled. Engineers move a WO up to Completed and add photos; QS certifies it (JCC ref); the claim steps follow the monthly claim.',
+    'Values: SOR lines (qty \u00d7 contract rate, \u00b1 the contract %) or a quotation, approved value and LPO ref. Project engineers never see an amount.',
+    'Schedule of rates: import from Excel (SOR template), search, contract \u00b1 % shown. Set-up: SOR basis, payment terms, SLA table (priority \u2192 hours / days), recurring monthly items.',
+    'Monthly claims: a draft takes every certified, unclaimed WO and that month\u2019s recurring items; add or remove lines; retention by the contract % up to its limit (or set by hand); submit, TAFIS upload date, part payments, retention release.',
+    'Collections: outstanding by age (0\u201330, 31\u201360, 61\u201390, over 90 days), retention held, certified not claimed, claimed to date vs the ceiling and % of the term elapsed. Payment-request letter (PDF on the letterhead) with the unpaid claims by status and an annex of their work orders.',
+    'Import of existing work-order lists (template or the client\u2019s own headings): preview first, duplicates on the client WO no. skipped, claims built from the Claim no. / TAFIS / Paid columns. Templates come with SAMPLE rows; the admin can clear a trial import.',
+    'Bell: work orders overdue vs SLA, completed WOs to certify, certified WOs not claimed, claims unpaid over 60 days, a monthly claim not made yet.',
+    'Apps Script: Code.gs v4.2.0 adds the work-order photo upload (paste it and deploy a new version). Until then photos can be added as links.'
+  ]},
   { v:'4.1.1', date:'27 Nov 2026', items:[
     'Security: the Excel library is updated to SheetJS 0.20.3. Version 0.18.5 could be misused by a specially crafted Excel file (prototype pollution, CVE-2023-30533, and a slow-parsing flaw, CVE-2024-22363).',
     'Security: a Content Security Policy now allows only this site\u2019s own scripts and connections to Supabase, the Google Drive file service and the DNS check. Injected scripts and connections to other sites are blocked.',
@@ -4519,13 +4743,20 @@ function notifLoad(){
   var q=function(p){ return p.catch(function(){ return null; }); };
   var no=Promise.resolve(null), cr=can('rfq');   // v4.0.0: each source only for the roles that may read it
   return Promise.all([q(can('dash')?dashGet():no), q(cr?rfGet():no), q(!cr?no:PR.data?Promise.resolve(PR.data):prLoad()), q(PR.set?Promise.resolve(PR.set):setsLoad()), q(can('rates')?api('rateProps',{status:'Proposed'}):no),
-      q(can('project')?pjGet():no)]).then(function(x){
+      q(can('project')?pjGet():no), q(can('project')?api('tcAlerts'):no)]).then(function(x){
     var D=x[0]||{}, k=D.kpi||{}, L=x[1], pd=x[2], st=x[3]||{}, rp=x[4], PJL=x[5], it=[], w=canWrite('tender'), pl=function(n,a,b){ return n+' '+(n===1?a:b); };
     var add=function(lv,t,sub,go){ it.push({lv:lv,t:t,sub:sub,go:go}); };
     // v4.1.0: projects past the revised completion date; on hold for more than 30 days
     if(PJL) (PJL.projects||[]).forEach(function(p){
       if(p.days_left!=null&&p.days_left<0&&p.status!=='On hold') add('warn', p.arza_no+' is '+pl(-p.days_left,'day','days')+' past its completion date', (p.title||'')+' — record an EOT or mark it completed', 'proj:'+p.arza_no);
       if(p.status==='On hold'&&p.hold_days_total>30) add('info', p.arza_no+' has been on hold for '+p.hold_days_total+' days', (p.hold_reason||'')+': '+(p.hold_note||''), 'proj:'+p.arza_no); });
+    // v4.2.0: term contracts - WOs overdue vs SLA, to certify, to claim; claims unpaid > 60 days; a month's claim not made
+    (x[6]||[]).forEach(function(a){ var no=a.arza_no;
+      if(+a.overdue) add('warn', no+': '+pl(+a.overdue,'work order is','work orders are')+' overdue vs SLA', (a.title||'')+(+a.mine_overdue?' — '+a.mine_overdue+' of them yours':''), 'tc:'+no+':wo');
+      if(+a.not_certified&&a.money) add('info', no+': '+pl(+a.not_certified,'completed work order','completed work orders')+' to certify', 'Get the client sign-off (JCC), then certify', 'tc:'+no+':wo');
+      if(+a.not_claimed) add('info', no+': '+pl(+a.not_claimed,'certified work order','certified work orders')+' not claimed (B$ '+money(a.not_claimed_value)+')', 'Put them on the monthly claim', 'tc:'+no+':claims');
+      if(+a.unpaid60) add('warn', no+': '+pl(+a.unpaid60,'claim','claims')+' unpaid for over 60 days', 'Outstanding B$ '+money(a.outstanding)+' — print the payment-request letter', 'tc:'+no+':claims');
+      if(a.month_unclaimed) add('info', no+': the '+a.month_unclaimed+' monthly claim is not made yet', 'Its recurring items are waiting', 'tc:'+no+':claims'); });
     // tenders
     if(+k.overdue) add('warn', pl(+k.overdue,'open tender is','open tenders are')+' past the closing date', w?'Set the status: Submitted, No bid, Cancelled …':'Status not updated yet', 'tenders');
     (D.closing||[]).forEach(function(t){ var d=Procure.daysBetween(today(), String(t.closing_date||'').slice(0,10)); if(t.status!=='Submitted'&&d>=0&&d<=7)
@@ -4576,6 +4807,7 @@ function notifGo(g){
   else if(g.indexOf('tender:')===0){ showView('tenders'); openDrawer(g.slice(7)); }
   else if(g.indexOf('rfq:')===0){ RF.no=g.slice(4); showView('rfq'); }
   else if(g.indexOf('proj:')===0) pjGo(g.slice(5));
+  else if(g.indexOf('tc:')===0){ var gp=g.split(':'); TC.d=null; pjGo(gp[1], gp[2]); }
   else showView(g);
 }
 function renderDash(){
@@ -6164,7 +6396,7 @@ function pjChip(s){ var c={'For implementation':'st-Pending','Ongoing':'st-Submi
 function pjDue(p){ if(p.days_left==null) return p.revised_due?esc(fmtDate(p.revised_due)):'<span class="sub2">no completion date</span>';
   var d=+p.days_left; return esc(fmtDate(p.revised_due))+'<div class="sub2 '+(d<0?'neg':d<=30?'':'')+'">'+(d<0?(-d)+' days overdue':d===0?'due today':d+' days left')+(+p.eot_days?' · EOT '+p.eot_days+' d':'')+'</div>'; }
 function pjPm(p){ return (p.members||[]).filter(function(m){ return m.proj_role==='pm'; }).map(function(m){ return esc(m.name); }).join(', '); }
-function pjGo(no){ PJ.no=no; showView('project'); }
+function pjGo(no, tab){ if(no!==PJ.no) TC.tab=tab||'overview'; else if(tab) TC.tab=tab; PJ.no=no; showView('project'); }
 function renderProjects(){
   var el=$('vPJ'); if(needLive(el,'Projects')) return;
   el.innerHTML='<div class="bar"><div><h2>Projects</h2><div class="scope">Won tenders become projects automatically (same T-number); existing jobs and term contracts added here get P-numbers. '+
@@ -6199,7 +6431,7 @@ function pjDraw(){
 }
 function pjAddDlg(ty){
   var tc=ty==='Term contract';
-  pmodal(tc?'Add term contract':'Add existing project','<div class="note">'+(tc?'For maintenance / FM / work-order contracts (schedule of rates, work orders and monthly claims come with v4.2).':'For a job that never came through the Tenders tab (existing contract or direct award). The contract BQ can be imported afterwards (Rationalized BQ › Import revision).')+
+  pmodal(tc?'Add term contract':'Add existing project','<div class="note">'+(tc?'For maintenance / FM / work-order contracts: schedule of rates, work orders with SLA, recurring monthly items and monthly claims (tabs on the project page).':'For a job that never came through the Tenders tab (existing contract or direct award). The contract BQ can be imported afterwards (Rationalized BQ › Import revision).')+
       ' It gets the next P-number.</div><div class="form">'+
     '<div class="f full"><label for="paT">Title</label><input id="paT" maxlength="300"></div>'+
     '<div class="f"><label for="paC">Client</label><input id="paC" placeholder="e.g. Ministry of Education"></div><div class="f"><label for="paG">Client group</label><select id="paG"><option></option>'+L('client_group').map(function(g){ return '<option>'+esc(g)+'</option>'; }).join('')+'</select></div>'+
@@ -6236,12 +6468,13 @@ function pjPage(){
     if(D.is_admin&&(st==='Archived'||st==='Cancelled')) btns.push('<button class="btn" data-to="restore">Restore</button>');
     if(D.is_admin&&st!=='Cancelled'&&st!=='Archived') btns.push('<button class="btn" data-to="Cancelled">Cancel project</button>'); }
   el.innerHTML='<div class="bar"><div><div class="scope"><a href="#" id="ppBack">Projects</a> ›</div><h2>'+esc(p.arza_no)+' — '+esc(p.title||'')+'</h2>'+
-      '<div class="scope">'+pjChip(st)+' '+esc(p.ptype)+' · '+esc(p.client||'')+(p.contract_no?' · '+esc(p.contract_no):'')+(p.origin!=='Tender'?' · '+esc(p.origin):'')+'</div></div>'+
+      '<div class="scope">'+pjChip(st)+' '+esc(p.ptype)+' · '+esc(p.client||'')+(p.contract_no?' · '+esc(p.contract_no):'')+(p.origin!=='Tender'&&p.origin!==p.ptype?' · '+esc(p.origin):'')+'</div></div>'+
       '<div class="fl"><select id="ppSw" title="Switch project" style="max-width:260px">'+others.map(function(o){ return '<option value="'+esc(o.arza_no)+'"'+(o.arza_no===p.arza_no?' selected':'')+'>'+esc(o.arza_no+' '+(o.title||'').slice(0,40))+'</option>'; }).join('')+'</select></div></div>'+
     (btns.length?'<div class="bar">'+btns.join('')+'</div>':'')+
+    (tc?tcTabs():'')+(tc&&TC.tab!=='overview'?'<div id="tcBody"></div>':'')+
     (st==='On hold'?'<div class="note w">On hold since '+dt(p.hold_since)+' — '+esc(p.hold_reason||'')+': '+esc(p.hold_note||'')+' ('+p.hold_days_total+' days so far)</div>':'')+
     (st==='Completed'?'<div class="note">'+(p.dlp_end?'Warranty (DLP) until '+dt(p.dlp_end)+'. ':'Warranty period not set. ')+(p.final_paid_on?'Final payment received '+dt(p.final_paid_on)+'.':'Final payment not recorded yet.')+' The project is archived automatically when both are done.</div>':'')+
-    '<div class="grid2"><div class="card"><h3>'+(tc?'Term contract':'Contract')+'</h3><table style="width:100%;font-size:13px">'+
+    (tc&&TC.tab!=='overview'?'':'<div class="grid2"><div class="card"><h3>'+(tc?'Term contract':'Contract')+'</h3><table style="width:100%;font-size:13px">'+
       kv('Project no.',esc(p.arza_no)+(p.arza_no.charAt(0)==='T'?' <span class="sub2">(from the tender)</span>':' <span class="sub2">(added by hand)</span>'))+kv('Contract no. / ref',esc(p.contract_no||p.tender_ref||''))+
       kv('Client',esc(p.client||''))+kv('Location',esc(p.location||''))+kv('LOA / award',dt(p.loa_date))+kv('Site possession',dt(p.possession_date))+
       kv(tc?'Start of term':'Commencement',dt(p.commencement_date))+kv(tc?'End of term':'Completion date',dt(p.completion_due))+kv('EOT granted',+p.eot_days?p.eot_days+' days':'')+
@@ -6256,16 +6489,17 @@ function pjPage(){
         :'<div class="n">No one assigned yet.'+(mg?' Project managers and engineers only see and change the projects they are on.':'')+'</div>')+(mg?'<button class="btn sm" id="ppTeam" style="margin-top:6px">Edit team</button>':'')+'</div>'+
       '<div class="card"><h3>Status history</h3>'+(D.log||[]).map(function(l){ return '<div style="padding:5px 0;border-bottom:1px solid var(--line);font-size:12.5px">'+(l.from&&l.from!==l.to?pjChip(l.from)+' → ':'')+pjChip(l.to)+
         ' <span class="sub2">'+esc(fmtDate(l.date))+' · '+esc(l.by||'')+'</span>'+(l.reason?'<div><b>'+esc(l.reason)+'</b></div>':'')+(l.note?'<div class="sub2">'+esc(l.note)+'</div>':'')+'</div>'; }).join('')+'</div>'+
-      '<div class="card"><h3>Coming next</h3><div class="n">'+(tc?'v4.2: schedule of rates, work orders with SLA, monthly claims, TAFIS / retention and aging, payment-request letter.':'v4.3: programme and daily progress · v4.4: quantities, manpower, materials · v4.5: VOs, progress claims, budget vs actual, final account.')+'</div></div>'+
-    '</div></div>';
+      (tc?'<div class="card" id="tcSum"><h3>Work orders</h3><div class="empty"><span class="spin"></span></div></div>':'<div class="card"><h3>Coming next</h3><div class="n">v4.3: programme and daily progress · v4.4: quantities, manpower, materials · v4.5: VOs, progress claims, budget vs actual, final account.</div></div>')+
+    '</div></div>');
   $('ppBack').onclick=function(e){ e.preventDefault(); showView('projects'); };
   $('ppSw').onchange=function(){ pjGo(this.value); };
   if($('ppTender')){ $('ppTender').onclick=function(e){ e.preventDefault(); showView('tenders'); openDrawer(p.arza_no); }; $('ppRev').onclick=function(e){ e.preventDefault(); RV.no=p.arza_no; RV.sel=''; showView('rev'); }; }
   if($('ppEdit')) $('ppEdit').onclick=pjEditDlg;
   if($('ppTeam')) $('ppTeam').onclick=pjTeamDlg;
   el.querySelectorAll('[data-to]').forEach(function(b){ b.onclick=function(){ pjStatusDlg(b.dataset.to); }; });
+  if(tc){ if(TC.tab==='overview') tcSummaryCard($('tcSum')); tcDraw(); }   // v4.2.0
 }
-function pjSaved(p){ PJ.p.project=p; PJ.list=null; closeModal(); pjPage(); notifLoad(); }
+function pjSaved(p){ PJ.p.project=p; PJ.list=null; TC.d=null; closeModal(); pjPage(); notifLoad(); }
 function pjEditDlg(){
   var p=PJ.p.project, M=p.money, tc=p.ptype==='Term contract', hand=p.arza_no.charAt(0)==='P', v=function(x){ return esc(x==null?'':x); };
   pmodal('Edit '+p.arza_no,'<div class="form">'+
@@ -6328,6 +6562,415 @@ function pjDashCard(host, mine){
         :'<div class="n">You are not on any active project yet — ask the project manager or QS to add you to the team.</div>'):'')+'</div>';
     host.onclick=function(e){ var tr=e.target.closest('tr[data-no]'); if(tr){ pjGo(tr.dataset.no); return; } var k=e.target.closest('[data-go]'); if(k) showView(k.dataset.go); };
   }).catch(function(){ host.innerHTML=''; });
+}
+
+/* ---------- v4.2.0: Term contracts & work orders (crm_tc, crm_wo, crm_savewo, crm_wostatus, crm_tcclaim, imports) ----------
+   Tabs on a term-contract project page: Overview · Work orders · Claims · Schedule of rates · Set-up.
+   Project engineers get no amounts at all (the database leaves them out); claims, SOR and recurring items need project.money,
+   certifying and every claim / payment step need project.claim (QS / admin). TermC (src/termc.js) reads the Excel files. */
+var TC={ no:null, d:null, tab:'overview', f:{g:'open', cat:'', q:''}, cf:{st:''} };
+var TC_TABS=[['overview','Overview'],['wo','Work orders'],['claims','Claims','money'],['sor','Schedule of rates','money'],['setup','Set-up']];
+function tcChip(s){ var c={'Received':'st-Prospect','Inspected':'st-Pricing','Quoted':'st-Pricing','Approved':'st-Pending','In progress':'st-Submitted','Completed':'st-Submitted','Certified':'st-Won',
+    'Claimed':'st-Won','Uploaded to TAFIS':'st-Won','Paid':'st-Cancelled','On hold':'st-Pricing','Cancelled':'st-Lost','Draft':'st-Prospect','Submitted':'st-Pending','Part paid':'st-Submitted'}[s]||'st-none';
+  return '<span class="chip '+c+'">'+esc(s||'')+'</span>'; }
+function tcB(x){ return x==null||x===''?'—':'B$ '+money(x); }
+function tcLoad(force){ var no=PJ.no; if(!force&&TC.d&&TC.no===no) return Promise.resolve(TC.d);
+  return api('tc',{arza_no:no}).then(function(d){ TC.d=d; TC.no=no; return d; }); }
+function tcTabs(){ var M=TC.d?TC.d.can.money:!!(PJ.p&&PJ.p.can_money);
+  return '<div class="tabs" id="tcTabs">'+TC_TABS.filter(function(t){ return !t[2]||M; }).map(function(t){ return '<a href="#" data-tct="'+t[0]+'"'+(TC.tab===t[0]?' class="on"':'')+'>'+esc(t[1])+'</a>'; }).join('')+'</div>'; }
+function tcOpen(no, tab){ pjGo(no, tab||'overview'); }
+/* draw the selected tab into #tcBody (the project page calls this for term contracts) */
+function tcDraw(){
+  var tabs=$('tcTabs'); if(tabs) tabs.onclick=function(e){ var a=e.target.closest('[data-tct]'); if(!a) return; e.preventDefault(); TC.tab=a.dataset.tct; pjPage(); };
+  var el=$('tcBody'); if(!el||TC.tab==='overview') return;
+  el.innerHTML='<div class="empty"><span class="spin"></span> Loading…</div>';
+  tcLoad().then(function(){ if(!$('tcBody')) return; ({wo:tcWoTab, claims:tcClaimTab, sor:tcSorTab, setup:tcSetupTab}[TC.tab]||tcWoTab)($('tcBody')); })
+    .catch(function(e){ el.innerHTML='<div class="note w">'+esc(e.message)+(/crm_tc|does not exist|schema cache/i.test(e.message)?' — the v4.2 database update has not run yet.':'')+'</div>'; });
+}
+/* overview card on the Overview tab */
+function tcSummaryCard(host){
+  if(!host) return;
+  tcLoad().then(function(d){ var T=TermC.totals(d.wos, d.claims), A=TermC.aging(d.claims, d.today), M=d.can.money, el=TermC.termElapsed(d.project.start, d.project.end, d.today);
+    host.innerHTML='<h3>Work orders'+(M?' & collections':'')+'</h3>'+kpiRow([['Open WOs',T.open,'received to in progress','wo'],['Overdue vs SLA',T.late,'completion date passed','wo'],['To certify',T.tocert,'completed, no sign-off yet','wo']]
+        .concat(M?[['To claim',T.toclaim,tcB(T.toclaimValue)+' certified','wo'],['Outstanding',tcB(A.total),A.n+' claims unpaid','claims'],['Retention held',tcB(A.retention),'released after the term / DLP','claims']]:[]))+
+      '<div class="n" style="margin-top:6px">'+(el!=null?'Term elapsed: '+Math.round(el*100)+'%. ':'')+(M&&d.terms.ceiling?'Claimed to date '+tcB(T.value)+' of the ceiling '+tcB(d.terms.ceiling)+' ('+Math.round(T.value/d.terms.ceiling*100)+'%). ':'')+
+        (d.sor_n?d.sor_n+' SOR items. ':'No schedule of rates yet. ')+'</div>';
+    host.onclick=function(e){ var k=e.target.closest('[data-go]'); if(k){ TC.tab=k.dataset.go; pjPage(); } };
+  }).catch(function(e){ host.innerHTML='<h3>Work orders</h3><div class="n">'+esc(e.message)+'</div>'; });
+}
+
+/* ----- Work orders tab ----- */
+function tcWoTab(el){
+  var d=TC.d, C=d.can, M=C.money, f=TC.f, T=TermC.totals(d.wos, d.claims);
+  el.innerHTML=kpiRow([['Open',T.open,'received to in progress, on hold'],['Overdue vs SLA',T.late,'past the completion date'],['Completed, not certified',T.tocert,'get the client sign-off'],
+      ['Certified, not claimed',T.toclaim,M?tcB(T.toclaimValue):'goes on the next claim'],['Claimed, not paid',T.claimed,'see Claims']])+
+    '<div class="bar"><select id="woG">'+TermC.WO_GROUPS.map(function(g){ return '<option value="'+g[0]+'"'+(f.g===g[0]?' selected':'')+'>'+esc(g[1])+'</option>'; }).join('')+'</select>'+
+      '<select id="woC"><option value="">All categories</option>'+TermC.CATEGORIES.map(function(c){ return '<option'+(f.cat===c?' selected':'')+'>'+c+'</option>'; }).join('')+'</select>'+
+      '<input id="woQ" type="search" placeholder="Search WO no., client no., location, description" value="'+esc(f.q)+'" style="flex:1 1 220px;min-width:0"><span class="count" id="woN"></span>'+
+      '<span style="flex:1"></span>'+(C.write?'<button class="btn pri" id="woNew">+ New work order</button>':'')+
+      (C.claim?'<button class="btn" id="woImp">Import WO list…</button><button class="btn" id="woTpl">WO list template</button>':'')+'<button class="btn" id="woX">Export Excel</button></div>'+
+    '<div id="woList"></div>';
+  var draw=function(){ var q=f.q.trim().toLowerCase(), g=TermC.group(f.g)[2];
+    var W=d.wos.filter(function(w){ return g(w)&&(!f.cat||w.category===f.cat)&&(!q||[w.wo_no,w.client_wo_no,w.location,w.description,w.claim_no,w.engineer].join(' ').toLowerCase().indexOf(q)>=0); });
+    $('woN').textContent=W.length+' of '+d.wos.length;
+    $('woList').innerHTML=W.length?'<div class="tbl"><table class="mini"><thead><tr><th>WO</th><th>Received</th><th>Location / description</th><th>Category</th><th>Engineer</th><th>SLA due</th><th>Status</th>'+(M?'<th class="r">Value (B$)</th>':'')+'</tr></thead><tbody>'+
+      W.map(function(w){ return '<tr data-wo="'+w.id+'"><td class="no">'+esc(w.wo_no)+(w.client_wo_no?'<div class="sub2">'+esc(w.client_wo_no)+'</div>':'')+'</td><td>'+esc(fmtDate(w.received_on))+'</td>'+
+        '<td class="dsc"><b>'+esc(w.location||'')+'</b><div>'+esc(w.description||'')+'</div></td><td>'+esc(w.category)+(w.priority?'<div class="sub2">'+esc(w.priority)+'</div>':'')+'</td>'+
+        '<td>'+esc(w.engineer||'')+'</td><td>'+(w.complete_due?esc(fmtDate(w.complete_due)):'<span class="sub2">no SLA</span>')+(w.late?'<div class="sub2 neg">'+w.days_late+' d overdue</div>':w.resp_late?'<div class="sub2 neg">response overdue</div>':'')+'</td>'+
+        '<td>'+tcChip(w.status)+(w.claim_no?'<div class="sub2">'+esc(w.claim_no)+'</div>':'')+(w.photos?'<div class="sub2">'+w.photos+' photo'+(w.photos>1?'s':'')+'</div>':'')+'</td>'+
+        (M?'<td class="r num">'+(w.money&&w.money.value!=null?money(w.money.value):'<span class="sub2">—</span>')+'</td>':'')+'</tr>'; }).join('')+'</tbody></table></div>'
+      :'<div class="empty">'+(d.wos.length?'No work order matches.':'No work orders yet.'+(C.write?' Add one, or import the existing list (WO list template).':''))+'</div>'; };
+  draw();
+  $('woG').onchange=function(){ f.g=this.value; draw(); }; $('woC').onchange=function(){ f.cat=this.value; draw(); }; $('woQ').oninput=function(){ f.q=this.value; draw(); };
+  $('woList').onclick=function(e){ var tr=e.target.closest('tr[data-wo]'); if(tr) tcWoDlg(+tr.dataset.wo); };
+  if($('woNew')) $('woNew').onclick=function(){ tcWoEdit(null); };
+  if($('woImp')) $('woImp').onclick=function(){ tcImportDlg('wo'); };
+  if($('woTpl')) $('woTpl').onclick=function(){ tcTemplate('wo'); };
+  $('woX').onclick=function(){ if(!xlsxReady()) return; tcWoExport(); };
+}
+function tcWoExport(){
+  var d=TC.d, M=d.can.money;
+  xlsxFrom([{ name:'Work orders', cols:[16,16,12,28,50,15,13,18,12,12,12,14,12,16],
+    aoa:[['ARZA WO no.','Client WO no.','Date received','Location','Description','Category','Priority','Status','SLA due','Completed','Certified','Claim no.'].concat(M?['Value (B$)']:[]).concat(['Engineer'])]
+      .concat(d.wos.map(function(w){ return [w.wo_no,w.client_wo_no||'',w.received_on||'',w.location||'',w.description||'',w.category||'',w.priority||'',w.status,w.complete_due||'',w.completed_on||'',w.certified_on||'',w.claim_no||'']
+        .concat(M?[w.money&&w.money.value!=null?+w.money.value:'']:[]).concat([w.engineer||'']); })) }], PJ.no+' work orders '+today()+'.xlsx');
+}
+/* new / edit the details */
+function tcWoEdit(w){
+  var d=TC.d, v=function(x){ return esc(x==null?'':x); }, nw=!w;
+  pmodal(nw?'New work order — '+PJ.no:'Edit '+w.wo_no,'<div class="form">'+
+    '<div class="f"><label for="weN">Client WO no.</label><input id="weN" value="'+v(w&&w.client_wo_no)+'" placeholder="as on the client\'s work order"></div>'+
+    '<div class="f"><label for="weD">Date / time received</label><input id="weD" type="datetime-local" value="'+v(w&&w.received_at?String(w.received_at).replace(' ','T').slice(0,16):today()+'T08:00')+'"></div>'+
+    '<div class="f full"><label for="weL">Location <span class="hint">estate / house no. / school / block</span></label><input id="weL" value="'+v(w&&w.location)+'"></div>'+
+    '<div class="f full"><label for="weS">Description</label><textarea id="weS" rows="3">'+v(w&&w.description)+'</textarea></div>'+
+    '<div class="f"><label for="weC">Category</label><select id="weC">'+TermC.CATEGORIES.map(function(c){ return '<option'+((w&&w.category||'Corrective')===c?' selected':'')+'>'+c+'</option>'; }).join('')+'</select></div>'+
+    '<div class="f"><label for="weP">Priority <span class="hint">sets the SLA dates</span></label><select id="weP"><option value="">(none)</option>'+d.sla.map(function(s){ return '<option'+(w&&w.priority===s.priority?' selected':'')+'>'+esc(s.priority)+'</option>'; }).join('')+'</select></div>'+
+    '<div class="f"><label for="weE">Engineer</label><select id="weE"><option value="">(not assigned)</option>'+d.engineers.map(function(u){ return '<option value="'+esc(u.id)+'"'+(w&&w.engineer_id===u.id?' selected':'')+'>'+esc(u.name)+'</option>'; }).join('')+'</select></div>'+
+    '<div class="f full"><label for="weNt">Notes</label><input id="weNt" value="'+v(w&&w.notes)+'"></div></div>'+
+    '<div class="n">'+d.sla.map(function(s){ return '<b>'+esc(s.priority)+'</b>: respond '+(s.response_hours!=null?s.response_hours+' h':'—')+', complete '+(s.complete_days!=null?s.complete_days+' days':'—'); }).join(' · ')+'</div>',
+    '<button class="btn" id="weX">Cancel</button><button class="btn pri" id="weGo">'+(nw?'Record work order':'Save')+'</button>');
+  $('weX').onclick=function(){ if(nw) closeModal(); else tcWoDlg(w.id); };
+  $('weGo').onclick=function(){ var b=this; busy(b,true);
+    api('saveWo',{id:w?w.id:'', arza_no:PJ.no, fields:{client_wo_no:$('weN').value.trim(), received_at:$('weD').value.replace('T',' '), location:$('weL').value.trim(), description:$('weS').value.trim(),
+      category:$('weC').value, priority:$('weP').value, engineer_id:$('weE').value, notes:$('weNt').value.trim()}})
+      .then(function(r){ toast(r.wo_no+(nw?' recorded':' saved')); TC.d=null; return tcLoad(true).then(function(){ tcDraw(); tcWoDlg(r.id); }); }).catch(function(e){ busy(b,false); fail(e); }); };
+}
+/* one work order: details, value, status, photos, history */
+function tcWoDlg(id){
+  modal('Work order','<div class="empty"><span class="spin"></span></div>','');
+  $('impModal').querySelector('.box').classList.add('xwide');
+  api('wo',{id:id}).then(function(w){
+    var d=TC.d, C=d.can, rk=TermC.rank(w.status), M=w.money, open=rk>=0&&rk<=5, mv=C.write&&open&&w.status!=='On hold';
+    var kv=function(k,x){ return '<tr><td style="color:var(--ink3);width:38%;padding:3px 8px 3px 0">'+esc(k)+'</td><td>'+(x==null||x===''?'<span class="sub2">—</span>':x)+'</td></tr>'; }, dt=function(x){ return x?esc(fmtDate(x)):''; };
+    var acts=[];
+    if(mv) acts.push('<div class="fl" style="gap:6px;flex-wrap:wrap"><select id="wsTo">'+TermC.WO_STATUS.slice(0,6).filter(function(s){ return s!==w.status; }).map(function(s){ return '<option'+(TermC.rank(s)===rk+1?' selected':'')+'>'+s+'</option>'; }).join('')+'</select>'+
+      '<input id="wsD" type="date" value="'+today()+'" max="'+today()+'" style="width:auto"><button class="btn pri" id="wsGo">Update status</button><button class="btn" id="wsHold">Put on hold</button></div>');
+    if(C.write&&w.status==='On hold') acts.push('<button class="btn pri" id="wsRes">Resume</button>');
+    if(C.claim&&w.status==='Completed') acts.push('<div class="fl" style="gap:6px;flex-wrap:wrap"><input id="wcD" type="date" value="'+today()+'" max="'+today()+'" style="width:auto"><input id="wcR" placeholder="JCC / sign-off ref" style="width:160px"><button class="btn pri" id="wcGo">Certify</button></div>');
+    if(C.claim&&w.status==='Certified'&&!w.claim_id) acts.push('<button class="btn" id="wsUnc">Back to Completed</button>');
+    if((C.manage||C.claim)&&C.write&&rk<6&&w.status!=='Cancelled') acts.push('<button class="btn" id="wsCan">Cancel WO</button>');
+    if((C.manage||C.claim)&&C.write&&w.status==='Cancelled') acts.push('<button class="btn" id="wsReo">Reopen</button>');
+    var valEd=C.value&&rk<6&&w.status!=='Cancelled';
+    var lines=w.lines||[];
+    var body='<div class="grid2"><div><table style="width:100%;font-size:13px">'+kv('ARZA WO no.',esc(w.wo_no))+kv('Client WO no.',esc(w.client_wo_no||''))+kv('Received',esc(fmtDate(w.received_at)))+kv('Location',esc(w.location||''))+
+        kv('Description',esc(w.description||''))+kv('Category / priority',esc([w.category,w.priority].filter(Boolean).join(' · ')))+kv('Engineer',esc(w.engineer||''))+
+        kv('Response due',w.response_due?esc(fmtDate(w.response_due))+(w.resp_late?' <span class="neg">overdue</span>':''):'')+kv('Completion due (SLA)',w.complete_due?dt(w.complete_due)+(w.days_late?' <span class="neg">'+w.days_late+' days late</span>':''):'')+
+        kv('Inspected',dt(w.inspected_on))+kv('Approved',dt(w.approved_on))+kv('Started',dt(w.started_on))+kv('Completed',dt(w.completed_on))+kv('Certified',dt(w.certified_on)+(w.cert_ref?' · '+esc(w.cert_ref):''))+
+        kv('Claim',esc(w.claim_no||''))+(w.status==='On hold'?kv('On hold',esc(w.hold_note||'')):'')+(w.status==='Cancelled'?kv('Cancelled',esc(w.cancel_note||'')):'')+kv('Notes',esc(w.notes||''))+'</table>'+
+        (C.write&&(rk<6||true)?'<button class="btn sm" id="wEd" style="margin-top:6px">'+(rk>=6?'Edit notes':'Edit details')+'</button>':'')+'</div>'+
+      '<div>'+(acts.length?'<div class="card"><h3>Status '+tcChip(w.status)+'</h3>'+acts.join('<div style="height:6px"></div>')+'<div class="n" style="margin-top:6px">'+
+          (C.claim?'Certified needs the value and the client sign-off; Claimed, TAFIS and Paid follow the monthly claim.':'Engineers move the WO up to Completed. QS certifies it and puts it on the monthly claim.')+'</div></div>'
+          :'<div class="card"><h3>Status '+tcChip(w.status)+'</h3><div class="n">'+(rk>=7?'Follows claim '+esc(w.claim_no||'')+' (Claims tab).':'')+'</div></div>')+
+        (M?'<div class="card"><h3>Value</h3>'+(valEd?
+            '<div class="fl" style="gap:10px"><label><input type="radio" name="wvB" value="SOR"'+(M.basis!=='Quotation'?' checked':'')+' style="width:auto"> SOR lines</label><label><input type="radio" name="wvB" value="Quotation"'+(M.basis==='Quotation'?' checked':'')+' style="width:auto"> Quotation (non-SOR)</label></div>'+
+            '<div id="wvSor"><div class="tbl"><table class="mini" id="wvL"><thead><tr><th>Item</th><th>Description</th><th>Unit</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th><th></th></tr></thead><tbody></tbody></table></div>'+
+              '<div class="fl" style="gap:6px;margin-top:4px"><input id="wvI" list="wvDl" placeholder="'+(d.sor_n?'SOR item no. or words':'No SOR yet — import it (Schedule of rates tab)')+'" style="flex:1 1 200px;min-width:0"><datalist id="wvDl">'+
+                d.sor.slice(0,3000).map(function(s){ return '<option value="'+esc(s.item_id)+'">'+esc((s.description||'').slice(0,80)+' · '+(s.unit||'')+' · '+money(s.rate))+'</option>'; }).join('')+'</datalist><input id="wvQ" inputmode="decimal" placeholder="qty" style="width:80px"><button class="btn sm" id="wvAdd">Add line</button></div>'+
+              '<div class="n" id="wvT"></div></div>'+
+            '<div id="wvQt"><div class="form"><div class="f"><label for="wvA">Quotation amount (B$)</label><input id="wvA" inputmode="decimal" value="'+esc(M.quote_amount==null?'':M.quote_amount)+'"></div></div></div>'+
+            '<div class="form"><div class="f"><label for="wvAp">Approved value (B$) <span class="hint">blank = as calculated</span></label><input id="wvAp" inputmode="decimal" value="'+esc(M.approved_value==null?'':M.approved_value)+'"></div>'+
+              '<div class="f"><label for="wvR">Client approval / LPO ref</label><input id="wvR" value="'+esc(M.approval_ref||'')+'"></div></div><div class="pact"><button class="btn pri" id="wvGo">Save value</button></div>'
+          :'<table style="width:100%;font-size:13px">'+kv('Basis',esc(M.basis))+(M.basis==='Quotation'?kv('Quotation',tcB(M.quote_amount)):kv('SOR lines',tcB(M.lines_total)+(d.terms.sor_adj_pct?' ('+(d.terms.sor_adj_pct>0?'+':'')+(+d.terms.sor_adj_pct)+'%)':'')))+
+              kv('Approved value',M.approved_value!=null?tcB(M.approved_value):'')+kv('Value',tcB(M.value))+kv('Approval / LPO ref',esc(M.approval_ref||''))+'</table>'+
+            (lines.length?'<div class="tbl"><table class="mini"><thead><tr><th>Item</th><th>Description</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead><tbody>'+lines.map(function(l){ return '<tr><td>'+esc(l.item_id||'')+'</td><td>'+esc(l.description||'')+'</td><td class="r">'+esc(l.qty)+' '+esc(l.unit||'')+'</td><td class="r">'+money(l.rate)+'</td><td class="r">'+money(l.amount)+'</td></tr>'; }).join('')+'</tbody></table></div>':'')+
+            (rk>=6?'<div class="n">The value is locked once the WO is certified.</div>':''))+'</div>'
+          :(lines.length?'<div class="card"><h3>Work items</h3><div class="tbl"><table class="mini"><tbody>'+lines.map(function(l){ return '<tr><td>'+esc(l.item_id||'')+'</td><td>'+esc(l.description||'')+'</td><td class="r">'+esc(l.qty)+' '+esc(l.unit||'')+'</td></tr>'; }).join('')+'</tbody></table></div></div>':''))+
+        '<div class="card"><h3>Photos & sign-off</h3>'+((w.photo_list||[]).length?'<ul class="plain">'+w.photo_list.map(function(p){ return '<li><b>'+esc(p.kind)+'</b> — <a href="'+esc(safeUrl(p.url))+'" target="_blank" rel="noopener">'+esc(p.name||'open')+'</a> <span class="sub2">'+esc(p.by||'')+' · '+esc(fmtDate(p.at))+'</span>'+
+            (C.write?' <a href="#" data-rmph="'+p.id+'" class="sub2">remove</a>':'')+'</li>'; }).join('')+'</ul>':'<div class="n">No photos yet.</div>')+
+          (C.write?'<div class="fl" style="gap:6px;flex-wrap:wrap;margin-top:6px"><select id="phK" style="width:auto"><option>Before</option><option>After</option><option>Sign-off</option><option>Other</option></select>'+
+            '<input type="file" id="phF" accept="image/*,application/pdf" capture="environment" style="display:none"><button class="btn sm" id="phUp">Upload photo / PDF…</button>'+
+            '<input id="phU" placeholder="or paste a link (https://…)" style="flex:1 1 180px;min-width:0"><button class="btn sm" id="phAdd">Add link</button></div>':'')+'</div>'+
+        '<div class="card"><h3>History</h3>'+(w.log||[]).map(function(l){ return '<div style="padding:4px 0;border-bottom:1px solid var(--line);font-size:12.5px">'+(l.from?tcChip(l.from)+' → ':'')+tcChip(l.to)+' <span class="sub2">'+esc(fmtDate(l.date))+' · '+esc(l.by||'')+'</span>'+(l.note?'<div class="sub2">'+esc(l.note)+'</div>':'')+'</div>'; }).join('')+'</div>'+
+      '</div></div>';
+    modal(w.wo_no+(w.client_wo_no?' · '+w.client_wo_no:''), body, '<button class="btn" id="wX">Close</button>');
+    $('impModal').querySelector('.box').classList.add('xwide');
+    $('wX').onclick=closeModal;
+    var after=function(r,msg){ toast(msg||(r&&r.wo_no?r.wo_no+': '+r.status:'Saved')); TC.d=null; return tcLoad(true).then(function(){ tcDraw(); tcWoDlg(id); notifLoad(); }); };
+    var st=function(b,to,extra){ busy(b,true); return api('woStatus',Object.assign({id:id,to:to},extra||{})).then(function(r){ return after(r); }).catch(function(e){ busy(b,false); fail(e); }); };
+    if($('wEd')) $('wEd').onclick=function(){ if(rk>=6){ var n=prompt('Notes for '+w.wo_no, w.notes||''); if(n==null) return; api('saveWo',{id:id, fields:{notes:n}}).then(function(r){ after(r,'Notes saved'); }).catch(fail); } else tcWoEdit(w); };
+    if($('wsGo')) $('wsGo').onclick=function(){ st(this,$('wsTo').value,{date:$('wsD').value}); };
+    if($('wsHold')) $('wsHold').onclick=function(){ var n=prompt('Why is '+w.wo_no+' on hold?',''); if(n) st(this,'On hold',{note:n}); };
+    if($('wsRes')) $('wsRes').onclick=function(){ st(this,'resume'); };
+    if($('wcGo')) $('wcGo').onclick=function(){ st(this,'Certified',{date:$('wcD').value, ref:$('wcR').value.trim()}); };
+    if($('wsUnc')) $('wsUnc').onclick=function(){ if(confirm('Set '+w.wo_no+' back to Completed (certification cleared)?')) st(this,'uncertify'); };
+    if($('wsCan')) $('wsCan').onclick=function(){ var n=prompt('Reason for cancelling '+w.wo_no+':',''); if(n) st(this,'Cancelled',{note:n}); };
+    if($('wsReo')) $('wsReo').onclick=function(){ st(this,'reopen'); };
+    // value editor
+    if(valEd){ var L=lines.map(function(l){ return {item_id:l.item_id, sor_id:l.sor_id, description:l.description, unit:l.unit, qty:l.qty, rate:l.rate}; }), adj=+(d.terms.sor_adj_pct||0);
+      var basis=function(){ var r=document.querySelector('input[name="wvB"]:checked'); return r?r.value:'SOR'; };
+      var drawL=function(){ $('wvSor').style.display=basis()==='SOR'?'':'none'; $('wvQt').style.display=basis()==='Quotation'?'':'none';
+        var tot=L.reduce(function(a,l){ return a+Math.round((+l.qty||0)*(+l.rate||0)*100)/100; },0);
+        $('wvL').querySelector('tbody').innerHTML=L.map(function(l,i){ return '<tr><td>'+esc(l.item_id||'')+'</td><td>'+esc(l.description||'')+'</td><td>'+esc(l.unit||'')+'</td><td class="r"><input class="wvq" data-i="'+i+'" value="'+esc(l.qty)+'" inputmode="decimal" style="width:70px;text-align:right"></td><td class="r">'+money(l.rate)+'</td><td class="r">'+money((+l.qty||0)*(+l.rate||0))+'</td><td><a href="#" data-rm="'+i+'">✕</a></td></tr>'; }).join('')||'<tr><td colspan="7" class="sub2">No lines yet.</td></tr>';
+        $('wvT').innerHTML='Lines B$ '+money(tot)+(adj?' · contract '+(adj>0?'+':'')+adj+'% → <b>B$ '+money(Math.round(tot*(1+adj/100)*100)/100)+'</b>':''); };
+      document.querySelectorAll('input[name="wvB"]').forEach(function(r){ r.onchange=drawL; }); drawL();
+      $('wvL').oninput=function(e){ var q=e.target.closest('.wvq'); if(q){ L[+q.dataset.i].qty=q.value; var tot=L.reduce(function(a,l){ return a+(+l.qty||0)*(+l.rate||0); },0); $('wvT').innerHTML='Lines B$ '+money(tot)+(adj?' · contract '+(adj>0?'+':'')+adj+'% → <b>B$ '+money(Math.round(tot*(1+adj/100)*100)/100)+'</b>':''); } };
+      $('wvL').onclick=function(e){ var a=e.target.closest('[data-rm]'); if(a){ e.preventDefault(); L.splice(+a.dataset.rm,1); drawL(); } };
+      $('wvAdd').onclick=function(){ var k=$('wvI').value.trim().toLowerCase(), s=d.sor.filter(function(x){ return String(x.item_id).toLowerCase()===k; })[0]||
+          d.sor.filter(function(x){ return k&&(x.item_id+' '+x.description).toLowerCase().indexOf(k)>=0; })[0];
+        if(!s){ toast('Pick an SOR item (type the item no.)',true); return; } L.push({item_id:s.item_id, sor_id:s.id, description:s.description, unit:s.unit, qty:$('wvQ').value.trim()||'1', rate:s.rate}); $('wvI').value=''; $('wvQ').value=''; drawL(); };
+      $('wvGo').onclick=function(){ var b=this; busy(b,true);
+        var val={basis:basis(), quote_amount:$('wvA').value.trim(), approved_value:$('wvAp').value.trim(), approval_ref:$('wvR').value.trim()};
+        if(val.basis==='SOR') val.lines=L.map(function(l){ return {sor_id:l.sor_id||'', item_id:l.item_id||'', qty:String(l.qty).replace(/,/g,'').trim(), description:l.description, unit:l.unit, rate:l.sor_id?'':l.rate}; });
+        api('saveWo',{id:id, value:val}).then(function(r){ after(r,'Value saved: '+tcB(r.money&&r.money.value)); }).catch(function(e){ busy(b,false); fail(e); }); }; }
+    // photos
+    var addPh=function(url,name,b){ busy(b,true); return api('woPhoto',{id:id, kind:$('phK').value, url:url, name:name||''}).then(function(){ return after(null,'Added'); }).catch(function(e){ busy(b,false); fail(e); }); };
+    if($('phAdd')) $('phAdd').onclick=function(){ var u=$('phU').value.trim(); if(!/^https:\/\//i.test(u)){ toast('Paste a link that starts with https://',true); return; } addPh(u,'',this); };
+    if($('phUp')){ $('phUp').onclick=function(){ $('phF').click(); };
+      $('phF').onchange=function(){ var f=this.files[0], b=$('phUp'); this.value=''; if(!f) return; busy(b,true,'Uploading…');
+        tcFileData(f).then(function(fd){ return driveCall('woUpload',{wo_id:id, file:fd}); }).then(function(r){ return addPh(r.url, r.name, b); })
+          .catch(function(e){ busy(b,false); fail(/Unknown action/i.test(e.message)?new Error('The Drive file service is older than v4.2 - paste Code.gs v4.2.0 in Apps Script and deploy a new version (or paste a link instead)'):e); }); }; }
+    $('impBody').onclick=function(e){ var a=e.target.closest('[data-rmph]'); if(!a) return; e.preventDefault(); if(!confirm('Remove this photo / document link?')) return;
+      api('woPhoto',{remove:a.dataset.rmph}).then(function(){ after(null,'Removed'); }).catch(fail); };
+  }).catch(function(e){ $('impBody').innerHTML='<div class="note w">'+esc(e.message)+'</div>'; $('impFoot').innerHTML='<button class="btn" id="wX">Close</button>'; $('wX').onclick=closeModal; });
+}
+/* a photo for the Drive file service: images shrunk to 1600 px JPEG; PDFs as they are (max 10 MB) */
+function tcFileData(f){
+  return new Promise(function(res,rej){
+    var fr=new FileReader();
+    if(!/^image\//.test(f.type)){ if(f.size>10*1024*1024){ rej(new Error('The file is over 10 MB')); return; }
+      fr.onload=function(){ res({name:f.name, type:f.type||'application/octet-stream', data:String(fr.result).split(',')[1]}); }; fr.onerror=function(){ rej(fr.error); }; fr.readAsDataURL(f); return; }
+    fr.onload=function(){ var im=new Image(); im.onload=function(){ var k=Math.min(1, 1600/Math.max(im.width,im.height)), c=document.createElement('canvas'); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k);
+        c.getContext('2d').drawImage(im,0,0,c.width,c.height); res({name:f.name.replace(/\.\w+$/,'')+'.jpg', type:'image/jpeg', data:c.toDataURL('image/jpeg',0.82).split(',')[1]}); };
+      im.onerror=function(){ rej(new Error('That file is not an image')); }; im.src=fr.result; };
+    fr.onerror=function(){ rej(fr.error); }; fr.readAsDataURL(f);
+  });
+}
+
+/* ----- Claims tab ----- */
+function tcClaimTab(el){
+  var d=TC.d, C=d.can, A=TermC.aging(d.claims, d.today), T=TermC.totals(d.wos, d.claims), cf=TC.cf, el2=TermC.termElapsed(d.project.start, d.project.end, d.today);
+  var draft=d.claims.filter(function(c){ return c.status==='Draft'; })[0];
+  el.innerHTML=kpiRow([['Outstanding',tcB(A.total),A.n+' claims not fully paid'],['0–30 days',tcB(A.d0),''],['31–60 days',tcB(A.d31),''],['61–90 days',tcB(A.d61),''],['Over 90 days',tcB(A.d90),'chase these first'],
+      ['Retention held',tcB(A.retention),'release after the term / DLP'],['Certified, not claimed',tcB(T.toclaimValue),T.toclaim+' WOs'],['Claimed to date',tcB(T.value),d.terms.ceiling?Math.round(T.value/d.terms.ceiling*100)+'% of the ceiling'+(el2!=null?' · '+Math.round(el2*100)+'% of the term':''):'']])+
+    '<div class="bar"><select id="clS"><option value="">All claims</option><option value="open"'+(cf.st==='open'?' selected':'')+'>Not fully paid</option>'+['Draft','Submitted','Uploaded to TAFIS','Part paid','Paid'].map(function(s){ return '<option'+(cf.st===s?' selected':'')+'>'+s+'</option>'; }).join('')+'</select>'+
+      '<span style="flex:1"></span>'+(C.claim&&!draft?'<button class="btn pri" id="clNew">+ New monthly claim</button>':'')+(draft?'<button class="btn pri" id="clDr">Open draft '+esc(draft.claim_no)+'</button>':'')+
+      '<button class="btn" id="clLet">Payment-request letter (PDF)</button><button class="btn" id="clX">Export Excel</button></div><div id="clList"></div>';
+  var draw=function(){ var L=d.claims.filter(function(c){ return !cf.st||(cf.st==='open'?c.status!=='Draft'&&+c.outstanding>0:c.status===cf.st); });
+    $('clList').innerHTML=L.length?'<div class="tbl"><table class="mini"><thead><tr><th>Claim no.</th><th>Month</th><th>Status</th><th>Submitted</th><th>TAFIS</th><th class="r">WOs</th><th class="r">Gross</th><th class="r">Retention</th><th class="r">Net</th><th class="r">Paid</th><th class="r">Outstanding</th><th class="r">Days</th></tr></thead><tbody>'+
+      L.map(function(c){ return '<tr data-cl="'+c.id+'"><td class="no">'+esc(c.claim_no)+(c.source==='import'?'<div class="sub2">imported</div>':'')+'</td><td>'+esc(c.period)+'</td><td>'+tcChip(c.status)+'</td><td>'+esc(fmtDate(c.submitted_on))+'</td><td>'+esc(fmtDate(c.tafis_on))+'</td>'+
+        '<td class="r">'+c.wo_count+'</td><td class="r num">'+money(c.gross)+'</td><td class="r num">'+money(c.retention)+'</td><td class="r num">'+money(c.net)+'</td><td class="r num">'+money(c.paid)+'</td><td class="r num"><b>'+(+c.outstanding?money(c.outstanding):'')+'</b></td>'+
+        '<td class="r'+(c.age_days>60?' neg':'')+'">'+(c.age_days!=null?c.age_days:'')+'</td></tr>'; }).join('')+'</tbody></table></div>'
+      :'<div class="empty">'+(d.claims.length?'No claim matches.':'No claims yet. A monthly claim takes the certified WOs and that month\'s recurring items.'+(C.claim?' Existing claims come in with the WO list import (Claim no. column).':''))+'</div>'; };
+  draw();
+  $('clS').onchange=function(){ cf.st=this.value; draw(); };
+  $('clList').onclick=function(e){ var tr=e.target.closest('tr[data-cl]'); if(tr) tcClaimDlg(+tr.dataset.cl); };
+  if($('clDr')) $('clDr').onclick=function(){ tcClaimDlg(draft.id); };
+  if($('clNew')) $('clNew').onclick=function(){
+    var m=d.today.slice(0,7);
+    pmodal('New monthly claim — '+PJ.no,'<div class="form"><div class="f"><label for="ncM">Claim month</label><input id="ncM" type="month" value="'+m+'" max="'+m+'"></div><div class="f"><label for="ncN">Claim no. <span class="hint">blank = '+esc(PJ.no)+'-C'+String(d.claims.length+1).padStart(2,'0')+'</span></label><input id="ncN"></div></div>'+
+      '<div class="n">The draft takes every certified, unclaimed work order certified up to the end of that month ('+T.toclaim+' now, '+tcB(T.toclaimValue)+') and the recurring items of that month. You can remove or add lines before submitting.</div>',
+      '<button class="btn" id="ncX">Cancel</button><button class="btn pri" id="ncGo">Draft the claim</button>');
+    $('ncX').onclick=closeModal;
+    $('ncGo').onclick=function(){ var b=this; busy(b,true); api('tcClaim',{arza_no:PJ.no, action:'create', period:$('ncM').value, claim_no:$('ncN').value.trim()})
+      .then(function(c){ toast(c.claim_no+' drafted: '+tcB(c.gross)); TC.d=null; return tcLoad(true).then(function(){ tcDraw(); tcClaimDlg(c.id); }); }).catch(function(e){ busy(b,false); fail(e); }); };
+  };
+  $('clLet').onclick=function(){ tcLetterDlg(); };
+  $('clX').onclick=function(){ if(!xlsxReady()) return;
+    xlsxFrom([{ name:'Claims', cols:[16,9,16,12,12,6,13,12,13,13,13,7], aoa:[['Claim no.','Month','Status','Submitted','TAFIS','WOs','Gross (B$)','Retention (B$)','Net (B$)','Paid (B$)','Outstanding (B$)','Days']]
+        .concat(d.claims.map(function(c){ return [c.claim_no,c.period,c.status,c.submitted_on||'',c.tafis_on||'',c.wo_count,+c.gross,+c.retention,+c.net,+c.paid,+c.outstanding,c.age_days==null?'':c.age_days]; })) },
+      { name:'Claim lines', cols:[16,10,16,16,60,13], aoa:[['Claim no.','Kind','WO','Client WO no.','Description','Amount (B$)']].concat([].concat.apply([], d.claims.map(function(c){ return c.lines.map(function(l){ return [c.claim_no,l.kind,l.wo_no||'',l.client_wo_no||'',l.description||'',+l.amount]; }); }))) }],
+      PJ.no+' claims '+today()+'.xlsx'); };
+}
+function tcClaimDlg(id){
+  var d=TC.d, C=d.can, c=d.claims.filter(function(x){ return x.id===id; })[0]; if(!c) return;
+  var dr=c.status==='Draft', ed=C.claim&&dr, avail=d.wos.filter(function(w){ return w.status==='Certified'&&!w.claim_id; });
+  var held=Math.round(((+c.retention||0)-(+c.released||0))*100)/100;
+  var body='<div class="kpis">'+[['Gross',tcB(c.gross)],['Retention',tcB(c.retention)+(c.retention_set?' (set by hand)':'')],['Net',tcB(c.net)],['Paid',tcB(c.paid)],['Outstanding',tcB(c.outstanding)],['Retention held',tcB(held)]].map(function(k){ return '<div class="kpi"><div class="l">'+k[0]+'</div><div class="v" style="font-size:16px">'+k[1]+'</div></div>'; }).join('')+'</div>'+
+    '<div class="n">'+tcChip(c.status)+' Month '+esc(c.period)+(c.submitted_on?' · submitted '+esc(fmtDate(c.submitted_on)):'')+(c.tafis_on?' · TAFIS '+esc(fmtDate(c.tafis_on)):'')+(c.age_days!=null?' · '+c.age_days+' days':'')+(c.paid_on?' · paid '+esc(fmtDate(c.paid_on)):'')+'</div>'+
+    '<div class="tbl"><table class="mini"><thead><tr>'+(ed?'<th></th>':'')+'<th>Kind</th><th>WO / item</th><th>Description</th><th class="r">Amount (B$)</th></tr></thead><tbody>'+c.lines.map(function(l){ return '<tr>'+(ed?'<td><input type="checkbox" class="clRm" value="'+l.id+'" style="width:auto" title="remove"></td>':'')+
+      '<td>'+esc(l.kind)+'</td><td>'+esc(l.wo_no||l.period||'')+(l.client_wo_no?'<div class="sub2">'+esc(l.client_wo_no)+'</div>':'')+'</td><td>'+esc(l.description||'')+'</td><td class="r num">'+money(l.amount)+'</td></tr>'; }).join('')+'</tbody></table></div>'+
+    (ed?'<div class="fl" style="gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn sm" id="clRmGo">Remove ticked lines</button>'+
+        (avail.length?'<select id="clAw" style="width:auto"><option value="">+ certified WO…</option>'+avail.map(function(w){ return '<option value="'+w.id+'">'+esc(w.wo_no+' '+(w.client_wo_no||'')+' · '+money(w.money&&w.money.value))+'</option>'; }).join('')+'</select>':'')+
+        '<input id="clOd" placeholder="other line: description" style="flex:1 1 160px;min-width:0"><input id="clOa" placeholder="B$" inputmode="decimal" style="width:90px"><button class="btn sm" id="clOGo">Add line</button></div>':'')+
+    ((c.payments||[]).length?'<h3 style="margin-top:12px">Payments</h3><ul class="plain">'+c.payments.map(function(p){ return '<li>'+esc(fmtDate(p.paid_on))+' — <b>'+esc(p.kind)+'</b> '+tcB(p.amount)+(p.ref?' · '+esc(p.ref):'')+' <span class="sub2">'+esc(p.by||'')+'</span>'+(C.claim?' <a href="#" data-unpay="'+p.id+'" class="sub2">remove</a>':'')+'</li>'; }).join('')+'</ul>':'')+
+    (C.claim?'<div class="card" style="margin-top:10px"><h3>Next step</h3>'+
+      (dr?'<div class="fl" style="gap:6px;flex-wrap:wrap"><input id="caN" value="'+esc(c.claim_no)+'" placeholder="claim no." style="width:170px"><input id="caD" type="date" value="'+today()+'" max="'+today()+'" style="width:auto"><button class="btn pri" id="caSub">Submit to the client</button><button class="btn" id="caDel">Delete draft</button></div>':
+       '<div class="fl" style="gap:6px;flex-wrap:wrap"><input id="caD" type="date" value="'+today()+'" max="'+today()+'" style="width:auto">'+
+         (!c.tafis_on?'<button class="btn pri" id="caTaf">Uploaded to TAFIS</button>':'')+(+c.outstanding>0?'<input id="caA" inputmode="decimal" placeholder="amount B$" value="'+esc(c.outstanding)+'" style="width:110px"><input id="caR" placeholder="payment ref" style="width:120px"><button class="btn pri" id="caPay">Record payment</button>':'')+
+         (held>0?'<button class="btn" id="caRel">Retention released…</button>':'')+(c.tafis_on&&!(c.payments||[]).length?'<button class="btn" id="caTafC">Clear TAFIS date</button>':'')+
+         (!(c.payments||[]).length&&!d.claims.some(function(x){ return x.status==='Draft'; })?'<button class="btn" id="caUns">Back to draft</button>':'')+'</div>')+
+      (c.status!=='Paid'?'<div class="n" style="margin-top:6px">Retention '+(c.retention_set?'set by hand':'by the contract %'+(d.terms.retention_pct!=null?' ('+(+d.terms.retention_pct)+'%'+(d.terms.retention_limit_pct!=null?', limit '+(+d.terms.retention_limit_pct)+'%':'')+')':' (not set — Edit details › Retention %)'))+
+        '. <a href="#" id="caRet">'+(c.retention_set?'Use the contract %':'Set the retention by hand')+'</a></div>':'')+'</div>':'');
+  pmodal('Claim '+c.claim_no+' — '+PJ.no, body, '<button class="btn" id="caX">Close</button>');
+  $('caX').onclick=closeModal;
+  var go=function(b,p,msg){ busy(b,true); return api('tcClaim',Object.assign({id:id},p)).then(function(r){ toast(msg||(r.claim_no?r.claim_no+': '+r.status:'Done')); TC.d=null; return tcLoad(true).then(function(){ tcDraw(); if(!r.deleted) tcClaimDlg(id); else closeModal(); notifLoad(); }); })
+    .catch(function(e){ busy(b,false); fail(e); }); };
+  var dv=function(){ return $('caD')?$('caD').value:''; };
+  if($('clRmGo')) $('clRmGo').onclick=function(){ var ids=[].map.call(document.querySelectorAll('.clRm:checked'),function(x){ return x.value; }); if(!ids.length){ toast('Tick the lines to remove',true); return; } go(this,{action:'lines', remove:ids}); };
+  if($('clAw')) $('clAw').onchange=function(){ if(this.value) go(this,{action:'lines', add_wo:[this.value]}); };
+  if($('clOGo')) $('clOGo').onclick=function(){ go(this,{action:'lines', add:[{description:$('clOd').value.trim(), amount:$('clOa').value.trim()}]}); };
+  if($('caSub')) $('caSub').onclick=function(){ if(confirm('Submit '+$('caN').value+' for '+tcB(c.net)+' net? The work orders become Claimed.')) go(this,{action:'submit', claim_no:$('caN').value.trim(), date:dv()}); };
+  if($('caDel')) $('caDel').onclick=function(){ if(confirm('Delete the draft? Its work orders go back to Certified, not claimed.')) go(this,{action:'delete'},'Draft deleted'); };
+  if($('caTaf')) $('caTaf').onclick=function(){ go(this,{action:'tafis', date:dv()}); };
+  if($('caTafC')) $('caTafC').onclick=function(){ go(this,{action:'tafis', clear:true}); };
+  if($('caPay')) $('caPay').onclick=function(){ go(this,{action:'pay', date:dv(), amount:$('caA').value.trim(), ref:$('caR').value.trim()}); };
+  if($('caRel')) $('caRel').onclick=function(){ var a=prompt('Retention released on '+c.claim_no+' (B$, up to '+money(held)+'):', held); if(a) go(this,{action:'release', date:dv(), amount:a}); };
+  if($('caUns')) $('caUns').onclick=function(){ if(confirm('Set '+c.claim_no+' back to draft?')) go(this,{action:'unsubmit'}); };
+  if($('caRet')) $('caRet').onclick=function(e){ e.preventDefault(); if(c.retention_set) go(this,{action:'adjust', auto:true}); else { var a=prompt('Retention on '+c.claim_no+' (B$):', c.retention); if(a!=null&&a!=='') go(this,{action:'adjust', retention:a}); } };
+  $('impBody').onclick=function(e){ var a=e.target.closest('[data-unpay]'); if(!a) return; e.preventDefault(); if(confirm('Remove this payment record?')) go(a,{action:'unpay', payment_id:a.dataset.unpay},'Payment removed'); };
+}
+/* the payment-request letter (PDF on the letterhead) - the letter Gemz prepares by hand */
+function tcLetterDlg(){
+  var d=TC.d, P=d.project, c=company(), G=TermC.letterGroups(d.claims, d.today);
+  if(!G.t.all){ toast('Nothing outstanding: no unpaid claims and no retention held.',true); return; }
+  var ref='ARZA/'+PJ.no+'/PR/'+d.today.replace(/-/g,'');
+  pmodal('Payment-request letter — '+PJ.no,'<div class="form">'+
+    '<div class="f"><label for="plR">Our ref</label><input id="plR" value="'+esc(ref)+'"></div><div class="f"><label for="plD">Date</label><input id="plD" type="date" value="'+today()+'"></div>'+
+    '<div class="f full"><label for="plTo">To <span class="hint">one line each</span></label><textarea id="plTo" rows="4">'+esc([P.client_rep, d.terms.client_dept, P.client].filter(Boolean).join('\n'))+'</textarea></div>'+
+    '<div class="f full"><label for="plA">Attention</label><input id="plA" value="'+esc(P.client_rep||'')+'"></div>'+
+    '<div class="f full"><label for="plB">Opening paragraph</label><textarea id="plB" rows="4">We refer to the above contract. Please find below the claims that remain unpaid as at '+esc(Procure.longDate(d.today))+', a total of B$ '+money(G.t.tafis+G.t.submitted)+
+      (G.t.retention?', and the retention of B$ '+money(G.t.retention)+' held to date':'')+'. We would be grateful for your kind assistance in expediting the payment of the claims below, so that we can continue to deploy the manpower and materials needed under the contract.</textarea></div>'+
+    '<div class="f full"><label><input type="checkbox" id="plW" style="width:auto" checked> Annex: work orders of each unpaid claim</label></div></div>'+
+    '<div class="n">Groups: uploaded to TAFIS ('+G.tafis.length+', '+tcB(G.t.tafis)+') · submitted, awaiting TAFIS upload ('+G.submitted.length+', '+tcB(G.t.submitted)+') · retention held ('+tcB(G.t.retention)+'). Days count from the TAFIS date, else the submission date.</div>',
+    '<button class="btn" id="plX">Cancel</button><button class="btn pri" id="plGo">Print / save PDF</button>');
+  $('plX').onclick=closeModal;
+  $('plGo').onclick=function(){
+    var dt=$('plD').value||today(), tbl=function(rows, withTafis){ return '<table class="it"><thead><tr><th>No.</th><th>Claim no.</th><th>Month</th><th>Submitted</th>'+(withTafis?'<th>TAFIS upload</th>':'')+'<th class="r">WOs</th><th class="r">Net claim (B$)</th><th class="r">Paid (B$)</th><th class="r">Outstanding (B$)</th><th class="r">Days</th></tr></thead><tbody>'+
+      rows.map(function(r,i){ return '<tr><td>'+(i+1)+'</td><td>'+esc(r.claim_no)+'</td><td>'+esc(r.period)+'</td><td>'+esc(fmtDate(r.submitted_on))+'</td>'+(withTafis?'<td>'+esc(fmtDate(r.tafis_on))+'</td>':'')+'<td class="r">'+r.wo_count+'</td><td class="r">'+money(r.net)+'</td><td class="r">'+(r.paid?money(r.paid):'')+'</td><td class="r"><b>'+money(r.outstanding)+'</b></td><td class="r">'+(r.age==null?'':r.age)+'</td></tr>'; }).join('')+
+      '<tr><td colspan="'+(withTafis?8:7)+'" class="r"><b>Total</b></td><td class="r"><b>'+money(rows.reduce(function(a,r){ return a+r.outstanding; },0))+'</b></td><td></td></tr></tbody></table>'; };
+    var A=TermC.aging(d.claims, d.today), sec=0, h=function(t){ sec++; return '<h3>'+String.fromCharCode(64+sec)+'. '+t+'</h3>'; };
+    var annex=$('plW').checked?G.tafis.concat(G.submitted).filter(function(r){ return r.lines.some(function(l){ return l.kind==='WO'; }); }).map(function(r){
+      return '<h3>'+esc(r.claim_no)+' ('+esc(r.period)+')</h3><table class="it"><thead><tr><th>WO</th><th>Client WO no.</th><th>Location</th><th>Description</th><th>Certified</th><th class="r">Amount (B$)</th></tr></thead><tbody>'+
+        r.lines.map(function(l){ return '<tr><td>'+esc(l.wo_no||l.kind)+'</td><td>'+esc(l.client_wo_no||'')+'</td><td>'+esc(l.location||'')+'</td><td>'+esc(l.wo_desc||l.description||'')+'</td><td>'+esc(fmtDate(l.certified_on))+'</td><td class="r">'+money(l.amount)+'</td></tr>'; }).join('')+'</tbody></table>'; }).join(''):'';
+    printDoc('Payment request '+PJ.no+' '+dt, letterhead()+
+      '<table class="meta"><tr><td class="k">Our ref</td><td>'+esc($('plR').value)+'</td><td class="k" style="width:60px">Date</td><td>'+esc(Procure.longDate(dt))+'</td></tr></table>'+
+      '<p style="margin:10px 0 4px">'+$('plTo').value.split(/\n/).map(function(x){ return esc(x.trim()); }).filter(Boolean).join('<br>')+'</p>'+($('plA').value.trim()?'<p><b>Attention:</b> '+esc($('plA').value.trim())+'</p>':'')+
+      '<p>Dear Sir / Madam,</p><p><b>REQUEST FOR PAYMENT — '+esc(String(P.title||'').toUpperCase())+(P.contract_no?' ('+esc(P.contract_no)+')':'')+'</b></p>'+
+      '<p>'+esc($('plB').value.trim()).replace(/\n/g,'<br>')+'</p>'+
+      (G.tafis.length?h('Claims uploaded to TAFIS, awaiting payment')+tbl(G.tafis,true):'')+
+      (G.submitted.length?h('Claims submitted, awaiting upload to TAFIS')+tbl(G.submitted,false):'')+
+      (G.retention.length?h('Retention held')+'<table class="it"><thead><tr><th>Claim no.</th><th>Month</th><th class="r">Retention held (B$)</th></tr></thead><tbody>'+G.retention.map(function(r){ return '<tr><td>'+esc(r.claim_no)+'</td><td>'+esc(r.period)+'</td><td class="r">'+money(r.retention)+'</td></tr>'; }).join('')+
+        '<tr><td colspan="2" class="r"><b>Total</b></td><td class="r"><b>'+money(G.t.retention)+'</b></td></tr></tbody></table>':'')+
+      '<h3>Summary</h3><table class="it" style="width:70%"><tbody><tr><td>Claims uploaded to TAFIS</td><td class="r">'+money(G.t.tafis)+'</td></tr><tr><td>Claims awaiting TAFIS upload</td><td class="r">'+money(G.t.submitted)+'</td></tr>'+
+        '<tr><td><b>Total claims outstanding</b></td><td class="r"><b>'+money(G.t.tafis+G.t.submitted)+'</b></td></tr><tr><td>Retention held</td><td class="r">'+money(G.t.retention)+'</td></tr>'+
+        '<tr><td>Outstanding by age: 0–30 / 31–60 / 61–90 / over 90 days</td><td class="r">'+[A.d0,A.d31,A.d61,A.d90].map(money).join(' / ')+'</td></tr></tbody></table>'+
+      '<p style="margin-top:12px">Your kind attention and assistance are very much appreciated. Please contact the undersigned for any clarification.</p><p>Thank you.</p><p>Yours faithfully,<br>for and on behalf of '+esc(c.name)+'</p><br><br>'+
+      '<p>'+esc(c.sender_name||'')+(c.sender_designation?'<br>'+esc(c.sender_designation):'')+(c.sender_phone?'<br>'+esc(c.sender_phone):'')+(c.sender_email?'<br>'+esc(c.sender_email):'')+'</p>'+
+      (annex?'<div style="page-break-before:always"></div><h1>ANNEX — WORK ORDERS OF THE UNPAID CLAIMS</h1>'+annex:'')+
+      '<div class="ft">Payment request '+esc(PJ.no)+' · '+esc(c.name)+' · QS CRM</div>', '.it{font-size:9.5px}h3{page-break-after:avoid}tr{page-break-inside:avoid}');
+    closeModal();
+  };
+}
+
+/* ----- Schedule of rates tab ----- */
+function tcSorTab(el){
+  var d=TC.d, C=d.can, q='';
+  el.innerHTML='<div class="bar"><div class="scope">'+d.sor_n+' items · basis: '+esc(d.terms.sor_basis)+(d.terms.sor_adj_pct?' · contract '+(d.terms.sor_adj_pct>0?'+':'')+(+d.terms.sor_adj_pct)+'% on the rates':'')+'. Work-order lines take their rate from here.</div><span style="flex:1"></span>'+
+    '<input id="soQ" type="search" placeholder="Search item / description" style="flex:1 1 200px;min-width:0">'+(C.claim?'<button class="btn pri" id="soImp">Import SOR…</button>':'')+'<button class="btn" id="soTpl">SOR template</button></div><div id="soList"></div>';
+  var draw=function(){ var S=d.sor.filter(function(s){ return !q||(s.item_id+' '+s.section+' '+s.description).toLowerCase().indexOf(q)>=0; }), sec=null;
+    $('soList').innerHTML=S.length?'<div class="tbl"><table class="mini"><thead><tr><th>Item</th><th>Description</th><th>Unit</th><th class="r">Rate (B$)</th>'+(d.terms.sor_adj_pct?'<th class="r">With '+(+d.terms.sor_adj_pct)+'%</th>':'')+'<th>Remarks</th></tr></thead><tbody>'+
+      S.slice(0,1500).map(function(s){ var h=s.section&&s.section!==sec?'<tr><td colspan="6"><b>'+esc(s.section)+'</b></td></tr>':''; sec=s.section;
+        return h+'<tr><td class="no">'+esc(s.item_id)+'</td><td class="dsc">'+esc(s.description)+'</td><td>'+esc(s.unit||'')+'</td><td class="r num">'+money(s.rate)+'</td>'+(d.terms.sor_adj_pct?'<td class="r num">'+money(Math.round(s.rate*(1+d.terms.sor_adj_pct/100)*100)/100)+'</td>':'')+'<td class="sub2">'+esc(s.remarks||'')+'</td></tr>'; }).join('')+'</tbody></table></div>'+(S.length>1500?'<div class="n">First 1 500 of '+S.length+' shown — search to narrow.</div>':'')
+      :'<div class="empty">'+(d.sor.length?'No item matches.':'No schedule of rates yet.'+(C.claim?' Fill the SOR template (or use the client\'s SOR with the same columns) and import it.':''))+'</div>'; };
+  draw(); $('soQ').oninput=function(){ q=this.value.trim().toLowerCase(); draw(); };
+  if($('soImp')) $('soImp').onclick=function(){ tcImportDlg('sor'); };
+  $('soTpl').onclick=function(){ tcTemplate('sor'); };
+}
+function tcTemplate(kind){
+  if(!xlsxReady()) return;
+  var t=TermC.template(kind), sor=kind==='sor';
+  xlsxFrom([{ name:sor?'SOR':'Work orders', aoa:[t.head].concat(t.rows), cols:t.widths },
+    { name:'How to fill', aoa:[[sor?'QS CRM — schedule of rates import (Projects › term contract › Schedule of rates › Import SOR)':'QS CRM — existing work-order list import (Projects › term contract › Work orders › Import WO list)'],
+      [sor?'One row per SOR item. Keep the header row. Section heading rows (description only) are skipped. Rates in B$ before the contract ± %.':'One row per work order. Keep the header row. Dates as dates or DD/MM/YYYY. WOs with the same Claim no. become one claim; a TAFIS date makes it "Uploaded to TAFIS", a Paid date "Paid".'],
+      ['The SAMPLE rows are synthetic: delete them and paste the real list. Re-importing skips client WO nos. already in the system.'],[]].concat(t.help), cols:[18,10,90] }],
+    sor?'QS CRM SOR import template.xlsx':'QS CRM work-order list import template.xlsx');
+}
+/* Excel import with a preview (SOR or WO list) */
+function tcImportDlg(kind){
+  var sor=kind==='sor', d=TC.d;
+  pmodal(sor?'Import schedule of rates — '+PJ.no:'Import work-order list — '+PJ.no,'<div class="n">'+(sor?'Excel with the columns Item | Section | Description | Unit | Rate (B$) | Remarks (the SOR template). ':'Excel with the template columns; the client\'s own list works if its headings are close (WO No, Date, House no, Amount …). ')+
+      'The first sheet with a matching header row is read. You see a preview before anything is saved.</div>'+
+    '<div class="fl" style="gap:8px;margin:8px 0"><input type="file" id="tiF" accept=".xlsx,.xls,.csv" style="width:auto">'+(sor?'<label><input type="radio" name="tiM" value="replace" checked style="width:auto"> Replace the SOR (items used on WOs are kept)</label><label><input type="radio" name="tiM" value="merge" style="width:auto"> Add / update only</label>':'')+'</div><div id="tiP"></div>',
+    '<button class="btn" id="tiX">Close</button><button class="btn pri hidden" id="tiGo">Import</button>');
+  $('tiX').onclick=closeModal;
+  var rows=null, fname='';
+  $('tiF').onchange=function(){ var f=this.files[0]; if(!f) return; fname=f.name; $('tiP').innerHTML='<div class="empty"><span class="spin"></span> Reading '+esc(f.name)+'…</div>';
+    xlsxBuf(f).then(function(buf){ var wb=XLSX.read(buf,{type:'array', cellDates:true}), R=null;
+      for(var i=0;i<wb.SheetNames.length;i++){ var aoa=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[i]],{header:1, raw:true, defval:''}), r=TermC.readSheet(aoa, kind); if(r.rows.length&&!r.missing.length){ R=r; R.sheet=wb.SheetNames[i]; break; } if(!R||r.rows.length>R.rows.length) R=r; }
+      if(!R||R.error||R.missing.length||!R.rows.length){ $('tiP').innerHTML='<div class="note w">'+esc(R&&R.error?R.error:R&&R.missing.length?'Missing column(s): '+R.missing.join(', '):'No rows found.')+'</div>'; return; }
+      rows=R.rows;
+      if(sor){ $('tiP').innerHTML='<div class="note">Sheet "'+esc(R.sheet||'')+'": '+rows.length+' items (header on row '+R.header+').</div><div class="tbl"><table class="mini"><thead><tr><th>Row</th><th>Item</th><th>Section</th><th>Description</th><th>Unit</th><th class="r">Rate</th></tr></thead><tbody>'+
+          rows.slice(0,200).map(function(r){ return '<tr><td>'+r.row+'</td><td>'+esc(r.item_id)+'</td><td>'+esc(r.section||'')+'</td><td>'+esc(r.description)+'</td><td>'+esc(r.unit||'')+'</td><td class="r">'+esc(r.rate||'')+'</td></tr>'; }).join('')+'</tbody></table></div>'+(rows.length>200?'<div class="n">First 200 shown.</div>':'');
+        $('tiGo').classList.remove('hidden'); $('tiGo').textContent='Import '+rows.length+' items'; return; }
+      return api('tcImportWo',{arza_no:PJ.no, rows:rows, commit:false}).then(function(P){
+        $('tiP').innerHTML='<div class="note'+(P.error?' w':'')+'">Sheet "'+esc(R.sheet||'')+'": <b>'+P.ok+'</b> to import · <b>'+P.skip+'</b> duplicates skipped · <b>'+P.error+'</b> with errors'+(P.error?' — fix them in Excel and choose the file again (nothing is imported while there are errors).':'.')+'</div>'+
+          '<div class="tbl"><table class="mini"><thead><tr><th>Row</th><th>Client WO no.</th><th>Status</th><th class="r">Value</th><th>Claim</th><th>Result</th></tr></thead><tbody>'+
+          P.rows.sort(function(a,b){ return (a.result==='error'?0:a.result==='skip'?1:2)-(b.result==='error'?0:b.result==='skip'?1:2)||a.row-b.row; }).slice(0,400).map(function(r){ return '<tr><td>'+r.row+'</td><td>'+esc(r.client_wo_no||'')+'</td><td>'+esc(r.status||'')+'</td><td class="r">'+(r.value!=null?money(r.value):'')+'</td><td>'+esc(r.claim_no||'')+'</td>'+
+            '<td class="'+(r.result==='error'?'neg':'')+'">'+(r.result==='ok'?'✓':esc(r.msg))+'</td></tr>'; }).join('')+'</tbody></table></div>';
+        if(!P.error&&P.ok){ $('tiGo').classList.remove('hidden'); $('tiGo').textContent='Import '+P.ok+' work orders'; } else $('tiGo').classList.add('hidden');
+      });
+    }).catch(function(e){ $('tiP').innerHTML='<div class="note w">'+esc(e.message)+'</div>'; });
+  };
+  $('tiGo').onclick=function(){ var b=this; if(!rows) return; busy(b,true,'Importing…');
+    (sor?api('tcImportSor',{arza_no:PJ.no, rows:rows, file:fname, mode:(document.querySelector('input[name="tiM"]:checked')||{}).value||'replace'})
+       .then(function(r){ toast('SOR: '+r.new+' new, '+r.updated+' updated'+(r.removed?', '+r.removed+' removed':'')); })
+      :api('tcImportWo',{arza_no:PJ.no, rows:rows, commit:true, file:fname}).then(function(r){ toast(r.ok+' work orders imported'+(r.claims?', '+r.claims+' claims':'')+(r.skip?', '+r.skip+' duplicates skipped':'')); }))
+      .then(function(){ closeModal(); TC.d=null; return tcLoad(true).then(function(){ tcDraw(); notifLoad(); }); }).catch(function(e){ busy(b,false); fail(e); }); };
+}
+
+/* ----- Set-up tab: terms, SLA table, recurring monthly items ----- */
+function tcSetupTab(el){
+  var d=TC.d, C=d.can, t=d.terms, mg=C.manage&&C.write, v=function(x){ return esc(x==null?'':x); };
+  var sla=d.sla.map(function(s){ return Object.assign({},s); }), rec=d.recurring.map(function(r){ return Object.assign({},r); });
+  el.innerHTML='<div class="grid2"><div class="card"><h3>Contract terms</h3><div class="form">'+
+      '<div class="f"><label for="suB">Schedule of rates basis</label><select id="suB"'+(mg?'':' disabled')+'><option'+(t.sor_basis==='Client SOR'?' selected':'')+'>Client SOR</option><option'+(t.sor_basis==='ARZA-priced SOR'?' selected':'')+'>ARZA-priced SOR</option></select></div>'+
+      (C.money?'<div class="f"><label for="suA">Contract ± % on the SOR <span class="hint">e.g. -5 (below) or 10 (above)</span></label><input id="suA" inputmode="decimal" value="'+v(t.sor_adj_pct)+'"'+(mg?'':' disabled')+'></div>':'')+
+      '<div class="f"><label for="suP">Payment terms (days)</label><input id="suP" inputmode="numeric" value="'+v(t.payment_days)+'"'+(mg?'':' disabled')+'></div>'+
+      '<div class="f"><label for="suD">Client department / unit</label><input id="suD" value="'+v(t.client_dept)+'"'+(mg?'':' disabled')+'></div>'+
+      '<div class="f full"><label for="suN">Notes</label><input id="suN" value="'+v(t.notes)+'"'+(mg?'':' disabled')+'></div></div>'+
+      (C.money?'<div class="n">Retention '+(t.retention_pct!=null?(+t.retention_pct)+'%':'not set')+(t.retention_limit_pct!=null?', limit '+(+t.retention_limit_pct)+'% of the ceiling':'')+', ceiling '+tcB(t.ceiling)+' — in <b>Edit details</b> on the Overview tab.</div>':'')+
+      (mg?'<div class="pact"><button class="btn pri" id="suGo">Save terms</button></div>':'')+'</div>'+
+    '<div class="card"><h3>SLA table</h3><div class="n">Priority → response time and completion time, as in the contract. Each work order gets its SLA dates from its priority.</div>'+
+      '<div class="tbl"><table class="mini" id="slT"><thead><tr><th>Priority</th><th class="r">Response (hours)</th><th class="r">Complete (days)</th><th>Note</th>'+(mg?'<th></th>':'')+'</tr></thead><tbody></tbody></table></div>'+
+      (mg?'<div class="pact"><button class="btn sm" id="slAdd">+ Priority</button><button class="btn pri" id="slGo">Save SLA table</button></div>':'')+'</div></div>'+
+    (C.money?'<div class="card"><h3>Recurring monthly items</h3><div class="n">Fixed monthly items (preventive maintenance lump sum, manpower deployment, service fee). They are added to each month\'s claim automatically from the first to the last month.</div>'+
+      '<div class="tbl"><table class="mini" id="rcT"><thead><tr><th>Code</th><th>Description</th><th class="r">Monthly (B$)</th><th>From</th><th>To <span class="sub2">(blank = to the end)</span></th><th>Active</th><th>Claimed to</th>'+(C.claim?'<th></th>':'')+'</tr></thead><tbody></tbody></table></div>'+
+      (C.claim?'<div class="pact"><button class="btn sm" id="rcAdd">+ Item</button><button class="btn pri" id="rcGo">Save recurring items</button></div>':'')+'</div>':'')+
+    (C.admin?'<div class="card"><h3>Trial data</h3><div class="n">After trying the import with the sample files: remove every work order, claim, recurring item and SOR item of '+esc(PJ.no)+' (the project itself stays).</div><button class="btn" id="tcWipe">Clear term-contract data…</button></div>':'');
+  var drawS=function(){ $('slT').querySelector('tbody').innerHTML=sla.map(function(s,i){ return mg?'<tr data-i="'+i+'"><td><input data-k="priority" value="'+v(s.priority)+'"></td><td class="r"><input data-k="response_hours" inputmode="numeric" value="'+v(s.response_hours)+'" style="width:70px;text-align:right"></td>'+
+      '<td class="r"><input data-k="complete_days" inputmode="numeric" value="'+v(s.complete_days)+'" style="width:70px;text-align:right"></td><td><input data-k="note" value="'+v(s.note)+'"></td><td><a href="#" data-rm="'+i+'">✕</a></td></tr>'
+      :'<tr><td>'+esc(s.priority)+'</td><td class="r">'+v(s.response_hours)+'</td><td class="r">'+v(s.complete_days)+'</td><td class="sub2">'+esc(s.note||'')+'</td></tr>'; }).join(''); };
+  drawS();
+  if(mg){ $('slT').oninput=function(e){ var i=e.target.closest('tr[data-i]'); if(i&&e.target.dataset.k) sla[+i.dataset.i][e.target.dataset.k]=e.target.value; };
+    $('slT').onclick=function(e){ var a=e.target.closest('[data-rm]'); if(a){ e.preventDefault(); sla.splice(+a.dataset.rm,1); drawS(); } };
+    $('slAdd').onclick=function(){ sla.push({priority:'',response_hours:'',complete_days:'',note:''}); drawS(); };
+    $('slGo').onclick=function(){ var b=this; busy(b,true); api('tcSetup',{arza_no:PJ.no, sla:sla.map(function(s){ return {priority:String(s.priority||'').trim(), response_hours:String(s.response_hours==null?'':s.response_hours).trim(), complete_days:String(s.complete_days==null?'':s.complete_days).trim(), note:s.note||''}; })})
+      .then(function(r){ TC.d=r; toast('SLA table saved'); tcDraw(); }).catch(function(e){ busy(b,false); fail(e); }); };
+    $('suGo').onclick=function(){ var b=this, T0={sor_basis:$('suB').value, payment_days:$('suP').value.trim(), client_dept:$('suD').value.trim(), notes:$('suN').value.trim()}; if($('suA')) T0.sor_adj_pct=$('suA').value.trim();
+      busy(b,true); api('tcSetup',{arza_no:PJ.no, terms:T0}).then(function(r){ TC.d=r; toast('Terms saved'); tcDraw(); }).catch(function(e){ busy(b,false); fail(e); }); }; }
+  if($('rcT')){ var drawR=function(){ $('rcT').querySelector('tbody').innerHTML=rec.map(function(r,i){ return C.claim?'<tr data-i="'+i+'"><td><input data-k="code" value="'+v(r.code)+'" style="width:60px"></td><td><input data-k="description" value="'+v(r.description)+'"></td>'+
+        '<td class="r"><input data-k="amount" inputmode="decimal" value="'+v(r.amount)+'" style="width:100px;text-align:right"></td><td><input data-k="start_month" type="month" value="'+v(r.start_month)+'"></td><td><input data-k="end_month" type="month" value="'+v(r.end_month)+'"></td>'+
+        '<td><input type="checkbox" data-k="active"'+(r.active!==false?' checked':'')+' style="width:auto"></td><td class="sub2">'+esc(r.claimed_to||'')+'</td><td><a href="#" data-rm="'+i+'">✕</a></td></tr>'
+        :'<tr><td>'+esc(r.code||'')+'</td><td>'+esc(r.description)+'</td><td class="r">'+money(r.amount)+'</td><td>'+esc(r.start_month)+'</td><td>'+esc(r.end_month||'')+'</td><td>'+(r.active?'yes':'no')+'</td><td class="sub2">'+esc(r.claimed_to||'')+'</td></tr>'; }).join('')||'<tr><td colspan="8" class="sub2">None.</td></tr>'; };
+    drawR();
+    if(C.claim){ $('rcT').oninput=function(e){ var i=e.target.closest('tr[data-i]'), k=e.target.dataset.k; if(i&&k) rec[+i.dataset.i][k]=k==='active'?e.target.checked:e.target.value; };
+      $('rcT').onchange=$('rcT').oninput;
+      $('rcT').onclick=function(e){ var a=e.target.closest('[data-rm]'); if(a){ e.preventDefault(); if(rec[+a.dataset.rm].claimed_to&&!confirm('This item is on claims already: it will be set inactive, not deleted. Continue?')) return; rec.splice(+a.dataset.rm,1); drawR(); } };
+      $('rcAdd').onclick=function(){ rec.push({code:'',description:'',amount:'',start_month:(d.project.start||d.today).slice(0,7),end_month:'',active:true}); drawR(); };
+      $('rcGo').onclick=function(){ var b=this; busy(b,true); api('tcRecurring',{arza_no:PJ.no, items:rec.map(function(r){ return {id:r.id||'', code:r.code||'', description:String(r.description||'').trim(), amount:String(r.amount==null?'':r.amount).replace(/,/g,'').trim(), start_month:r.start_month||'', end_month:r.end_month||'', active:r.active!==false}; })})
+        .then(function(r){ TC.d=r; toast('Recurring items saved'); tcDraw(); }).catch(function(e){ busy(b,false); fail(e); }); }; } }
+  if($('tcWipe')) $('tcWipe').onclick=function(){ var x=prompt('This deletes all work orders, claims, payments, recurring items and SOR items of '+PJ.no+'. Type '+PJ.no+' to confirm:',''); if(x==null) return;
+    api('tcWipe',{arza_no:PJ.no, confirm:x.trim().toUpperCase()}).then(function(r){ toast('Cleared: '+r.wos+' WOs, '+r.claims+' claims, '+r.sor+' SOR items'); TC.d=null; return tcLoad(true).then(tcDraw); }).catch(fail); };
 }
 
 /* ---------- v3.2.0: monthly KPI report (PDF) ---------- */

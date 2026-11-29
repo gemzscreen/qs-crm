@@ -31,6 +31,8 @@ jobs:
         run: node test/t_mailbox.mjs
       - name: QS Performance calculations (src/perf.js)
         run: node test/t_perf.js
+      - name: Term contracts - import readers, aging, letter (src/termc.js)
+        run: node test/t_termc.js
       - name: Database script + crm_* tests on a fresh PostgreSQL
         env:
           PGHOST: localhost
