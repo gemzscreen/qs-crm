@@ -33,6 +33,8 @@ jobs:
         run: node test/t_perf.js
       - name: Term contracts - import readers, aging, letter (src/termc.js)
         run: node test/t_termc.js
+      - name: Programme - calendar, CPM, workbook reader, S-curve (src/prog.js)
+        run: node test/t_prog.js
       - name: Database script + crm_* tests on a fresh PostgreSQL
         env:
           PGHOST: localhost

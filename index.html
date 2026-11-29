@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-BBH8gxBnW8+iVHrAJg7xfVh87ZkvjKYESNOEzQWjqVU=' 'sha256-uriYN6ffgivSxJZOZN4SpV4lYHntvr3lYMi25x2TNTo=' 'sha256-LRUW1TyW7aNHEnGB+A4AcIwuUVxusFh0iJiyFo8RKQc=' 'sha256-EIv3+k9DiSqbYb+K1lGiBECnwIDYEj3RVZfjiJsp0l0=' 'sha256-ouGz4T8UVL7o43QSRdpv6feYxUtQTyXoaUSfpRZMFeg=' 'sha256-Ogm8WN9evIZH3c+KlMsrt/eD4j8cIl1dQYhRO/rm6SE=' 'sha256-eKPFcmINUczlQ9U8/2IOk2v7OfWA9N5xcX/6qLbX6r0=' 'sha256-3WfVe3AZhao/1qHPw6PMaOl7wKrnHZT8xHKMcID9ops=' 'sha256-vFQXmb7hdKz2crJ5YWwG+gFRs+txrtX7eP7S4edIOR4=' 'sha256-JWfWixabL5un9WvjCELil4jyDGm11OgnfROtPAsaoMY=' 'sha256-GxTuwd0HmNI3KCR3MvOnFsr9gi7vUda2P/lU+7pzavs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://script.google.com https://script.googleusercontent.com https://dns.google https://cloudflare-dns.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-BBH8gxBnW8+iVHrAJg7xfVh87ZkvjKYESNOEzQWjqVU=' 'sha256-uriYN6ffgivSxJZOZN4SpV4lYHntvr3lYMi25x2TNTo=' 'sha256-LRUW1TyW7aNHEnGB+A4AcIwuUVxusFh0iJiyFo8RKQc=' 'sha256-EIv3+k9DiSqbYb+K1lGiBECnwIDYEj3RVZfjiJsp0l0=' 'sha256-ouGz4T8UVL7o43QSRdpv6feYxUtQTyXoaUSfpRZMFeg=' 'sha256-Ogm8WN9evIZH3c+KlMsrt/eD4j8cIl1dQYhRO/rm6SE=' 'sha256-eKPFcmINUczlQ9U8/2IOk2v7OfWA9N5xcX/6qLbX6r0=' 'sha256-3WfVe3AZhao/1qHPw6PMaOl7wKrnHZT8xHKMcID9ops=' 'sha256-vFQXmb7hdKz2crJ5YWwG+gFRs+txrtX7eP7S4edIOR4=' 'sha256-pyKv4pQluJIapmLknZNUAT/3Gn1w356Q7f0UNzFUqi8=' 'sha256-7jZAfxReStb7icgaQ/5wuFWkRQkYt32P4Ze64uU62/A=' 'sha256-GxTuwd0HmNI3KCR3MvOnFsr9gi7vUda2P/lU+7pzavs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://script.google.com https://script.googleusercontent.com https://dns.google https://cloudflare-dns.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="description" content="ARZA SDN BHD QS CRM — tenders, contract BQ, pricing, procurement and projects.">
 <meta name="theme-color" content="#1f1f8a">
@@ -453,6 +453,16 @@ tr.later td{opacity:.62}
 .todo-i .dot{width:8px;height:8px;border-radius:50%;background:var(--warn,#d98a00);flex:0 0 8px}
 .todo-i .t{flex:1;min-width:0}
 .hbwrap{overflow-x:auto}
+/* v4.3.0 programme */
+.pg-gantt{position:relative;height:14px;background:var(--line2);border-radius:3px;min-width:180px}
+.pg-bl{position:absolute;top:10px;height:3px;background:var(--ink3);opacity:.5;border-radius:2px}
+.pg-cur{position:absolute;top:1px;height:8px;background:var(--info);border-radius:2px;overflow:hidden}.pg-cur.crit{background:var(--bad)}.pg-cur.loe{background:var(--mute);opacity:.45}
+.pg-done{height:100%;background:rgba(0,0,0,.42)}
+.pg-ms{position:absolute;top:1px;width:9px;height:9px;transform:rotate(45deg);background:var(--warn)}.pg-ms.done{background:var(--ok)}
+.pg-today{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--accent)}
+tr.pg-late td:first-child{box-shadow:inset 3px 0 var(--bad)}
+.pg-grid{stroke:var(--line)}.pg-tx{fill:var(--ink3);font-size:10px}.pg-planned{stroke:var(--ink3)}.pg-actual{stroke:var(--bink)}.pg-planned-d{fill:var(--ink3)}.pg-actual-d{fill:var(--bink)}
+.pg-key{display:inline-block;width:14px;height:3px;vertical-align:middle}.pg-kp{background:var(--ink3)}.pg-ka{background:var(--bink)}
 @media (max-width:700px){.hbwrap svg.hbar{min-width:600px;max-width:none}#vRD table.mini td:nth-child(2){min-width:150px}.todo-i{flex-wrap:wrap}.todo-i .t{flex:1 1 100%}}
 
 /* v3.2.2: notifications + profile picture */
@@ -623,7 +633,7 @@ table.pft td:first-child{width:56%}
 <footer class="foot">
   <div class="fl"><span class="conn hidden" id="conn"><i></i><span></span></span><span class="fclock" id="fclock"></span></div>
   <div class="fc"><b>QS CRM ARZA SDN BHD</b> — Powered by <a href="https://darkwizlab.com" target="_blank" rel="noopener">Darkwiz Lab</a> 2026</div>
-  <div class="fr"><button id="btnVer" class="ver" title="What's new">v4.2.0</button></div>
+  <div class="fr"><button id="btnVer" class="ver" title="What's new">v4.3.0</button></div>
 </footer>
 
 <div class="modal hidden" id="verModal" role="dialog" aria-label="Change log"><div class="box">
@@ -2931,11 +2941,217 @@ table.pft td:first-child{width:56%}
 })(this);
 </script>
 <script>
+/*
+ * QS CRM v4.3.0 — Programme of works: working calendar, CPM scheduling, ARZA tender-workbook reader (TASK / TASKPRED / Programme),
+ * cost weights, planned vs actual, S-curve, 2-week look-ahead and delay flags.
+ * Pure functions: data in, figures out. Works in the browser (global Prog) and in Node (module.exports).
+ * Units: durations and lags in working days (as the workbook and its P6 import guide). Day 0 = the first working day on / after the
+ * day-0 date. Progress is measured linearly in calendar days between the baseline start and finish (the database bell uses the same rule).
+ */
+(function (root) {
+  'use strict';
+
+  var TYPES = ['Task', 'LOE', 'Start MS', 'Finish MS'];
+  var REL = ['FS', 'SS', 'FF', 'SF'];
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function iso(d) { return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); }
+  function dt(s) { return new Date(String(s).slice(0, 10) + 'T00:00:00Z'); }
+  function addDays(s, n) { var d = dt(s); d.setUTCDate(d.getUTCDate() + n); return iso(d); }
+  function days(a, b) { return Math.round((dt(b) - dt(a)) / 86400000); }
+  function r4(x) { return Math.round(x * 10000) / 10000; }
+
+  /* working calendar: weekend pattern Mon..Sun ('0000101' = Friday and Sunday off), optional holiday dates */
+  function calendar(weekend, holidays) {
+    var w = /^[01]{7}$/.test(String(weekend || '')) ? String(weekend) : '0000101', H = {};
+    if (w === '1111111') w = '0000101';
+    (holidays || []).forEach(function (h) { H[String(h).slice(0, 10)] = 1; });
+    function working(s) { var d = dt(s).getUTCDay(); return w.charAt((d + 6) % 7) === '0' && !H[s]; }
+    var cache = {};
+    return {
+      weekend: w, working: working,
+      /* date of working day n (0 = first working day on / after day0) */
+      wdDate: function (day0, n) {
+        var k = day0 + '|' + n; if (cache[k]) return cache[k];
+        var s = day0; while (!working(s)) s = addDays(s, 1);
+        var i = 0; while (i < n) { s = addDays(s, 1); if (working(s)) i++; }
+        return (cache[k] = s);
+      },
+      /* working days from day0 up to (not incl.) date s */
+      wdBetween: function (a, b) { var n = 0, s = a; while (s < b) { if (working(s)) n++; s = addDays(s, 1); } return n; }
+    };
+  }
+  function normType(t) {
+    var s = String(t || '').toLowerCase().replace(/^tt_/, '');
+    if (/level|^loe/.test(s)) return 'LOE';
+    if (/finish\s*m|finmile|finish ms/.test(s)) return 'Finish MS';
+    if (/start\s*m|^mile|start ms/.test(s)) return 'Start MS';
+    return 'Task';
+  }
+  function normRel(t) { var s = String(t || 'FS').toUpperCase().replace(/^PR_/, ''); return REL.indexOf(s) >= 0 ? s : 'FS'; }
+
+  /* CPM: acts [{code, type, dur}], links [{pred, succ, type, lag}] -> {acts with es, ef, ls, lf, tf, critical, start, finish; finish wd; errors} */
+  function schedule(acts, links, day0, cal) {
+    var A = {}, order = [], errs = [];
+    acts.forEach(function (a) { var c = String(a.code); if (A[c]) { errs.push('Activity ' + c + ' appears twice'); return; }
+      A[c] = Object.assign({}, a, { code: c, type: normType(a.type), dur: Math.max(0, Math.round(+a.dur || 0)), preds: [], succs: [] }); order.push(c); });
+    (links || []).forEach(function (l) { var p = String(l.pred), s = String(l.succ);
+      if (!A[p] || !A[s]) { errs.push('Link ' + p + ' -> ' + s + ': activity not found'); return; }
+      if (p === s) { errs.push('Link ' + p + ' -> ' + s + ': an activity cannot follow itself'); return; }
+      var L = { pred: p, succ: s, type: normRel(l.type), lag: Math.round(+l.lag || 0) }; A[s].preds.push(L); A[p].succs.push(L); });
+    Object.keys(A).forEach(function (c) { var a = A[c]; if (a.type === 'Start MS' || a.type === 'Finish MS') a.dur = 0; });
+    // topological order (LOE spans are set after the others)
+    var indeg = {}, q = [], topo = [];
+    order.forEach(function (c) { indeg[c] = A[c].preds.length; if (!indeg[c]) q.push(c); });
+    while (q.length) { var c = q.shift(); topo.push(c); A[c].succs.forEach(function (l) { if (--indeg[l.succ] === 0) q.push(l.succ); }); }
+    if (topo.length < order.length) { errs.push('Logic loop between: ' + order.filter(function (c) { return indeg[c] > 0; }).slice(0, 8).join(', ')); return { acts: [], errors: errs }; }
+    var cand = function (a, l) { var p = A[l.pred], d = a.type === 'LOE' ? 0 : a.dur;
+      return l.type === 'FS' ? p.ef + l.lag : l.type === 'SS' ? p.es + l.lag : l.type === 'FF' ? p.ef + l.lag - d : p.es + l.lag - d; };
+    topo.forEach(function (c) { var a = A[c], es = 0;
+      a.preds.forEach(function (l) { if (a.type === 'LOE' && (l.type === 'FF' || l.type === 'SF')) return; es = Math.max(es, cand(a, l)); });
+      a.es = Math.max(0, es); a.ef = a.es + (a.type === 'LOE' ? 0 : a.dur); });
+    var fin = 0; topo.forEach(function (c) { if (A[c].type !== 'LOE') fin = Math.max(fin, A[c].ef); });
+    // LOE: from its start predecessors to its FF predecessor, else to the end of the programme
+    topo.forEach(function (c) { var a = A[c]; if (a.type !== 'LOE') return; var ff = null;
+      a.preds.forEach(function (l) { if (l.type === 'FF') ff = Math.max(ff == null ? 0 : ff, A[l.pred].ef + l.lag); });
+      a.ef = Math.max(a.es, ff == null ? fin : ff); a.dur = a.ef - a.es; });
+    // backward pass
+    topo.slice().reverse().forEach(function (c) { var a = A[c], lf = fin;
+      if (a.type === 'LOE') { a.lf = a.ef; a.ls = a.es; return; }
+      a.succs.forEach(function (l) { var s = A[l.succ]; if (s.type === 'LOE') return;
+        var v = l.type === 'FS' ? s.ls - l.lag : l.type === 'SS' ? s.ls - l.lag + a.dur : l.type === 'FF' ? s.lf - l.lag : s.lf - l.lag + a.dur; lf = Math.min(lf, v); });
+      a.lf = lf; a.ls = lf - a.dur; });
+    var out = order.map(function (c) { var a = A[c], tf = a.type === 'LOE' ? null : a.lf - a.ef;
+      var st = cal.wdDate(day0, a.es), fi = a.type === 'Finish MS' ? cal.wdDate(day0, Math.max(a.es - 1, 0)) : a.dur > 0 ? cal.wdDate(day0, a.ef - 1) : st;
+      if (a.type === 'Finish MS') st = fi;
+      return { code: a.code, name: a.name, wbs: a.wbs, type: a.type, dur: a.dur, es: a.es, ef: a.ef, tf: tf, critical: tf != null && tf <= 0,
+        start: st, finish: fi, budget: a.budget, bq_items: a.bq_items, preds: a.preds.map(function (l) { return l.pred + ' ' + l.type + (l.lag ? (l.lag > 0 ? '+' : '') + l.lag : ''); }).join('; ') };
+    });
+    return { acts: out, finish_wd: fin, finish: cal.wdDate(day0, Math.max(fin - 1, 0)), errors: errs };
+  }
+
+  /* ---------- the ARZA tender workbook: TASK + TASKPRED (P6 field codes on row 1) and the optional Programme sheet ---------- */
+  function cell(v) { return v == null ? '' : Object.prototype.toString.call(v) === '[object Date]' ? iso(new Date(Date.UTC(v.getFullYear(), v.getMonth(), v.getDate()))) : String(v).trim(); }
+  function num(v) { if (v == null || v === '') return null; var n = typeof v === 'number' ? v : parseFloat(String(v).replace(/[,\sB$]/g, '')); return isFinite(n) ? n : null; }
+  function serialDate(v) { if (typeof v === 'number' && v > 20000 && v < 80000) return iso(new Date(Math.round((v - 25569) * 86400000))); var s = cell(v); return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : ''; }
+  function colsOf(row, want) { var m = {}; (row || []).forEach(function (h, i) { var k = String(h == null ? '' : h).trim().toLowerCase(); Object.keys(want).forEach(function (key) { if (m[key] == null && want[key].indexOf(k) >= 0) m[key] = i; }); }); return m; }
+  /* sheets: {name: array of rows}. Returns {acts, links, meta:{day0, weekend, title, source}, errors, warnings} */
+  function readWorkbook(sheets) {
+    var names = Object.keys(sheets), find = function (n) { for (var i = 0; i < names.length; i++) if (names[i].trim().toUpperCase() === n) return sheets[names[i]]; return null; };
+    var T = find('TASK'), P = find('TASKPRED'), G = find('PROGRAMME'), errs = [], warn = [], acts = [], links = [], meta = { source: '' };
+    if (T) {
+      var h = colsOf(T[0], { code: ['task_code', 'activity id'], wbs: ['wbs_id', 'wbs code', 'wbs'], name: ['task_name', 'activity name'], type: ['task_type', 'activity type'],
+        dur: ['target_drtn_hr_cnt', 'original duration(d)', 'original duration', 'duration'] });
+      if (h.code == null || h.name == null) errs.push('TASK sheet: the columns task_code and task_name are missing');
+      else T.slice(1).forEach(function (r) { var c = cell(r[h.code]); if (!c || /^activity id$/i.test(c)) return; if (r[6] && /^y/i.test(cell(r[6]))) return;
+        acts.push({ code: c, name: cell(r[h.name]), wbs: h.wbs != null ? cell(r[h.wbs]) : '', type: normType(h.type != null ? r[h.type] : ''), dur: num(r[h.dur]) || 0 }); });
+      meta.source = 'TASK / TASKPRED';
+    }
+    if (P) {
+      var k = colsOf(P[0], { pred: ['pred_task_id', 'predecessor'], succ: ['task_id', 'successor'], type: ['pred_type', 'relationship type'], lag: ['lag_hr_cnt', 'lag(d)', 'lag'] });
+      if (k.pred == null || k.succ == null) errs.push('TASKPRED sheet: the columns pred_task_id and task_id are missing');
+      else P.slice(1).forEach(function (r) { var p = cell(r[k.pred]), s = cell(r[k.succ]); if (!p || !s || /^predecessor$/i.test(p)) return; if (r[6] && /^y/i.test(cell(r[6]))) return;
+        links.push({ pred: p, succ: s, type: normRel(k.type != null ? r[k.type] : 'FS'), lag: num(r[k.lag]) || 0 }); });
+    } else if (T) warn.push('No TASKPRED sheet: activities have no logic (each starts on day 0)');
+    if (G) {
+      var hr = -1; for (var i = 0; i < Math.min(G.length, 40); i++) if (cell((G[i] || [])[0]).toLowerCase() === 'activity id') { hr = i; break; }
+      for (var j = 0; j < (hr < 0 ? Math.min(G.length, 15) : hr); j++) { var lab = cell((G[j] || [])[0]).toLowerCase(), v = (G[j] || [])[2];
+        if (/weekend pattern/.test(lab) && /^[01]{7}$/.test(cell(v))) meta.weekend = cell(v);
+        else if (!meta.day0 && /(day 0|site possession|commencement|letter of acceptance)/.test(lab) && serialDate(v)) { meta.day0 = serialDate(v); meta.day0_label = cell((G[j] || [])[0]); }
+      }
+      if (j > 0) meta.title = cell((G[0] || [])[0]);
+      if (hr >= 0) {
+        var g = colsOf(G[hr], { code: ['activity id'], name: ['activity name'], wbs: ['wbs'], type: ['type'], dur: ['dur (wd)', 'duration'], budget: ['budget (b$)', 'budget'],
+          bq: ['bq items', 'schedule of price items', 'bq refs'], es: ['es (wd)'], ef: ['ef (wd)'] }), byCode = {};
+        acts.forEach(function (a) { byCode[a.code] = a; });
+        G.slice(hr + 1).forEach(function (r) { var c = cell(r[g.code]); if (!c) return; var a = byCode[c];
+          if (!a) { if (T) { warn.push('Programme sheet activity ' + c + ' is not in TASK - left out'); return; }
+            a = { code: c, name: cell(r[g.name]), wbs: g.wbs != null ? cell(r[g.wbs]) : '', type: normType(r[g.type]), dur: num(r[g.dur]) || 0 }; acts.push(a); byCode[c] = a; }
+          if (g.budget != null) a.budget = num(r[g.budget]);
+          if (g.bq != null) a.bq_items = cell(r[g.bq]);
+          if (g.es != null) a.wb_es = num(r[g.es]); if (g.ef != null) a.wb_ef = num(r[g.ef]);
+        });
+        meta.source = meta.source ? meta.source + ' + Programme' : 'Programme sheet (no logic)';
+      }
+    }
+    if (!T && !G) errs.push('No TASK / TASKPRED or Programme sheet found - use the ARZA tender workbook or its P6 import file');
+    if (!acts.length && !errs.length) errs.push('No activities found');
+    return { acts: acts, links: links, meta: meta, errors: errs, warnings: warn };
+  }
+
+  /* weights: budget share when the programme is cost-loaded, else duration share; milestones 0 */
+  function weights(acts) {
+    var tb = 0, td = 0; acts.forEach(function (a) { if (/MS$/.test(a.type)) return; tb += Math.max(+a.budget || 0, 0); td += +a.dur || 0; });
+    var basis = tb > 0 ? 'cost' : 'duration';
+    acts.forEach(function (a) { a.w = /MS$/.test(a.type) ? 0 : basis === 'cost' ? Math.max(+a.budget || 0, 0) / tb : td ? (+a.dur || 0) / td : 0; });
+    return basis;
+  }
+  /* planned fraction of one activity at date d: linear in calendar days over the baseline (finish day included) */
+  function plannedFrac(a, d) {
+    var s = a.bl_start || a.start, f = a.bl_finish || a.finish; if (!s || !f) return 0;
+    if (d < s) return 0; if (d >= f) return 1;
+    return (days(s, d) + 1) / (days(s, f) + 1);
+  }
+  /* the activity's % to date at date d from its progress entries (sorted any way) */
+  function pctAt(entries, d) { var best = null; (entries || []).forEach(function (e) { if (e.entry_date <= d && (!best || e.entry_date > best.entry_date || (e.entry_date === best.entry_date && (e.id || 0) > (best.id || 0)))) best = e; }); return best ? +best.pct : 0; }
+  /* project planned and actual % at date d (LOE progress follows time) */
+  function status(acts, entries, d) {
+    var E = {}; (entries || []).forEach(function (e) { (E[e.activity_id] = E[e.activity_id] || []).push(e); });
+    var pl = 0, ac = 0;
+    acts.forEach(function (a) { var w = +a.w || 0; if (!w) return; var p = plannedFrac(a, d); pl += w * p; ac += w * (a.type === 'LOE' ? p : pctAt(E[a.id], d) / 100); });
+    return { planned: r4(pl), actual: r4(ac), variance: r4(ac - pl) };
+  }
+  /* monthly S-curve from the first baseline month to the last (actual only up to today) */
+  function curve(acts, entries, today) {
+    var s = null, f = null; acts.forEach(function (a) { var x = a.bl_start || a.start, y = a.bl_finish || a.finish; if (x && (!s || x < s)) s = x; if (y && (!f || y > f)) f = y; });
+    if (!s) return [];
+    var out = [], m = s.slice(0, 7); var end = (f > today ? f : today).slice(0, 7);
+    while (m <= end && out.length < 120) {
+      var y = +m.slice(0, 4), mo = +m.slice(5, 7), last = iso(new Date(Date.UTC(y, mo, 0)));
+      var st = status(acts, entries, last), stT = status(acts, entries, last > today ? today : last);
+      out.push({ month: m, end: last, planned: st.planned, actual: m <= today.slice(0, 7) ? stT.actual : null });
+      m = mo === 12 ? (y + 1) + '-01' : y + '-' + pad(mo + 1);
+    }
+    return out;
+  }
+  /* activities to work on in the next n days (not complete; starting or running in the window, or late) */
+  function lookahead(acts, today, n) {
+    var to = addDays(today, n || 14);
+    return acts.filter(function (a) { if (a.type === 'LOE' || a.type === 'Start MS' || +a.pct >= 100) return false; var s = a.start, f = a.finish; if (!s) return false;
+      return (s <= to && f >= today) || (f < today) || (+a.pct > 0); })
+      .sort(function (a, b) { return String(a.start).localeCompare(String(b.start)) || String(a.code).localeCompare(String(b.code)); });
+  }
+  /* delay flags: late start (baseline start passed, not started), late finish (baseline finish passed, not complete); LOE and start milestones are never late */
+  function flags(acts, today) {
+    return acts.map(function (a) {
+      var s = a.bl_start || a.start, f = a.bl_finish || a.finish, p = +a.pct || 0, lateS = false, lateF = false;
+      if (a.type !== 'LOE' && a.type !== 'Start MS') { lateS = !!s && s < today && p <= 0 && !a.act_start; lateF = !!f && f < today && p < 100; }
+      return { code: a.code, late_start: lateS, late_finish: lateF, days_late: lateF ? days(f, today) : lateS ? days(s, today) : 0 };
+    });
+  }
+  var BEHIND = 0.05;
+
+  var api = { TYPES: TYPES, REL: REL, BEHIND: BEHIND, calendar: calendar, schedule: schedule, readWorkbook: readWorkbook, weights: weights, plannedFrac: plannedFrac,
+    pctAt: pctAt, status: status, curve: curve, lookahead: lookahead, flags: flags, normType: normType, normRel: normRel, addDays: addDays, days: days };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.Prog = api;
+})(this);
+</script>
+<script>
 (function(){
 'use strict';
 /* ---------- version & user ---------- */
-var APP = { name:'ARZA QS CRM SYSTEM', version:'4.2.0', user:'Gemz' };
+var APP = { name:'ARZA QS CRM SYSTEM', version:'4.3.0', user:'Gemz' };
 var CHANGELOG = [
+  { v:'4.3.0', date:'29 Nov 2026', items:[
+    'Projects \u203a Programme: a project page now has the tabs Overview, Programme and Daily progress (term contracts keep their own tabs).',
+    'Import the programme from the ARZA tender workbook: TASK + TASKPRED (activities, durations, logic, the P6 import sheets) and the Programme sheet (budget per activity, BQ items, day 0, weekend pattern). The P6 import file alone works too.',
+    'Scheduling in the app: working calendar (5-day week Fri & Sun off, 6-day week, or other patterns; Brunei public holidays optional), critical path (FS / SS / FF / SF with lags), total float; day 0 set to the real award or commencement date. Checked against the workbook\u2019s own ES / EF.',
+    'Baseline and current programme: the first import is baseline 1; re-imports and re-scheduling keep the baseline unless a new one is asked for (e.g. after an agreed EOT). Activities with recorded progress cannot be dropped.',
+    'Daily progress for engineers (phone friendly): % complete to date per activity, workers, notes, day note and photo link; milestones ticked as achieved; lower % needs a note.',
+    'Planned vs actual: cost-weighted by the BQ value of each activity (duration-weighted when the file has no budgets), preliminaries follow time; monthly S-curve; 2-week look-ahead; late start / late finish flags; project flagged when 5+ points behind.',
+    'Activity list with baseline / current / actual dates, float, critical path and bars; Excel export with the Programme status and P6-ready TASK / TASKPRED sheets. Budgets are never shown to Project engineers.',
+    'Bell: projects 5+ points behind programme, late activities.'
+  ]},
   { v:'4.2.0', date:'29 Nov 2026', items:[
     'Projects › term contracts: a term-contract project now has the tabs Overview, Work orders, Claims, Schedule of rates and Set-up.',
     'Work orders: client WO no. (duplicates refused), ARZA WO no. (P02-WO-0001 …), date received, location, category, priority, engineer. The SLA dates (response, completion) come from the priority; overdue work orders are flagged.',
@@ -4743,7 +4959,7 @@ function notifLoad(){
   var q=function(p){ return p.catch(function(){ return null; }); };
   var no=Promise.resolve(null), cr=can('rfq');   // v4.0.0: each source only for the roles that may read it
   return Promise.all([q(can('dash')?dashGet():no), q(cr?rfGet():no), q(!cr?no:PR.data?Promise.resolve(PR.data):prLoad()), q(PR.set?Promise.resolve(PR.set):setsLoad()), q(can('rates')?api('rateProps',{status:'Proposed'}):no),
-      q(can('project')?pjGet():no), q(can('project')?api('tcAlerts'):no)]).then(function(x){
+      q(can('project')?pjGet():no), q(can('project')?api('tcAlerts'):no), q(can('project')?api('progAlerts'):no)]).then(function(x){
     var D=x[0]||{}, k=D.kpi||{}, L=x[1], pd=x[2], st=x[3]||{}, rp=x[4], PJL=x[5], it=[], w=canWrite('tender'), pl=function(n,a,b){ return n+' '+(n===1?a:b); };
     var add=function(lv,t,sub,go){ it.push({lv:lv,t:t,sub:sub,go:go}); };
     // v4.1.0: projects past the revised completion date; on hold for more than 30 days
@@ -4757,6 +4973,10 @@ function notifLoad(){
       if(+a.not_claimed) add('info', no+': '+pl(+a.not_claimed,'certified work order','certified work orders')+' not claimed (B$ '+money(a.not_claimed_value)+')', 'Put them on the monthly claim', 'tc:'+no+':claims');
       if(+a.unpaid60) add('warn', no+': '+pl(+a.unpaid60,'claim','claims')+' unpaid for over 60 days', 'Outstanding B$ '+money(a.outstanding)+' — print the payment-request letter', 'tc:'+no+':claims');
       if(a.month_unclaimed) add('info', no+': the '+a.month_unclaimed+' monthly claim is not made yet', 'Its recurring items are waiting', 'tc:'+no+':claims'); });
+    // v4.3.0: programmes - late activities, behind plan
+    (x[7]||[]).forEach(function(a){ var late=(+a.late_start||0)+(+a.late_finish||0), v=(+a.actual||0)-(+a.planned||0);
+      if(v<=-Prog.BEHIND) add('warn', a.arza_no+' is '+Math.round(-v*1000)/10+' points behind programme', 'Planned '+Math.round(a.planned*1000)/10+'%, actual '+Math.round(a.actual*1000)/10+'% — '+(a.title||''), 'tc:'+a.arza_no+':programme');
+      if(late) add('info', a.arza_no+': '+pl(late,'activity is','activities are')+' late', (+a.late_start||0)+' late start, '+(+a.late_finish||0)+' late finish — update the daily progress or the programme', 'tc:'+a.arza_no+':programme'); });
     // tenders
     if(+k.overdue) add('warn', pl(+k.overdue,'open tender is','open tenders are')+' past the closing date', w?'Set the status: Submitted, No bid, Cancelled …':'Status not updated yet', 'tenders');
     (D.closing||[]).forEach(function(t){ var d=Procure.daysBetween(today(), String(t.closing_date||'').slice(0,10)); if(t.status!=='Submitted'&&d>=0&&d<=7)
@@ -6471,10 +6691,10 @@ function pjPage(){
       '<div class="scope">'+pjChip(st)+' '+esc(p.ptype)+' · '+esc(p.client||'')+(p.contract_no?' · '+esc(p.contract_no):'')+(p.origin!=='Tender'&&p.origin!==p.ptype?' · '+esc(p.origin):'')+'</div></div>'+
       '<div class="fl"><select id="ppSw" title="Switch project" style="max-width:260px">'+others.map(function(o){ return '<option value="'+esc(o.arza_no)+'"'+(o.arza_no===p.arza_no?' selected':'')+'>'+esc(o.arza_no+' '+(o.title||'').slice(0,40))+'</option>'; }).join('')+'</select></div></div>'+
     (btns.length?'<div class="bar">'+btns.join('')+'</div>':'')+
-    (tc?tcTabs():'')+(tc&&TC.tab!=='overview'?'<div id="tcBody"></div>':'')+
+    (tc?tcTabs():pgTabs())+(TC.tab!=='overview'?'<div id="tcBody"></div>':'')+
     (st==='On hold'?'<div class="note w">On hold since '+dt(p.hold_since)+' — '+esc(p.hold_reason||'')+': '+esc(p.hold_note||'')+' ('+p.hold_days_total+' days so far)</div>':'')+
     (st==='Completed'?'<div class="note">'+(p.dlp_end?'Warranty (DLP) until '+dt(p.dlp_end)+'. ':'Warranty period not set. ')+(p.final_paid_on?'Final payment received '+dt(p.final_paid_on)+'.':'Final payment not recorded yet.')+' The project is archived automatically when both are done.</div>':'')+
-    (tc&&TC.tab!=='overview'?'':'<div class="grid2"><div class="card"><h3>'+(tc?'Term contract':'Contract')+'</h3><table style="width:100%;font-size:13px">'+
+    (TC.tab!=='overview'?'':'<div class="grid2"><div class="card"><h3>'+(tc?'Term contract':'Contract')+'</h3><table style="width:100%;font-size:13px">'+
       kv('Project no.',esc(p.arza_no)+(p.arza_no.charAt(0)==='T'?' <span class="sub2">(from the tender)</span>':' <span class="sub2">(added by hand)</span>'))+kv('Contract no. / ref',esc(p.contract_no||p.tender_ref||''))+
       kv('Client',esc(p.client||''))+kv('Location',esc(p.location||''))+kv('LOA / award',dt(p.loa_date))+kv('Site possession',dt(p.possession_date))+
       kv(tc?'Start of term':'Commencement',dt(p.commencement_date))+kv(tc?'End of term':'Completion date',dt(p.completion_due))+kv('EOT granted',+p.eot_days?p.eot_days+' days':'')+
@@ -6489,7 +6709,7 @@ function pjPage(){
         :'<div class="n">No one assigned yet.'+(mg?' Project managers and engineers only see and change the projects they are on.':'')+'</div>')+(mg?'<button class="btn sm" id="ppTeam" style="margin-top:6px">Edit team</button>':'')+'</div>'+
       '<div class="card"><h3>Status history</h3>'+(D.log||[]).map(function(l){ return '<div style="padding:5px 0;border-bottom:1px solid var(--line);font-size:12.5px">'+(l.from&&l.from!==l.to?pjChip(l.from)+' → ':'')+pjChip(l.to)+
         ' <span class="sub2">'+esc(fmtDate(l.date))+' · '+esc(l.by||'')+'</span>'+(l.reason?'<div><b>'+esc(l.reason)+'</b></div>':'')+(l.note?'<div class="sub2">'+esc(l.note)+'</div>':'')+'</div>'; }).join('')+'</div>'+
-      (tc?'<div class="card" id="tcSum"><h3>Work orders</h3><div class="empty"><span class="spin"></span></div></div>':'<div class="card"><h3>Coming next</h3><div class="n">v4.3: programme and daily progress · v4.4: quantities, manpower, materials · v4.5: VOs, progress claims, budget vs actual, final account.</div></div>')+
+      (tc?'<div class="card" id="tcSum"><h3>Work orders</h3><div class="empty"><span class="spin"></span></div></div>':'<div class="card" id="pgSum"><h3>Programme</h3><div class="empty"><span class="spin"></span></div></div>')+
     '</div></div>');
   $('ppBack').onclick=function(e){ e.preventDefault(); showView('projects'); };
   $('ppSw').onchange=function(){ pjGo(this.value); };
@@ -6498,8 +6718,9 @@ function pjPage(){
   if($('ppTeam')) $('ppTeam').onclick=pjTeamDlg;
   el.querySelectorAll('[data-to]').forEach(function(b){ b.onclick=function(){ pjStatusDlg(b.dataset.to); }; });
   if(tc){ if(TC.tab==='overview') tcSummaryCard($('tcSum')); tcDraw(); }   // v4.2.0
+  else { if(TC.tab==='overview') pgSummaryCard($('pgSum')); pgDraw(); }   // v4.3.0
 }
-function pjSaved(p){ PJ.p.project=p; PJ.list=null; TC.d=null; closeModal(); pjPage(); notifLoad(); }
+function pjSaved(p){ PJ.p.project=p; PJ.list=null; TC.d=null; PG.d=null; closeModal(); pjPage(); notifLoad(); }
 function pjEditDlg(){
   var p=PJ.p.project, M=p.money, tc=p.ptype==='Term contract', hand=p.arza_no.charAt(0)==='P', v=function(x){ return esc(x==null?'':x); };
   pmodal('Edit '+p.arza_no,'<div class="form">'+
@@ -6971,6 +7192,208 @@ function tcSetupTab(el){
         .then(function(r){ TC.d=r; toast('Recurring items saved'); tcDraw(); }).catch(function(e){ busy(b,false); fail(e); }); }; } }
   if($('tcWipe')) $('tcWipe').onclick=function(){ var x=prompt('This deletes all work orders, claims, payments, recurring items and SOR items of '+PJ.no+'. Type '+PJ.no+' to confirm:',''); if(x==null) return;
     api('tcWipe',{arza_no:PJ.no, confirm:x.trim().toUpperCase()}).then(function(r){ toast('Cleared: '+r.wos+' WOs, '+r.claims+' claims, '+r.sor+' SOR items'); TC.d=null; return tcLoad(true).then(tcDraw); }).catch(fail); };
+}
+
+/* ---------- v4.3.0: Programme & daily progress (crm_prog, crm_progimport, crm_progentry, crm_progdelete) ----------
+   Tabs on a (lump-sum) project page: Overview · Programme · Daily progress. The programme comes from the ARZA tender workbook
+   (TASK + TASKPRED + Programme sheets) and is scheduled here with Prog (src/prog.js); budgets only reach roles with project amounts. */
+var PG={ d:null, no:null, f:{flt:'', q:''}, all:false };
+var PG_TABS=[['overview','Overview'],['programme','Programme'],['progress','Daily progress']];
+function pgTabs(){ return '<div class="tabs" id="tcTabs">'+PG_TABS.map(function(t){ return '<a href="#" data-tct="'+t[0]+'"'+(TC.tab===t[0]?' class="on"':'')+'>'+esc(t[1])+'</a>'; }).join('')+'</div>'; }
+function pgLoad(force){ var no=PJ.no; if(!force&&PG.d&&PG.no===no) return Promise.resolve(PG.d); return api('prog',{arza_no:no}).then(function(d){ PG.d=d; PG.no=no; return d; }); }
+function pgPct(x){ return x==null?'—':Math.round(x*1000)/10+'%'; }
+function pgCal(d, st){ st=st||d.settings||{}; return Prog.calendar(st.weekend||'0000101', st.use_holidays?d.holidays:[]); }
+/* activities with flags and the entries per activity */
+function pgActs(d){ var A=d.activities.map(function(a){ return Object.assign({}, a, {type:a.atype, start:a.pl_start, finish:a.pl_finish}); }), F={};
+  Prog.flags(A, d.today).forEach(function(f){ F[f.code]=f; }); A.forEach(function(a){ a.flag=F[a.code]; }); return A; }
+function pgDraw(){
+  var tabs=$('tcTabs'); if(tabs) tabs.onclick=function(e){ var a=e.target.closest('[data-tct]'); if(!a) return; e.preventDefault(); TC.tab=a.dataset.tct; pjPage(); };
+  var el=$('tcBody'); if(!el||TC.tab==='overview') return;
+  el.innerHTML='<div class="empty"><span class="spin"></span> Loading…</div>';
+  pgLoad().then(function(){ if(!$('tcBody')) return; (TC.tab==='progress'?pgProgressTab:pgProgTab)($('tcBody')); })
+    .catch(function(e){ el.innerHTML='<div class="note w">'+esc(e.message)+(/crm_prog|does not exist|schema cache/i.test(e.message)?' — the v4.3 database update has not run yet.':'')+'</div>'; });
+}
+function pgSummaryCard(host){
+  if(!host) return;
+  pgLoad().then(function(d){ var s=d.status||{};
+    if(!d.settings){ host.innerHTML='<h3>Programme</h3><div class="n">No programme yet.'+(d.can.manage?' Import it from the tender workbook (TASK / TASKPRED / Programme sheets) on the Programme tab.':'')+'</div>'; return; }
+    var v=(s.actual||0)-(s.planned||0), due=d.project.revised_due, late=(+s.late_start||0)+(+s.late_finish||0);
+    host.innerHTML='<h3>Programme</h3>'+kpiRow([['Planned today',pgPct(s.planned),'baseline '+(d.settings.baseline_no||1),'programme'],['Actual',pgPct(s.actual),v<=-Prog.BEHIND?'behind plan':'on plan','programme'],
+        ['Variance',(v>=0?'+':'')+Math.round(v*1000)/10+' pts',v<=-Prog.BEHIND?'5+ points behind':'within 5 points','programme'],['Late activities',late,(+s.late_start||0)+' late start · '+(+s.late_finish||0)+' late finish','programme'],
+        ['Programme finish',esc(fmtDate(s.finish)||'—'),due?(s.finish>due?Prog.days(due,s.finish)+' days after the contract date':'within the contract date'):'contract date not set','programme']]);
+    host.onclick=function(e){ var k=e.target.closest('[data-go]'); if(k){ TC.tab=k.dataset.go; pjPage(); } };
+  }).catch(function(e){ host.innerHTML='<h3>Programme</h3><div class="n">'+esc(e.message)+'</div>'; });
+}
+/* S-curve (planned vs actual, monthly, cumulative %) */
+function pgCurveSvg(cv){
+  if(!cv.length) return '';
+  var W=Math.max(360, cv.length*56+60), H=210, L=40, B=26, T=10, R=26, n=cv.length, x=function(i){ return L+(n===1?0:i*(W-L-R)/(n-1)); }, y=function(v){ return T+(1-v)*(H-T-B); };
+  var line=function(k){ var p=cv.map(function(c,i){ return c[k]==null?null:x(i).toFixed(1)+','+y(c[k]).toFixed(1); }).filter(Boolean); return p.length?'<polyline fill="none" stroke-width="2.2" points="'+p.join(' ')+'" class="pg-'+k+'"/>':''; };
+  var grid=[0,0.25,0.5,0.75,1].map(function(v){ return '<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(v)+'" y2="'+y(v)+'" class="pg-grid"/><text x="'+(L-6)+'" y="'+(y(v)+4)+'" text-anchor="end" class="pg-tx">'+(v*100)+'%</text>'; }).join('');
+  var lab=cv.map(function(c,i){ var d=new Date(c.month+'-01T00:00:00'); return '<text x="'+x(i)+'" y="'+(H-8)+'" text-anchor="middle" class="pg-tx">'+d.toLocaleDateString('en-GB',{month:'short'})+(i===0||c.month.slice(5)==='01'?' '+c.month.slice(2,4):'')+'</text>'; }).join('');
+  var dots=cv.map(function(c,i){ return (c.actual!=null?'<circle cx="'+x(i)+'" cy="'+y(c.actual)+'" r="3" class="pg-actual-d"><title>'+c.month+' actual '+pgPct(c.actual)+'</title></circle>':'')+'<circle cx="'+x(i)+'" cy="'+y(c.planned)+'" r="2.5" class="pg-planned-d"><title>'+c.month+' planned '+pgPct(c.planned)+'</title></circle>'; }).join('');
+  return '<div class="hbwrap"><svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="S-curve planned vs actual">'+grid+lab+line('planned')+line('actual')+dots+'</svg></div>'+
+    '<div class="n"><span class="pg-key pg-kp"></span> Planned (baseline) <span class="pg-key pg-ka" style="margin-left:12px"></span> Actual — cumulative, weighted by '+esc((PG.d.settings||{}).weights==='duration'?'duration':'the BQ value of each activity')+'</div>';
+}
+function pgProgTab(el){
+  var d=PG.d, C=d.can, st=d.settings;
+  if(!st){ el.innerHTML='<div class="card"><h3>No programme yet</h3><p class="n">Import the programme from the ARZA tender workbook: the <b>TASK</b> and <b>TASKPRED</b> sheets (logic, durations) and, when present, the <b>Programme</b> sheet (budget per activity, BQ items, day 0, weekend pattern). The P6 import file with only TASK / TASKPRED works too (progress is then weighted by duration).</p>'+
+    (C.manage?'<button class="btn pri" id="pgImp">Import programme…</button>':'<p class="n">The project manager or QS imports it.</p>')+'</div>'; if($('pgImp')) $('pgImp').onclick=pgImportDlg; return; }
+  var A=pgActs(d), s=d.status, f=PG.f, v=s.actual-s.planned, cv=Prog.curve(A, d.entries, d.today), la=Prog.lookahead(A, d.today, 14);
+  var lo=null, hi=null; A.forEach(function(a){ [a.bl_start,a.start].forEach(function(x){ if(x&&(!lo||x<lo)) lo=x; }); [a.bl_finish,a.finish].forEach(function(x){ if(x&&(!hi||x>hi)) hi=x; }); });
+  var span=Math.max(Prog.days(lo,hi)+1,1), pos=function(x){ return Math.max(0,Math.min(100,Prog.days(lo,x)/span*100)); }, wid=function(a,b){ return Math.max(0.6,(Prog.days(a,b)+1)/span*100); };
+  var bar=function(a){ var h='<div class="pg-gantt">';
+    if(a.bl_start) h+='<div class="pg-bl" style="left:'+pos(a.bl_start)+'%;width:'+wid(a.bl_start,a.bl_finish)+'%"></div>';
+    if(/MS$/.test(a.type)) h+='<div class="pg-ms'+(+a.pct>=100?' done':'')+'" style="left:calc('+pos(a.start)+'% - 5px)"></div>';
+    else h+='<div class="pg-cur'+(a.critical?' crit':'')+(a.type==='LOE'?' loe':'')+'" style="left:'+pos(a.start)+'%;width:'+wid(a.start,a.finish)+'%"><div class="pg-done" style="width:'+Math.min(100,+a.pct||0)+'%"></div></div>';
+    var t=pos(d.today); if(t>0&&t<100) h+='<div class="pg-today" style="left:'+t+'%"></div>'; return h+'</div>'; };
+  el.innerHTML=kpiRow([['Planned today',pgPct(s.planned),'baseline '+st.baseline_no+(st.baseline_at?' · '+fmtDate(st.baseline_at):'')],['Actual',pgPct(s.actual),'from the daily progress'],
+      ['Variance',(v>=0?'+':'')+Math.round(v*1000)/10+' pts',v<=-Prog.BEHIND?'behind plan (5+ points)':'within 5 points'],['Late start',+s.late_start||0,'baseline start passed, not started'],['Late finish',+s.late_finish||0,'baseline finish passed, not complete']])+
+    (v<=-Prog.BEHIND?'<div class="note w">The project is '+Math.round(-v*1000)/10+' points behind the baseline programme. Check the late activities below and the recovery actions (more crews, overtime, resequencing) — and whether an EOT applies.</div>':'')+
+    '<div class="bar"><div class="scope">Day 0 '+esc(fmtDate(st.day0))+' · '+esc(st.weekend==='0000101'?'5-day week (Fri & Sun off)':st.weekend==='0000100'?'6-day week (Fri off)':'weekend '+st.weekend)+(st.use_holidays?' · public holidays deducted':'')+
+      ' · programme finish '+esc(fmtDate(s.finish))+(d.project.revised_due?' · contract completion '+esc(fmtDate(d.project.revised_due)):'')+' · '+esc(st.file||st.source||'')+'</div><span style="flex:1"></span>'+
+      (C.manage?'<button class="btn" id="pgSet">Schedule & baseline…</button><button class="btn" id="pgImp">Re-import…</button>':'')+'<button class="btn" id="pgX">Export Excel</button></div>'+
+    '<div class="grid2"><div class="card"><h3>S-curve</h3>'+pgCurveSvg(cv)+'</div><div class="card"><h3>Next 2 weeks</h3>'+(la.length?'<div class="tbl"><table class="mini"><tbody>'+la.slice(0,14).map(function(a){ var fl=a.flag||{};
+        return '<tr><td class="no">'+esc(a.code)+'</td><td class="dsc">'+esc(a.name)+'</td><td>'+esc(fmtDate(a.start))+' – '+esc(fmtDate(a.finish))+'</td><td class="r">'+(+a.pct||0)+'%'+(fl.late_finish?'<div class="sub2 neg">'+fl.days_late+' d late</div>':fl.late_start?'<div class="sub2 neg">start '+fl.days_late+' d late</div>':'')+'</td></tr>'; }).join('')+'</tbody></table></div>'+(la.length>14?'<div class="n">'+(la.length-14)+' more in the list below.</div>':'')
+      :'<div class="n">Nothing due in the next two weeks.</div>')+'</div></div>'+
+    '<div class="bar"><select id="pgF"><option value="">All activities</option><option value="late"'+(f.flt==='late'?' selected':'')+'>Late</option><option value="crit"'+(f.flt==='crit'?' selected':'')+'>Critical</option>'+
+      '<option value="run"'+(f.flt==='run'?' selected':'')+'>In progress</option><option value="todo"'+(f.flt==='todo'?' selected':'')+'>Not started</option><option value="done"'+(f.flt==='done'?' selected':'')+'>Completed</option></select>'+
+      '<input id="pgQ" type="search" placeholder="Search activity, WBS, BQ item" value="'+esc(f.q)+'" style="flex:1 1 200px;min-width:0"><span class="count" id="pgN"></span></div><div id="pgList"></div>'+
+    (d.can.manage&&isAdmin()?'<div class="n" style="margin-top:8px"><a href="#" id="pgClr">Remove this programme (admin)</a></div>':'');
+  var M=C.money&&A.some(function(a){ return a.budget!=null; });
+  var draw=function(){ var q=f.q.trim().toLowerCase();
+    var L=A.filter(function(a){ var fl=a.flag||{}, p=+a.pct||0; return (!f.flt||(f.flt==='late'?fl.late_start||fl.late_finish:f.flt==='crit'?a.critical:f.flt==='run'?p>0&&p<100:f.flt==='todo'?p<=0&&a.type!=='LOE':p>=100)) &&
+      (!q||[a.code,a.name,a.wbs,a.bq_items].join(' ').toLowerCase().indexOf(q)>=0); });
+    $('pgN').textContent=L.length+' of '+A.length;
+    $('pgList').innerHTML='<div class="tbl"><table class="mini pg-t"><thead><tr><th>ID</th><th>Activity</th><th class="r">Dur</th><th>Baseline</th><th>Current</th><th>Actual</th><th class="r">%</th><th class="r">Float</th>'+(M?'<th class="r">Budget (B$)</th>':'')+'<th style="min-width:200px">'+esc(fmtDate(lo))+' – '+esc(fmtDate(hi))+'</th></tr></thead><tbody>'+
+      L.map(function(a){ var fl=a.flag||{}, moved=a.bl_start&&(a.bl_start!==a.start||a.bl_finish!==a.finish);
+        return '<tr'+(fl.late_finish||fl.late_start?' class="pg-late"':'')+'><td class="no">'+esc(a.code)+'</td><td class="dsc"><b>'+esc(a.name)+'</b><div class="sub2">'+esc([a.wbs,a.type!=='Task'?a.type:'',a.bq_items].filter(Boolean).join(' · '))+'</div></td>'+
+          '<td class="r">'+(a.type==='LOE'||/MS$/.test(a.type)?'':a.dur+' d')+'</td><td>'+esc(fmtDate(a.bl_start))+(a.bl_finish!==a.bl_start?'<div class="sub2">'+esc(fmtDate(a.bl_finish))+'</div>':'')+'</td>'+
+          '<td>'+(moved?esc(fmtDate(a.start))+'<div class="sub2">'+esc(fmtDate(a.finish))+'</div>':'<span class="sub2">as baseline</span>')+'</td>'+
+          '<td>'+esc(fmtDate(a.act_start)||'')+(a.act_finish?'<div class="sub2">'+esc(fmtDate(a.act_finish))+'</div>':'')+'</td>'+
+          '<td class="r">'+(a.type==='LOE'?'<span class="sub2">time</span>':(+a.pct||0)+'%')+(fl.late_finish?'<div class="sub2 neg">'+fl.days_late+' d late</div>':fl.late_start?'<div class="sub2 neg">late start</div>':'')+'</td>'+
+          '<td class="r">'+(a.tf==null?'':a.critical?'<b class="neg">0</b>':a.tf)+'</td>'+(M?'<td class="r num">'+(a.budget!=null?money(a.budget):'')+'</td>':'')+'<td>'+bar(a)+'</td></tr>'; }).join('')+'</tbody></table></div>'+
+      '<div class="n">Bars: grey = baseline, colour = current programme (red = critical), dark fill = % done, line = today. Progress is measured linearly over each activity’s baseline dates.</div>'; };
+  draw();
+  $('pgF').onchange=function(){ f.flt=this.value; draw(); }; $('pgQ').oninput=function(){ f.q=this.value; draw(); };
+  if($('pgImp')) $('pgImp').onclick=pgImportDlg; if($('pgSet')) $('pgSet').onclick=pgSettingsDlg;
+  $('pgX').onclick=function(){ if(!xlsxReady()) return; pgExport(A, M); };
+  if($('pgClr')) $('pgClr').onclick=function(e){ e.preventDefault(); var x=prompt('This removes the programme of '+PJ.no+' with all its daily progress. Type '+PJ.no+' to confirm:',''); if(x==null) return;
+    api('progClear',{arza_no:PJ.no, confirm:x.trim().toUpperCase()}).then(function(){ toast('Programme removed'); PG.d=null; pgDraw(); }).catch(fail); };
+}
+function pgExport(A, M){
+  var d=PG.d, no=PJ.no, st=d.settings||{}, wbsProj=no;
+  xlsxFrom([{ name:'Programme', cols:[10,50,14,10,7,12,12,12,12,7,9,12,12,8,14,24],
+      aoa:[[no+' — '+(d.project.title||'')+' — programme status '+d.today+' (day 0 '+(st.day0||'')+', baseline '+(st.baseline_no||'')+')'],[],
+        ['Activity ID','Activity name','WBS','Type','Dur (wd)','Baseline start','Baseline finish','Start','Finish','Float','Critical','Actual start','Actual finish','% complete'].concat(M?['Budget (B$)']:[]).concat(['BQ items'])]
+        .concat(A.map(function(a){ return [a.code,a.name,a.wbs||'',a.type,a.dur,a.bl_start||'',a.bl_finish||'',a.start||'',a.finish||'',a.tf==null?'':a.tf,a.critical?'yes':'',a.act_start||'',a.act_finish||'',a.type==='LOE'?'':+a.pct||0]
+          .concat(M?[a.budget==null?'':+a.budget]:[]).concat([a.bq_items||'']); })) },
+    { name:'TASK', cols:[10,14,16,50,18,10,8], aoa:[['task_code','status_code','wbs_id','task_name','task_type','target_drtn_hr_cnt','delete_record_flag'],['Activity ID','Activity Status','WBS Code','Activity Name','Activity Type','Original Duration(d)','Delete This Row']]
+        .concat(A.map(function(a){ return [a.code,+a.pct>=100?'Completed':+a.pct>0?'In Progress':'Not Started',a.wbs||'',a.name,{Task:'Task Dependent',LOE:'Level of Effort','Start MS':'Start Milestone','Finish MS':'Finish Milestone'}[a.type],a.type==='LOE'?0:a.dur,'']; })) },
+    { name:'TASKPRED', cols:[14,14,10,10,10,8,8], aoa:[['pred_proj_id','proj_id','pred_task_id','task_id','pred_type','lag_hr_cnt','delete_record_flag'],['(*)Predecessor Project','(*)Successor Project','Predecessor','Successor','Relationship Type','Lag(d)','Delete This Row']]
+        .concat(d.links.map(function(l){ return [wbsProj,wbsProj,l.pred,l.succ,l.type,l.lag,'']; })) }], no+' programme '+d.today+'.xlsx');
+}
+/* import the workbook (or the P6 import file) - schedule here - preview - save */
+function pgImportDlg(){
+  var d=PG.d, P=d.project, first=!d.settings;
+  pmodal('Import programme — '+PJ.no,'<div class="n">The ARZA tender workbook (sheets <b>TASK</b>, <b>TASKPRED</b> and <b>Programme</b>) or its P6 import file. Activities keep their IDs: progress already recorded stays with them.</div>'+
+    '<div class="fl" style="gap:8px;margin:8px 0"><input type="file" id="piF" accept=".xlsx,.xlsm,.xls" style="width:auto"></div><div id="piP"></div>',
+    '<button class="btn" id="piX">Cancel</button><button class="btn pri hidden" id="piGo">Import</button>');
+  $('piX').onclick=closeModal;
+  var R=null, S=null, file='';
+  var run=function(){ var day0=$('piD').value, cal=Prog.calendar($('piW').value, $('piH').checked?d.holidays:[]);
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(day0)){ $('piR').innerHTML='<div class="note w">Pick the day-0 date.</div>'; $('piGo').classList.add('hidden'); return; }
+    S=Prog.schedule(R.acts, R.links, day0, cal);
+    var wb=R.acts.filter(function(a){ return a.wb_es!=null; }), diff=0; S.acts.forEach(function(a){ var o=R.acts.filter(function(x){ return x.code===a.code; })[0]; if(o&&o.wb_es!=null&&(o.wb_es!==a.es||o.wb_ef!==a.ef)) diff++; });
+    var tb=R.acts.reduce(function(s,a){ return s+(+a.budget||0); },0), due=P.revised_due;
+    $('piR').innerHTML=S.errors.length?'<div class="note w">'+S.errors.map(esc).join('<br>')+'</div>':
+      '<div class="note">'+S.acts.length+' activities, '+R.links.length+' links · programme finish <b>'+esc(fmtDate(S.finish))+'</b> ('+S.finish_wd+' working days)'+(due?(S.finish>due?' — <b class="neg">'+Prog.days(due,S.finish)+' days after the contract completion '+esc(fmtDate(due))+'</b>':' — within the contract completion '+esc(fmtDate(due))):'')+
+        (wb.length?'<br>Checked against the workbook’s Programme sheet: '+(diff?'<b>'+diff+' activities differ</b> (ES / EF) — check the logic':'same ES / EF for all '+wb.length+' activities')+'.':'')+
+        (d.can.money?'<br>'+(tb?'Cost-loaded: budgets total B$ '+money(tb)+'.':'No budgets in the file: progress will be weighted by duration.'):'')+'</div>'+
+      (R.warnings.length?'<div class="note w">'+R.warnings.slice(0,6).map(esc).join('<br>')+'</div>':'')+
+      '<div class="tbl" style="max-height:260px"><table class="mini"><thead><tr><th>ID</th><th>Activity</th><th>Type</th><th class="r">Dur</th><th>Start</th><th>Finish</th><th class="r">Float</th></tr></thead><tbody>'+
+        S.acts.slice(0,300).map(function(a){ return '<tr><td>'+esc(a.code)+'</td><td>'+esc(a.name)+'</td><td>'+esc(a.type)+'</td><td class="r">'+a.dur+'</td><td>'+esc(fmtDate(a.start))+'</td><td>'+esc(fmtDate(a.finish))+'</td><td class="r">'+(a.tf==null?'':a.critical?'<b>0</b>':a.tf)+'</td></tr>'; }).join('')+'</tbody></table></div>';
+    $('piGo').classList.toggle('hidden', !!S.errors.length); };
+  $('piF').onchange=function(){ var f=this.files[0]; if(!f) return; file=f.name; $('piP').innerHTML='<div class="empty"><span class="spin"></span> Reading '+esc(f.name)+'…</div>';
+    xlsxBuf(f).then(function(buf){ var wb=XLSX.read(buf,{type:'array', cellDates:true}), sh={};
+      wb.SheetNames.forEach(function(n){ if(/^(task|taskpred|programme)$/i.test(n.trim())) sh[n]=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1, raw:true, defval:null}); });
+      R=Prog.readWorkbook(sh);
+      if(R.errors.length){ $('piP').innerHTML='<div class="note w">'+R.errors.map(esc).join('<br>')+'</div>'; return; }
+      var m=R.meta, acc=/acceptance|loa/i.test(m.day0_label||''), sug=(acc?P.loa_date:P.commencement_date)||P.commencement_date||P.loa_date||m.day0||today();
+      $('piP').innerHTML='<div class="note">'+esc(m.source)+(m.title?' — '+esc(m.title):'')+'<br>The workbook’s day 0: '+(m.day0?'<b>'+esc(fmtDate(m.day0))+'</b> ('+esc(m.day0_label||'')+')':'not found')+
+          '. Use the actual date of the project: '+(acc?'the letter of acceptance / award':'commencement / site possession')+'.</div>'+
+        '<div class="form"><div class="f"><label for="piD">Day 0 (programme day 0)</label><input id="piD" type="date" value="'+esc(sug)+'"></div>'+
+          '<div class="f"><label for="piW">Weekend pattern <span class="hint">Mon..Sun, 1 = day off</span></label><select id="piW">'+[['0000101','5-day week — Friday & Sunday off'],['0000100','6-day week — Friday off'],['0000011','Saturday & Sunday off'],['0000001','Sunday off only']].concat(m.weekend&&['0000101','0000100','0000011','0000001'].indexOf(m.weekend)<0?[[m.weekend,m.weekend]]:[])
+            .map(function(o){ return '<option value="'+o[0]+'"'+((m.weekend||'0000101')===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select></div>'+
+          '<div class="f full"><label><input type="checkbox" id="piH" style="width:auto"> Deduct Brunei public holidays ('+d.holidays.length+' in Admin Settings) — the tender workbooks do not</label></div>'+
+          (first?'':'<div class="f full"><label><input type="checkbox" id="piB" style="width:auto"> Save as a <b>new baseline</b> (otherwise the baseline '+(d.settings.baseline_no)+' stays and only the current dates change)</label></div>')+'</div><div id="piR"></div>';
+      ['piD','piW','piH'].forEach(function(id){ $(id).onchange=run; }); run();
+    }).catch(function(e){ $('piP').innerHTML='<div class="note w">'+esc(e.message)+'</div>'; });
+  };
+  $('piGo').onclick=function(){ var b=this; if(!S||S.errors.length) return; busy(b,true,'Importing…');
+    var acts=S.acts.map(function(a){ var o={code:a.code, name:a.name, wbs:a.wbs||'', type:a.type, dur:a.dur, es:a.es, ef:a.ef, tf:a.tf, critical:a.critical, start:a.start, finish:a.finish, bq_items:a.bq_items||'', preds:a.preds};
+      if(a.budget!=null) o.budget=String(a.budget); return o; });
+    api('progImport',{arza_no:PJ.no, settings:{day0:$('piD').value, weekend:$('piW').value, use_holidays:$('piH').checked, file:file, source:R.meta.source}, activities:acts, links:R.links, baseline:first||!!($('piB')&&$('piB').checked)})
+      .then(function(r){ PG.d=r; PG.no=PJ.no; closeModal(); toast('Programme imported: '+r.activities.length+' activities'); TC.tab='programme'; pjPage(); notifLoad(); }).catch(function(e){ busy(b,false); fail(e); }); };
+}
+/* change day 0 / calendar and re-schedule from the stored logic; optionally a new baseline */
+function pgSettingsDlg(){
+  var d=PG.d, st=d.settings, P=d.project;
+  pmodal('Schedule & baseline — '+PJ.no,'<div class="form"><div class="f"><label for="psD0">Day 0</label><input id="psD0" type="date" value="'+esc(st.day0||'')+'"></div>'+
+      '<div class="f"><label for="psW">Weekend pattern</label><select id="psW">'+[['0000101','5-day week — Friday & Sunday off'],['0000100','6-day week — Friday off'],['0000011','Saturday & Sunday off'],['0000001','Sunday off only']].map(function(o){ return '<option value="'+o[0]+'"'+(st.weekend===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select></div>'+
+      '<div class="f full"><label><input type="checkbox" id="psH" style="width:auto"'+(st.use_holidays?' checked':'')+'> Deduct Brunei public holidays</label></div>'+
+      '<div class="f full"><label><input type="checkbox" id="psB" style="width:auto"> Save the result as a <b>new baseline</b> (baseline '+(st.baseline_no+1)+') — only for an agreed revised programme (e.g. after an EOT)</label></div></div>'+
+    '<div class="n">Project dates: award '+esc(fmtDate(P.loa_date)||'—')+' · commencement '+esc(fmtDate(P.commencement_date)||'—')+' · completion '+esc(fmtDate(P.revised_due)||'—')+'. The activities, durations and logic stay as imported; only the dates are worked out again. Progress already recorded is kept.</div><div id="psR"></div>',
+    '<button class="btn" id="psX">Cancel</button><button class="btn pri" id="psGo">Re-schedule</button>');
+  $('psX').onclick=closeModal;
+  var calc=function(){ var cal=Prog.calendar($('psW').value, $('psH').checked?d.holidays:[]);
+    var S=Prog.schedule(d.activities.map(function(a){ return {code:a.code, name:a.name, wbs:a.wbs, type:a.atype, dur:a.atype==='LOE'?0:a.dur, bq_items:a.bq_items}; }), d.links, $('psD0').value, cal);
+    $('psR').innerHTML=S.errors.length?'<div class="note w">'+S.errors.map(esc).join('<br>')+'</div>':'<div class="note">New programme finish <b>'+esc(fmtDate(S.finish))+'</b> (now '+esc(fmtDate(d.status.finish))+' baseline).</div>'; return S; };
+  ['psD0','psW','psH'].forEach(function(id){ $(id).onchange=calc; }); calc();
+  $('psGo').onclick=function(){ var b=this, S=calc(); if(S.errors.length) return; busy(b,true);
+    api('progImport',{arza_no:PJ.no, reschedule:true, baseline:$('psB').checked, settings:{day0:$('psD0').value, weekend:$('psW').value, use_holidays:$('psH').checked},
+      activities:S.acts.map(function(a){ return {code:a.code, name:a.name, wbs:a.wbs||'', type:a.type, dur:a.dur, es:a.es, ef:a.ef, tf:a.tf, critical:a.critical, start:a.start, finish:a.finish, bq_items:a.bq_items||'', preds:a.preds}; }), links:d.links})
+      .then(function(r){ PG.d=r; closeModal(); toast($('psB').checked?'Re-scheduled — new baseline '+r.settings.baseline_no:'Re-scheduled'); pjPage(); notifLoad(); }).catch(function(e){ busy(b,false); fail(e); }); };
+}
+/* daily progress: the engineer's screen */
+function pgProgressTab(el){
+  var d=PG.d, C=d.can;
+  if(!d.settings){ el.innerHTML='<div class="card"><h3>Daily progress</h3><div class="n">Import the programme first (Programme tab) — progress is recorded against its activities.</div></div>'; return; }
+  var A=pgActs(d), E={}; d.entries.forEach(function(e){ (E[e.activity_id]=E[e.activity_id]||[]).push(e); });
+  var la=Prog.lookahead(A, d.today, 14).map(function(a){ return a.code; });
+  var list=function(){ return A.filter(function(a){ return a.type!=='LOE'&&(PG.all||la.indexOf(a.code)>=0); }); };
+  el.innerHTML=(C.write?'<div class="card"><h3>Record progress</h3><div class="form"><div class="f"><label for="dpD">Date</label><input id="dpD" type="date" value="'+d.today+'" max="'+d.today+'"></div>'+
+      '<div class="f"><label for="dpM">Manpower on site (total)</label><input id="dpM" inputmode="numeric" placeholder="workers"></div>'+
+      '<div class="f full"><label for="dpN">Note of the day <span class="hint">weather, visitors, problems, instructions</span></label><input id="dpN" maxlength="1000"></div>'+
+      '<div class="f full"><label for="dpU">Photo / document link <span class="hint">optional, https://…</span></label><input id="dpU"></div></div>'+
+      '<div class="bar"><div class="scope">Enter the % complete <b>to date</b> for the activities worked on. '+(PG.all?'All activities shown.':'Shown: the next two weeks, running and late activities.')+'</div><span style="flex:1"></span><a href="#" id="dpAll">'+(PG.all?'Show the next 2 weeks only':'Show all activities')+'</a></div>'+
+      '<div class="tbl"><table class="mini" id="dpT"><thead><tr><th>Activity <span class="sub2">(planned · now)</span></th><th class="r">% to date</th><th class="r">Workers</th><th>Note</th></tr></thead><tbody>'+
+      list().map(function(a){ var fl=a.flag||{}, ms=/MS$/.test(a.type);
+        return '<tr data-id="'+a.id+'"><td class="dsc" style="min-width:150px"><b>'+esc(a.code)+'</b> '+esc(a.name)+'<div class="sub2">'+esc(fmtDate(a.start))+' – '+esc(fmtDate(a.finish))+' · now '+(+a.pct||0)+'%</div>'+
+            (fl.late_finish||fl.late_start?'<div class="sub2 neg">'+(fl.late_finish?fl.days_late+' d late':'late start')+'</div>':'')+'</td>'+
+          '<td class="r">'+(ms?'<label><input type="checkbox" class="dpMs" style="width:auto"'+(+a.pct>=100?' checked disabled':'')+'> achieved</label>':'<input class="dpP" inputmode="decimal" placeholder="'+(+a.pct||0)+'" style="width:64px;text-align:right">')+'</td>'+
+          '<td class="r">'+(ms?'':'<input class="dpW" inputmode="numeric" style="width:52px;text-align:right">')+'</td><td><input class="dpE" maxlength="300" style="min-width:120px"></td></tr>'; }).join('')+'</tbody></table></div>'+
+      '<div class="pact"><button class="btn pri" id="dpGo">Save progress</button></div></div>':'')+
+    '<div class="card"><h3>Progress log</h3><div id="dpH"></div></div>';
+  // history: days with their entries, newest first
+  var byDay={}; d.entries.forEach(function(e){ (byDay[e.entry_date]=byDay[e.entry_date]||{e:[],d:null}).e.push(e); }); d.days.forEach(function(x){ (byDay[x.entry_date]=byDay[x.entry_date]||{e:[],d:null}).d=x; });
+  var code={}; A.forEach(function(a){ code[a.id]=a; });
+  var keys=Object.keys(byDay).sort().reverse();
+  $('dpH').innerHTML=keys.length?keys.slice(0,60).map(function(k){ var g=byDay[k];
+    return '<div style="padding:6px 0;border-bottom:1px solid var(--line);font-size:13px"><b>'+esc(fmtDate(k))+'</b>'+(g.d?' · '+(g.d.manpower!=null?g.d.manpower+' workers':'')+(g.d.note?'<div>'+esc(g.d.note).replace(/\n/g,'<br>')+'</div>':'')+(g.d.photo_url?'<div><a href="'+esc(safeUrl(g.d.photo_url))+'" target="_blank" rel="noopener">photo / document</a></div>':''):'')+
+      g.e.map(function(e){ var a=code[e.activity_id]||{}; return '<div class="sub2">'+esc(a.code||'')+' '+esc((a.name||'').slice(0,60))+' — <b>'+(+e.pct)+'%</b>'+(e.manpower!=null?' · '+e.manpower+' workers':'')+(e.note?' · '+esc(e.note):'')+' · '+esc(e.by||'')+
+        (C.write&&(e.by_id===d.me||C.manage)?' <a href="#" data-rmpe="'+e.id+'">remove</a>':'')+'</div>'; }).join('')+'</div>'; }).join('')+(keys.length>60?'<div class="n">Older days in the Excel export.</div>':'')
+    :'<div class="n">No progress recorded yet.</div>';
+  $('dpH').onclick=function(e){ var a=e.target.closest('[data-rmpe]'); if(!a) return; e.preventDefault(); if(!confirm('Remove this progress entry?')) return;
+    api('progDelete',{id:a.dataset.rmpe}).then(function(r){ PG.d=r; toast('Removed'); pgProgressTab(el); notifLoad(); }).catch(fail); };
+  if(!C.write) return;
+  $('dpAll').onclick=function(e){ e.preventDefault(); PG.all=!PG.all; pgProgressTab(el); };
+  $('dpGo').onclick=function(){ var b=this, ent=[];
+    document.querySelectorAll('#dpT tr[data-id]').forEach(function(tr){ var p=tr.querySelector('.dpP'), ms=tr.querySelector('.dpMs'), w=tr.querySelector('.dpW'), n=tr.querySelector('.dpE').value.trim();
+      if(ms){ if(ms.checked&&!ms.disabled) ent.push({activity_id:tr.dataset.id, pct:'100', note:n}); return; }
+      if(p.value.trim()!=='') ent.push({activity_id:tr.dataset.id, pct:p.value.trim().replace(/%$/,''), manpower:w.value.trim(), note:n}); });
+    busy(b,true); api('progEntry',{arza_no:PJ.no, date:$('dpD').value, manpower:$('dpM').value.trim(), note:$('dpN').value.trim(), photo_url:$('dpU').value.trim(), entries:ent})
+      .then(function(r){ PG.d=r; toast('Progress saved'+(ent.length?' ('+ent.length+' activit'+(ent.length===1?'y':'ies')+')':'')); pgProgressTab(el); notifLoad(); }).catch(function(e){ busy(b,false); fail(e); }); };
 }
 
 /* ---------- v3.2.0: monthly KPI report (PDF) ---------- */

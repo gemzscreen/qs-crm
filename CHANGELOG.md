@@ -2,6 +2,17 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v4.3.0 — 29 Nov 2026
+
+- Projects › Programme: a project page now has the tabs Overview, Programme and Daily progress (term contracts keep their own tabs).
+- Import the programme from the ARZA tender workbook: TASK + TASKPRED (activities, durations, logic, the P6 import sheets) and the Programme sheet (budget per activity, BQ items, day 0, weekend pattern). The P6 import file alone works too.
+- Scheduling in the app: working calendar (5-day week Fri & Sun off, 6-day week, or other patterns; Brunei public holidays optional), critical path (FS / SS / FF / SF with lags), total float; day 0 set to the real award or commencement date. Checked against the workbook’s own ES / EF.
+- Baseline and current programme: the first import is baseline 1; re-imports and re-scheduling keep the baseline unless a new one is asked for (e.g. after an agreed EOT). Activities with recorded progress cannot be dropped.
+- Daily progress for engineers (phone friendly): % complete to date per activity, workers, notes, day note and photo link; milestones ticked as achieved; lower % needs a note.
+- Planned vs actual: cost-weighted by the BQ value of each activity (duration-weighted when the file has no budgets), preliminaries follow time; monthly S-curve; 2-week look-ahead; late start / late finish flags; project flagged when 5+ points behind.
+- Activity list with baseline / current / actual dates, float, critical path and bars; Excel export with the Programme status and P6-ready TASK / TASKPRED sheets. Budgets are never shown to Project engineers.
+- Bell: projects 5+ points behind programme, late activities.
+
 ## v4.2.0 — 29 Nov 2026
 
 - Projects › term contracts: a term-contract project now has the tabs Overview, Work orders, Claims, Schedule of rates and Set-up.
