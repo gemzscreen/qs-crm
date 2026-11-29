@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v4.1.0
+-- QS CRM (ARZA SDN BHD) — Supabase database, v4.2.0
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -217,7 +217,8 @@ end $$;
 --        rates (Quote prices, Rate proposals) · perf (QS Performance, value log) · project (v4.1+) · config (RFQ settings, exchange rates) · log
 -- Actions: read · write · plus rfq.award, rfq.manage (reopen / savings), rfq.report (RFQ reports), perf.verify,
 --          project.readall / writeall (all projects, not only assigned ones), project.money (amounts on projects),
---          project.create (add existing project / term contract), project.manage (header, status, team - on projects the user may write).
+--          project.create (add existing project / term contract), project.manage (header, status, team - on projects the user may write),
+--          project.claim (v4.2: certify work orders, monthly claims, payments, SOR and recurring items - QS / admin).
 -- admin may do everything (users and Admin Settings stay admin-only through crm_need(false, true)).
 create or replace function public.crm_perms() returns table (role text, area text, action text) language sql immutable as $$
   select r, a, x from (values
@@ -225,7 +226,7 @@ create or replace function public.crm_perms() returns table (role text, area tex
     ('qs', 'rfq', 'read'), ('qs', 'rfq', 'write'), ('qs', 'rfq', 'award'), ('qs', 'rfq', 'manage'), ('qs', 'rfq', 'report'),
     ('qs', 'rates', 'read'), ('qs', 'rates', 'write'), ('qs', 'perf', 'read'), ('qs', 'perf', 'write'), ('qs', 'perf', 'verify'),
     ('qs', 'project', 'read'), ('qs', 'project', 'readall'), ('qs', 'project', 'write'), ('qs', 'project', 'writeall'), ('qs', 'project', 'money'),
-    ('qs', 'project', 'create'), ('qs', 'project', 'manage'),
+    ('qs', 'project', 'create'), ('qs', 'project', 'manage'), ('qs', 'project', 'claim'),
     ('qs', 'config', 'write'), ('qs', 'log', 'read'),
     ('viewer', 'dash', 'read'), ('viewer', 'tender', 'read'), ('viewer', 'library', 'read'), ('viewer', 'rfq', 'read'), ('viewer', 'rfq', 'report'),
     ('viewer', 'rates', 'read'), ('viewer', 'perf', 'read'), ('viewer', 'perf', 'verify'),
@@ -239,7 +240,7 @@ create or replace function public.crm_perms() returns table (role text, area tex
   select 'admin', a, x from (values ('dash', 'read'), ('tender', 'read'), ('tender', 'write'), ('library', 'read'), ('library', 'write'),
     ('rfq', 'read'), ('rfq', 'write'), ('rfq', 'award'), ('rfq', 'manage'), ('rfq', 'report'), ('rates', 'read'), ('rates', 'write'),
     ('perf', 'read'), ('perf', 'write'), ('perf', 'verify'), ('project', 'read'), ('project', 'readall'), ('project', 'write'), ('project', 'writeall'),
-    ('project', 'money'), ('project', 'create'), ('project', 'manage'), ('config', 'write'), ('log', 'read'), ('users', 'write')) m(a, x)
+    ('project', 'money'), ('project', 'create'), ('project', 'manage'), ('project', 'claim'), ('config', 'write'), ('log', 'read'), ('users', 'write')) m(a, x)
 $$;
 create or replace function public.crm_can(p_role text, p_area text, p_action text) returns boolean language sql immutable as
 $$ select exists (select 1 from public.crm_perms() m where m.role = p_role and m.area = p_area and m.action = p_action) $$;
@@ -2722,6 +2723,821 @@ begin
   return crm_out(crm_projj((select pr from projects pr where pr.arza_no = v_no), crm_project_ok(v_no, 'money')));
 end $$;
 
+-- =====================================================================================================
+-- v4.2.0: Term contracts & work orders (v4.0-standards.md §4)
+--   * term-contract set-up: SOR basis (± %), payment terms, SLA table (priority -> response hours, completion days)
+--   * schedule of rates in its own table (sor_items: item, section, description, unit, rate; no quantities) - money, never Project engineers
+--   * work orders: client WO no. (unique per contract), ARZA WO no. (auto <no>-WO-0001), location, category, priority -> SLA dates,
+--     status Received -> Inspected -> Quoted -> Approved -> In progress -> Completed -> Certified -> Claimed -> Uploaded to TAFIS -> Paid
+--     (+ On hold, Cancelled). Engineers move a WO up to Completed; Certified and the claim steps need project.claim (QS / admin).
+--     Values (SOR lines x rate ± contract %, or a quotation) sit in wo_values / wo_lines: never readable by Project engineers.
+--   * recurring monthly items (FM lump sums) are added to each month's claim automatically
+--   * monthly claims bundle the certified, unclaimed WOs + that month's recurring items; retention % with the limit; TAFIS date;
+--     part payments; retention release; aging 0-30 / 31-60 / 61-90 / 90+ days
+--   * Excel import of the SOR and of existing WO lists (preview + duplicate check on the client WO no.)
+-- =====================================================================================================
+alter table public.project_money add column if not exists sor_adj_pct numeric(7, 3);   -- ± % on the client SOR (e.g. -5 = 5% below)
+
+create table if not exists public.tc_terms (
+  arza_no text primary key references public.projects (arza_no) on update cascade on delete cascade,
+  sor_basis text not null default 'Client SOR' check (sor_basis in ('Client SOR', 'ARZA-priced SOR')),
+  payment_days int not null default 30 check (payment_days between 0 and 365),
+  client_dept text, notes text,
+  updated_at timestamptz default now(), updated_by uuid
+);
+create table if not exists public.sla_rules (
+  arza_no text not null references public.projects (arza_no) on update cascade on delete cascade,
+  priority text not null, sort int not null default 0,
+  response_hours int check (response_hours between 0 and 8760), complete_days int check (complete_days between 0 and 3650), note text,
+  primary key (arza_no, priority)
+);
+create table if not exists public.sor_items (
+  id bigint generated by default as identity primary key,
+  arza_no text not null references public.projects (arza_no) on update cascade on delete cascade,
+  item_id text not null, section text, description text not null, unit text, rate numeric(16, 2), remarks text,
+  imported_at timestamptz default now(), imported_by uuid,
+  unique (arza_no, item_id)
+);
+create table if not exists public.recurring_items (
+  id bigint generated by default as identity primary key,
+  arza_no text not null references public.projects (arza_no) on update cascade on delete cascade,
+  code text, description text not null, amount numeric(16, 2) not null check (amount >= 0),
+  start_month date not null, end_month date, active boolean not null default true,
+  created_at timestamptz default now(), updated_by uuid
+);
+create index if not exists recurring_items_no on public.recurring_items (arza_no);
+create table if not exists public.claims (
+  id bigint generated by default as identity primary key,
+  arza_no text not null references public.projects (arza_no) on update cascade on delete cascade,
+  claim_no text not null, period date not null,
+  status text not null default 'Draft' check (status in ('Draft', 'Submitted', 'Uploaded to TAFIS', 'Part paid', 'Paid')),
+  submitted_on date, tafis_on date, paid_on date,
+  gross numeric(16, 2) not null default 0, retention numeric(16, 2) not null default 0, retention_set boolean not null default false, net numeric(16, 2) not null default 0,
+  notes text, source text not null default 'app',
+  created_at timestamptz default now(), created_by uuid, updated_at timestamptz default now(), updated_by uuid
+);
+create unique index if not exists claims_no on public.claims (arza_no, lower(claim_no));
+create table if not exists public.work_orders (
+  id bigint generated by default as identity primary key,
+  arza_no text not null references public.projects (arza_no) on update cascade on delete cascade,
+  seq int not null, wo_no text not null unique, client_wo_no text,
+  received_at timestamptz not null default now(), location text, category text not null default 'Corrective'
+    check (category in ('Corrective', 'Emergency', 'Routine', 'Additional works')),
+  priority text, description text not null, engineer_id uuid references public.profiles (id) on delete set null,
+  status text not null default 'Received' check (status in ('Received', 'Inspected', 'Quoted', 'Approved', 'In progress', 'Completed', 'Certified',
+    'Claimed', 'Uploaded to TAFIS', 'Paid', 'On hold', 'Cancelled')),
+  response_due timestamptz, complete_due date,
+  inspected_on date, quoted_on date, approved_on date, started_on date, completed_on date, certified_on date, cert_ref text, signoff_url text,
+  hold_from text, hold_note text, cancel_note text, notes text, source text not null default 'app',
+  claim_id bigint references public.claims (id) on delete set null,
+  created_at timestamptz default now(), created_by uuid, updated_at timestamptz default now(), updated_by uuid,
+  unique (arza_no, seq)
+);
+create unique index if not exists work_orders_client_no on public.work_orders (arza_no, lower(client_wo_no)) where client_wo_no is not null;
+create index if not exists work_orders_no on public.work_orders (arza_no, status);
+create index if not exists work_orders_claim on public.work_orders (claim_id);
+create index if not exists work_orders_eng on public.work_orders (engineer_id);
+create table if not exists public.wo_values (
+  wo_id bigint primary key references public.work_orders (id) on delete cascade,
+  basis text not null default 'SOR' check (basis in ('SOR', 'Quotation')),
+  quote_amount numeric(16, 2), approved_value numeric(16, 2), approval_ref text,
+  updated_at timestamptz default now(), updated_by uuid
+);
+create table if not exists public.wo_lines (
+  id bigint generated by default as identity primary key,
+  wo_id bigint not null references public.work_orders (id) on delete cascade,
+  sor_id bigint references public.sor_items (id) on delete set null,
+  item_id text, description text, unit text, qty numeric(14, 3) not null default 0, rate numeric(16, 2) not null default 0, amount numeric(16, 2) not null default 0
+);
+create index if not exists wo_lines_wo on public.wo_lines (wo_id);
+create index if not exists wo_lines_sor on public.wo_lines (sor_id);
+create table if not exists public.wo_photos (
+  id bigint generated by default as identity primary key,
+  wo_id bigint not null references public.work_orders (id) on delete cascade,
+  kind text not null default 'Before' check (kind in ('Before', 'After', 'Sign-off', 'Other')),
+  url text not null, name text, by_id uuid, by_name text, at timestamptz not null default now()
+);
+create index if not exists wo_photos_wo on public.wo_photos (wo_id);
+create table if not exists public.wo_log (
+  id bigint generated by default as identity primary key,
+  wo_id bigint not null references public.work_orders (id) on delete cascade,
+  from_status text, to_status text, note text, eff_date date, by_id uuid, by_name text, at timestamptz not null default now()
+);
+create index if not exists wo_log_wo on public.wo_log (wo_id, id);
+create table if not exists public.claim_lines (
+  id bigint generated by default as identity primary key,
+  claim_id bigint not null references public.claims (id) on delete cascade,
+  kind text not null check (kind in ('WO', 'Recurring', 'Other')),
+  wo_id bigint references public.work_orders (id) on delete set null,
+  recurring_id bigint references public.recurring_items (id) on delete set null, period date,
+  description text, amount numeric(16, 2) not null default 0
+);
+create index if not exists claim_lines_claim on public.claim_lines (claim_id);
+create index if not exists claim_lines_wo on public.claim_lines (wo_id);
+create index if not exists claim_lines_rec on public.claim_lines (recurring_id, period);
+create table if not exists public.payments (
+  id bigint generated by default as identity primary key,
+  claim_id bigint not null references public.claims (id) on delete cascade,
+  kind text not null default 'Payment' check (kind in ('Payment', 'Retention release')),
+  paid_on date not null, amount numeric(16, 2) not null check (amount > 0), ref text,
+  by_id uuid, by_name text, at timestamptz not null default now()
+);
+create index if not exists payments_claim on public.payments (claim_id);
+
+-- lists
+insert into public.lists (list, value, sort) values
+  ('wo_category', 'Corrective', 1), ('wo_category', 'Emergency', 2), ('wo_category', 'Routine', 3), ('wo_category', 'Additional works', 4)
+  on conflict do nothing;
+
+/* the status order of a work order (side states -1) */
+create or replace function public.crm_wo_rank(s text) returns int language sql immutable as $$
+  select coalesce(array_position(array['Received', 'Inspected', 'Quoted', 'Approved', 'In progress', 'Completed', 'Certified', 'Claimed', 'Uploaded to TAFIS', 'Paid'], s) - 1, -1)
+$$;
+/* term-contract access: read | write (team) | money (team + amounts) | claim (QS / admin: certify, claims, payments, SOR, recurring items) */
+create or replace function public.crm_tcneed(p_no text, p_kind text default 'read') returns public.profiles language plpgsql stable security definer set search_path = public as $$
+declare me profiles := crm_needproject(p_no, case when p_kind = 'read' then 'read' else 'write' end); pr projects;
+begin
+  select * into pr from projects where arza_no = p_no;
+  if not found then raise exception 'Project % not found', p_no; end if;
+  if pr.ptype <> 'Term contract' then raise exception '% is not a term contract', p_no; end if;
+  if p_kind in ('money', 'claim') and not crm_project_ok(p_no, 'money') then raise exception 'Not allowed: % accounts cannot see or change amounts', crm_role_label(me.role); end if;
+  if p_kind = 'claim' and not crm_can(me.role, 'project', 'claim') then raise exception 'Not allowed: only QS and admin certify work orders and handle claims and payments'; end if;
+  if p_kind in ('write', 'money', 'claim') and pr.status in ('Archived', 'Cancelled') and me.role <> 'admin' then raise exception 'Project % is %', p_no, lower(pr.status); end if;
+  return me;
+end $$;
+/* SLA dates from the priority */
+create or replace function public.crm_wo_sla(p_no text, p_pri text, p_at timestamptz, out resp timestamptz, out compl date) language sql stable security definer set search_path = public as $$
+  select (select p_at + make_interval(hours => s.response_hours) from sla_rules s where s.arza_no = p_no and s.priority = p_pri and s.response_hours is not null),
+         (select ((p_at at time zone 'Asia/Brunei')::date + s.complete_days) from sla_rules s where s.arza_no = p_no and s.priority = p_pri and s.complete_days is not null)
+$$;
+/* default SLA table for a new term contract (edit it to match the contract) */
+create or replace function public.crm_tc_init(p_no text) returns void language plpgsql security definer set search_path = public as $$
+begin
+  insert into tc_terms (arza_no) values (p_no) on conflict do nothing;
+  if not exists (select 1 from sla_rules where arza_no = p_no) then
+    insert into sla_rules (arza_no, priority, sort, response_hours, complete_days, note) values
+      (p_no, 'P1 Emergency', 1, 4, 1, 'default - edit to match the contract'), (p_no, 'P2 Urgent', 2, 24, 3, 'default - edit to match the contract'),
+      (p_no, 'P3 Normal', 3, 48, 14, 'default - edit to match the contract'), (p_no, 'P4 Planned', 4, 168, 30, 'default - edit to match the contract');
+  end if;
+end $$;
+/* value of a WO: approved value, else SOR lines x (1 ± contract %), else the quotation */
+create or replace function public.crm_wo_value(p_wo bigint) returns numeric language sql stable security definer set search_path = public as $$
+  select coalesce(v.approved_value, case when coalesce(v.basis, 'SOR') = 'Quotation' then v.quote_amount
+    else (select round(sum(l.amount) * (1 + coalesce(pm.sor_adj_pct, 0) / 100), 2) from wo_lines l where l.wo_id = w.id) end)
+  from work_orders w left join wo_values v on v.wo_id = w.id left join project_money pm on pm.arza_no = w.arza_no where w.id = p_wo
+$$;
+create or replace function public.crm_woj(w public.work_orders, p_money boolean) returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('id', w.id, 'arza_no', w.arza_no, 'wo_no', w.wo_no, 'client_wo_no', w.client_wo_no, 'received_at', crm_ftz(w.received_at),
+    'received_on', crm_fd((w.received_at at time zone 'Asia/Brunei')::date), 'location', w.location, 'category', w.category, 'priority', w.priority,
+    'description', w.description, 'engineer_id', w.engineer_id, 'engineer', (select coalesce(nullif(u.full_name, ''), u.email) from profiles u where u.id = w.engineer_id),
+    'status', w.status, 'response_due', crm_ftz(w.response_due), 'complete_due', crm_fd(w.complete_due),
+    'inspected_on', crm_fd(w.inspected_on), 'quoted_on', crm_fd(w.quoted_on), 'approved_on', crm_fd(w.approved_on), 'started_on', crm_fd(w.started_on),
+    'completed_on', crm_fd(w.completed_on), 'certified_on', crm_fd(w.certified_on), 'cert_ref', w.cert_ref, 'signoff_url', w.signoff_url,
+    'hold_from', w.hold_from, 'hold_note', w.hold_note, 'cancel_note', w.cancel_note, 'notes', w.notes, 'source', w.source,
+    'claim_id', w.claim_id, 'claim_no', (select c.claim_no from claims c where c.id = w.claim_id),
+    'resp_late', w.inspected_on is null and w.status in ('Received', 'On hold') and w.response_due < now(),
+    'late', w.completed_on is null and w.status not in ('Cancelled') and crm_wo_rank(w.status) < 5 and w.complete_due < crm_today(),
+    'days_late', case when w.completed_on is null and w.status <> 'Cancelled' and crm_wo_rank(w.status) < 5 and w.complete_due < crm_today() then crm_today() - w.complete_due
+                      when w.completed_on > w.complete_due then w.completed_on - w.complete_due end,
+    'photos', (select count(*) from wo_photos ph where ph.wo_id = w.id),
+    'money', case when p_money then (select jsonb_build_object('basis', coalesce(v.basis, 'SOR'), 'quote_amount', v.quote_amount, 'approved_value', v.approved_value,
+        'approval_ref', v.approval_ref, 'lines_total', (select sum(l.amount) from wo_lines l where l.wo_id = w.id), 'value', crm_wo_value(w.id))
+      from (select 1) z left join wo_values v on v.wo_id = w.id) end)
+$$;
+create or replace function public.crm_claimj(c public.claims) returns jsonb language sql stable security definer set search_path = public as $$
+  select to_jsonb(c) - 'created_by' - 'updated_by' || jsonb_build_object('period', to_char(c.period, 'YYYY-MM'), 'submitted_on', crm_fd(c.submitted_on), 'tafis_on', crm_fd(c.tafis_on),
+    'paid_on', crm_fd(c.paid_on), 'created_at', crm_ftz(c.created_at), 'updated_at', crm_ftz(c.updated_at),
+    'paid', coalesce((select sum(amount) from payments p where p.claim_id = c.id and p.kind = 'Payment'), 0),
+    'released', coalesce((select sum(amount) from payments p where p.claim_id = c.id and p.kind = 'Retention release'), 0),
+    'outstanding', greatest(c.net - coalesce((select sum(amount) from payments p where p.claim_id = c.id and p.kind = 'Payment'), 0), 0),
+    'age_from', crm_fd(coalesce(c.tafis_on, c.submitted_on)),
+    'age_days', case when c.status in ('Submitted', 'Uploaded to TAFIS', 'Part paid') then crm_today() - coalesce(c.tafis_on, c.submitted_on) end,
+    'wo_count', (select count(*) from claim_lines l where l.claim_id = c.id and l.kind = 'WO'),
+    'lines', coalesce((select jsonb_agg(jsonb_build_object('id', l.id, 'kind', l.kind, 'wo_id', l.wo_id, 'wo_no', w.wo_no, 'client_wo_no', w.client_wo_no, 'location', w.location,
+        'recurring_id', l.recurring_id, 'period', to_char(l.period, 'YYYY-MM'), 'description', l.description, 'wo_desc', w.description, 'amount', l.amount, 'certified_on', crm_fd(w.certified_on))
+        order by case l.kind when 'Recurring' then 0 when 'WO' then 1 else 2 end, w.seq, l.id) from claim_lines l left join work_orders w on w.id = l.wo_id where l.claim_id = c.id), '[]'),
+    'payments', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'kind', p.kind, 'paid_on', crm_fd(p.paid_on), 'amount', p.amount, 'ref', p.ref, 'by', p.by_name) order by p.paid_on, p.id)
+        from payments p where p.claim_id = c.id), '[]'))
+$$;
+/* gross, retention (with the limit) and net of one claim; status from the payments */
+create or replace function public.crm_claim_calc(p_id bigint) returns void language plpgsql security definer set search_path = public as $$
+declare c claims; pm project_money; base numeric; cap numeric; held numeric; g numeric; r numeric; paid numeric; last date;
+begin
+  select * into c from claims where id = p_id; if not found then return; end if;
+  select * into pm from project_money where arza_no = c.arza_no;
+  g := coalesce((select sum(amount) from claim_lines where claim_id = p_id), 0);
+  if c.retention_set then r := least(c.retention, g);
+  else
+    r := round(g * coalesce(pm.retention_pct, 0) / 100, 2);
+    base := coalesce(pm.ceiling, (select coalesce(contract_sum, our_sum) from tenders where arza_no = c.arza_no));
+    if pm.retention_limit_pct is not null and base is not null then
+      cap := round(base * pm.retention_limit_pct / 100, 2);
+      held := coalesce((select sum(retention) from claims where arza_no = c.arza_no and id <> p_id), 0);
+      r := least(r, greatest(cap - held, 0));
+    end if;
+  end if;
+  select coalesce(sum(amount), 0), max(paid_on) into paid, last from payments where claim_id = p_id and kind = 'Payment';
+  update claims set gross = g, retention = r, net = g - r,
+    status = case when status = 'Draft' then 'Draft' when paid > 0 and paid >= g - r - 0.005 then 'Paid' when paid > 0 then 'Part paid'
+                  when tafis_on is not null then 'Uploaded to TAFIS' else 'Submitted' end,
+    paid_on = case when paid > 0 and paid >= g - r - 0.005 then last end, updated_at = now() where id = p_id;
+  -- the work orders follow the claim
+  select * into c from claims where id = p_id;
+  update work_orders w set status = case c.status when 'Draft' then 'Certified' when 'Paid' then 'Paid' when 'Submitted' then 'Claimed' else 'Uploaded to TAFIS' end,
+      updated_at = now()
+    where w.claim_id = p_id and w.status in ('Certified', 'Claimed', 'Uploaded to TAFIS', 'Paid')
+      and w.status is distinct from (case c.status when 'Draft' then 'Certified' when 'Paid' then 'Paid' when 'Submitted' then 'Claimed' else 'Uploaded to TAFIS' end);
+end $$;
+create or replace function public.crm_wo_log(p_wo bigint, p_from text, p_to text, p_note text, p_d date) returns void language sql security definer set search_path = public as $$
+  insert into wo_log (wo_id, from_status, to_status, note, eff_date, by_id, by_name) values (p_wo, p_from, p_to, p_note, p_d, auth.uid(), crm_actor())
+$$;
+create or replace function public.crm_next_wo(p_no text) returns int language sql stable security definer set search_path = public as
+$$ select coalesce(max(seq), 0) + 1 from work_orders where arza_no = p_no $$;
+
+/* everything for the term-contract page (amounts only for roles that see them) */
+create or replace function public.crm_tc(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles := crm_tcneed(v_no, 'read'); mon boolean := crm_project_ok(v_no, 'money');
+  t tc_terms; pr projects; mo project_money; wr boolean := crm_project_ok(v_no, 'write'); cl boolean;
+begin
+  perform crm_proj_auto();
+  if crm_project_ok(v_no, 'write') then perform crm_tc_init(v_no); end if;
+  select * into t from tc_terms where arza_no = v_no; select * into pr from projects where arza_no = v_no; select * into mo from project_money where arza_no = v_no;
+  cl := mon and wr and crm_can(me.role, 'project', 'claim');
+  return jsonb_build_object('arza_no', v_no, 'today', crm_fd(crm_today()),
+    'terms', jsonb_build_object('sor_basis', coalesce(t.sor_basis, 'Client SOR'), 'payment_days', coalesce(t.payment_days, 30), 'client_dept', t.client_dept, 'notes', t.notes,
+      'sor_adj_pct', case when mon then mo.sor_adj_pct end, 'retention_pct', case when mon then mo.retention_pct end, 'retention_limit_pct', case when mon then mo.retention_limit_pct end,
+      'ceiling', case when mon then coalesce(mo.ceiling, (select coalesce(contract_sum, our_sum) from tenders where arza_no = v_no)) end),
+    'sla', coalesce((select jsonb_agg(jsonb_build_object('priority', s.priority, 'response_hours', s.response_hours, 'complete_days', s.complete_days, 'note', s.note) order by s.sort, s.priority)
+        from sla_rules s where s.arza_no = v_no), '[]'),
+    'wos', coalesce((select jsonb_agg(crm_woj(w, mon) order by w.seq desc) from work_orders w where w.arza_no = v_no), '[]'),
+    'sor', case when mon then coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'item_id', s.item_id, 'section', s.section, 'description', s.description, 'unit', s.unit,
+        'rate', s.rate, 'remarks', s.remarks) order by s.id) from sor_items s where s.arza_no = v_no), '[]') else '[]'::jsonb end,
+    'sor_n', (select count(*) from sor_items where arza_no = v_no),
+    'recurring', case when mon then coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'code', r.code, 'description', r.description, 'amount', r.amount,
+        'start_month', to_char(r.start_month, 'YYYY-MM'), 'end_month', to_char(r.end_month, 'YYYY-MM'), 'active', r.active,
+        'claimed_to', (select to_char(max(l.period), 'YYYY-MM') from claim_lines l where l.recurring_id = r.id)) order by r.id) from recurring_items r where r.arza_no = v_no), '[]') else '[]'::jsonb end,
+    'claims', case when mon then coalesce((select jsonb_agg(crm_claimj(c) order by c.period desc, c.id desc) from claims c where c.arza_no = v_no), '[]') else '[]'::jsonb end,
+    'engineers', coalesce((select jsonb_agg(jsonb_build_object('id', u.id, 'name', coalesce(nullif(u.full_name, ''), u.email), 'proj_role', m.proj_role) order by u.full_name)
+        from project_members m join profiles u on u.id = m.user_id where m.arza_no = v_no and u.active and m.proj_role in ('pm', 'engineer')), '[]'),
+    'project', jsonb_build_object('title', (select title from tenders where arza_no = v_no), 'client', (select client from tenders where arza_no = v_no),
+      'contract_no', coalesce(pr.contract_no, (select tender_ref from tenders where arza_no = v_no)), 'status', pr.status,
+      'start', crm_fd(pr.commencement_date), 'end', crm_fd(pr.completion_due + pr.eot_days), 'client_rep', pr.client_rep),
+    'can', jsonb_build_object('write', wr and pr.status not in ('Archived', 'Cancelled'), 'money', mon, 'value', mon and wr, 'claim', cl,
+      'manage', wr and crm_can(me.role, 'project', 'manage'), 'admin', me.role = 'admin'));
+end $$;
+/* one work order: header, lines (money), photos, history */
+create or replace function public.crm_wo(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare w work_orders; me profiles; mon boolean;
+begin
+  select * into w from work_orders where id = nullif(p ->> 'id', '')::bigint;
+  if not found then raise exception 'Work order not found'; end if;
+  me := crm_tcneed(w.arza_no, 'read'); mon := crm_project_ok(w.arza_no, 'money');
+  return crm_woj(w, mon) || jsonb_build_object(
+    'lines', case when mon then coalesce((select jsonb_agg(jsonb_build_object('id', l.id, 'sor_id', l.sor_id, 'item_id', l.item_id, 'description', l.description, 'unit', l.unit,
+        'qty', l.qty, 'rate', l.rate, 'amount', l.amount) order by l.id) from wo_lines l where l.wo_id = w.id), '[]')
+      else coalesce((select jsonb_agg(jsonb_build_object('item_id', l.item_id, 'description', l.description, 'unit', l.unit, 'qty', l.qty) order by l.id) from wo_lines l where l.wo_id = w.id), '[]') end,
+    'photo_list', coalesce((select jsonb_agg(jsonb_build_object('id', ph.id, 'kind', ph.kind, 'url', ph.url, 'name', ph.name, 'by', ph.by_name, 'at', crm_ftz(ph.at)) order by ph.id) from wo_photos ph where ph.wo_id = w.id), '[]'),
+    'log', coalesce((select jsonb_agg(jsonb_build_object('from', l.from_status, 'to', l.to_status, 'note', l.note, 'date', crm_fd(l.eff_date), 'by', l.by_name, 'at', crm_ftz(l.at)) order by l.id desc)
+        from wo_log l where l.wo_id = w.id), '[]'));
+end $$;
+
+/* create / edit a work order; value (SOR lines or quotation) only for roles with amounts, and not after it is certified */
+create or replace function public.crm_savewo(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public set timezone to 'Asia/Brunei' as $$
+declare id_ bigint := nullif(p ->> 'id', '')::bigint; v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); f jsonb := coalesce(p -> 'fields', '{}'); va jsonb := p -> 'value';
+  me profiles; o work_orders; w work_orders; ra timestamptz; ch text[] := '{}'; x jsonb; s sor_items; q numeric; rt numeric; k text; sq int;
+begin
+  if id_ is not null then select * into o from work_orders where id = id_; if not found then raise exception 'Work order not found'; end if; v_no := o.arza_no; end if;
+  me := crm_tcneed(v_no, 'write');
+  if jsonb_typeof(f) <> 'object' then raise exception 'fields must be an object'; end if;
+  if coalesce(f ->> 'received_at', '') <> '' and (f ->> 'received_at') !~ '^\d{4}-\d{2}-\d{2}([ T]\d{2}:\d{2})?$' then raise exception 'Date received must be YYYY-MM-DD (HH:MM)'; end if;
+  ra := case when coalesce(f ->> 'received_at', '') = '' then null when (f ->> 'received_at') ~ '^\d{4}-\d{2}-\d{2}$' then ((f ->> 'received_at') || ' 08:00')::timestamp at time zone 'Asia/Brunei'
+             else replace(f ->> 'received_at', 'T', ' ')::timestamp at time zone 'Asia/Brunei' end;
+  if ra > now() + interval '1 day' then raise exception 'The date received cannot be in the future'; end if;
+  if f ? 'category' and coalesce(f ->> 'category', '') not in ('Corrective', 'Emergency', 'Routine', 'Additional works') then raise exception 'Category must be Corrective, Emergency, Routine or Additional works'; end if;
+  if coalesce(f ->> 'priority', '') <> '' and not exists (select 1 from sla_rules where arza_no = v_no and priority = f ->> 'priority') then raise exception 'Priority % is not in the SLA table of %', f ->> 'priority', v_no; end if;
+  if coalesce(f ->> 'engineer_id', '') <> '' and not exists (select 1 from project_members where arza_no = v_no and user_id = (f ->> 'engineer_id')::uuid) then raise exception 'The engineer must be on the project team'; end if;
+  if coalesce(btrim(f ->> 'client_wo_no'), '') <> '' and exists (select 1 from work_orders where arza_no = v_no and lower(client_wo_no) = lower(btrim(f ->> 'client_wo_no')) and id is distinct from id_) then
+    raise exception 'Client WO no. % is already on %', btrim(f ->> 'client_wo_no'), (select wo_no from work_orders where arza_no = v_no and lower(client_wo_no) = lower(btrim(f ->> 'client_wo_no'))); end if;
+  if id_ is null then
+    if length(btrim(coalesce(f ->> 'description', ''))) < 3 then raise exception 'Describe the work'; end if;
+    sq := crm_next_wo(v_no);
+    insert into work_orders (arza_no, seq, wo_no, client_wo_no, received_at, location, category, priority, description, engineer_id, notes, signoff_url, created_by, updated_by)
+      values (v_no, sq, v_no || '-WO-' || lpad(sq::text, 4, '0'), nullif(btrim(coalesce(f ->> 'client_wo_no', '')), ''), coalesce(ra, now()), nullif(btrim(coalesce(f ->> 'location', '')), ''),
+        coalesce(nullif(f ->> 'category', ''), 'Corrective'), nullif(f ->> 'priority', ''), btrim(f ->> 'description'), nullif(f ->> 'engineer_id', '')::uuid,
+        nullif(btrim(coalesce(f ->> 'notes', '')), ''), nullif(btrim(coalesce(f ->> 'signoff_url', '')), ''), me.id, me.id)
+      returning * into w;
+    perform crm_wo_log(w.id, null, 'Received', 'Work order recorded', (w.received_at at time zone 'Asia/Brunei')::date);
+    perform crm_log('project', v_no, w.wo_no || coalesce(' (' || w.client_wo_no || ')', '') || ' received: ' || crm_short(w.description));
+  else
+    if crm_wo_rank(o.status) >= 6 and (f - 'notes' - 'signoff_url') <> '{}'::jsonb and me.role <> 'admin' then raise exception '% is certified - only the notes can change now', o.wo_no; end if;
+    update work_orders set client_wo_no = case when f ? 'client_wo_no' then nullif(btrim(f ->> 'client_wo_no'), '') else client_wo_no end,
+      received_at = coalesce(ra, received_at), location = case when f ? 'location' then nullif(btrim(f ->> 'location'), '') else location end,
+      category = coalesce(nullif(f ->> 'category', ''), category), priority = case when f ? 'priority' then nullif(f ->> 'priority', '') else priority end,
+      description = coalesce(nullif(btrim(f ->> 'description'), ''), description), engineer_id = case when f ? 'engineer_id' then nullif(f ->> 'engineer_id', '')::uuid else engineer_id end,
+      notes = case when f ? 'notes' then nullif(btrim(f ->> 'notes'), '') else notes end, signoff_url = case when f ? 'signoff_url' then nullif(btrim(f ->> 'signoff_url'), '') else signoff_url end,
+      updated_at = now(), updated_by = me.id where id = id_ returning * into w;
+    foreach k in array array['client_wo_no', 'location', 'category', 'priority', 'description', 'engineer_id', 'notes'] loop
+      if coalesce(to_jsonb(o) ->> k, '') <> coalesce(to_jsonb(w) ->> k, '') then ch := ch || replace(k, '_', ' '); end if;
+    end loop;
+    if o.received_at <> w.received_at then ch := ch || 'date received'::text; end if;
+  end if;
+  -- SLA dates follow the priority and the date received
+  select r.resp, r.compl into w.response_due, w.complete_due from crm_wo_sla(v_no, w.priority, w.received_at) r;
+  update work_orders set response_due = w.response_due, complete_due = w.complete_due where id = w.id;
+  -- value
+  if va is not null and jsonb_typeof(va) = 'object' then
+    perform crm_tcneed(v_no, 'money');
+    if crm_wo_rank(w.status) >= 6 then raise exception '% is certified - the value is locked (set it back to Completed first)', w.wo_no; end if;
+    if coalesce(va ->> 'basis', 'SOR') not in ('SOR', 'Quotation') then raise exception 'Basis must be SOR or Quotation'; end if;
+    foreach k in array array['quote_amount', 'approved_value'] loop
+      if coalesce(va ->> k, '') <> '' and replace(va ->> k, ',', '') !~ '^\d+(\.\d{1,2})?$' then raise exception '% must be an amount in B$', replace(k, '_', ' '); end if;
+    end loop;
+    insert into wo_values (wo_id, basis, quote_amount, approved_value, approval_ref, updated_by)
+      values (w.id, coalesce(va ->> 'basis', 'SOR'), nullif(replace(coalesce(va ->> 'quote_amount', ''), ',', ''), '')::numeric, nullif(replace(coalesce(va ->> 'approved_value', ''), ',', ''), '')::numeric,
+        nullif(btrim(coalesce(va ->> 'approval_ref', '')), ''), me.id)
+      on conflict (wo_id) do update set basis = excluded.basis, quote_amount = excluded.quote_amount, approved_value = excluded.approved_value, approval_ref = excluded.approval_ref,
+        updated_at = now(), updated_by = me.id;
+    if va ? 'lines' then
+      if jsonb_typeof(va -> 'lines') <> 'array' then raise exception 'lines must be a list'; end if;
+      delete from wo_lines where wo_id = w.id;
+      for x in select * from jsonb_array_elements(va -> 'lines') loop
+        if coalesce(x ->> 'qty', '') !~ '^\d+(\.\d{1,3})?$' then raise exception 'Quantity must be a number (line %)', coalesce(x ->> 'item_id', x ->> 'description', '?'); end if;
+        q := (x ->> 'qty')::numeric; s := null;
+        if coalesce(x ->> 'sor_id', '') <> '' then select * into s from sor_items where id = (x ->> 'sor_id')::bigint and arza_no = v_no;
+        elsif coalesce(x ->> 'item_id', '') <> '' then select * into s from sor_items where arza_no = v_no and lower(item_id) = lower(btrim(x ->> 'item_id')); end if;
+        if s.id is null and coalesce(x ->> 'sor_id', '') <> '' then raise exception 'SOR item not found'; end if;
+        if s.id is null and coalesce(x ->> 'item_id', '') <> '' and coalesce(x ->> 'rate', '') = '' then raise exception 'SOR item % not found in the schedule of rates', x ->> 'item_id'; end if;
+        rt := coalesce(s.rate, nullif(replace(coalesce(x ->> 'rate', ''), ',', ''), '')::numeric, 0);
+        insert into wo_lines (wo_id, sor_id, item_id, description, unit, qty, rate, amount)
+          values (w.id, s.id, coalesce(s.item_id, nullif(btrim(coalesce(x ->> 'item_id', '')), '')), coalesce(s.description, nullif(btrim(coalesce(x ->> 'description', '')), ''), '(item)'),
+            coalesce(s.unit, nullif(btrim(coalesce(x ->> 'unit', '')), '')), q, rt, round(q * rt, 2));
+      end loop;
+    end if;
+    ch := ch || ('value B$' || crm_m(crm_wo_value(w.id)));
+  end if;
+  if id_ is not null and array_length(ch, 1) > 0 then
+    perform crm_log('project', v_no, w.wo_no || ' updated: ' || array_to_string(ch, ', '));
+    if w.claim_id is not null then perform crm_claim_lines_refresh(w.claim_id); end if;
+  end if;
+  return crm_out(crm_woj((select x2 from work_orders x2 where x2.id = w.id), crm_project_ok(v_no, 'money')));
+end $$;
+/* a draft claim's WO lines follow the WO values */
+create or replace function public.crm_claim_lines_refresh(p_id bigint) returns void language plpgsql security definer set search_path = public as $$
+begin
+  if (select status from claims where id = p_id) <> 'Draft' then return; end if;
+  update claim_lines l set amount = coalesce(crm_wo_value(l.wo_id), 0) where l.claim_id = p_id and l.kind = 'WO' and l.wo_id is not null;
+  perform crm_claim_calc(p_id);
+end $$;
+
+/* move a work order: engineers up to Completed (+ On hold / resume); QS / admin certify; Claimed / TAFIS / Paid follow the claim */
+create or replace function public.crm_wostatus(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public set timezone to 'Asia/Brunei' as $$
+declare w work_orders; me profiles; tgt text := coalesce(p ->> 'to', ''); d date; nt text := nullif(btrim(coalesce(p ->> 'note', '')), ''); rk int; tk int; v numeric;
+begin
+  select * into w from work_orders where id = nullif(p ->> 'id', '')::bigint;
+  if not found then raise exception 'Work order not found'; end if;
+  me := crm_tcneed(w.arza_no, case when tgt in ('Certified', 'uncertify') then 'claim' else 'write' end);
+  if coalesce(p ->> 'date', '') <> '' and (p ->> 'date') !~ '^\d{4}-\d{2}-\d{2}$' then raise exception 'The date must be YYYY-MM-DD'; end if;
+  d := coalesce(nullif(p ->> 'date', '')::date, crm_today());
+  if d > crm_today() + 1 then raise exception 'The date cannot be in the future'; end if;
+  if d < (w.received_at at time zone 'Asia/Brunei')::date and tgt not in ('Cancelled', 'On hold', 'resume') then raise exception 'The date is before the WO was received'; end if;
+  rk := crm_wo_rank(w.status); tk := crm_wo_rank(tgt);
+  if tgt in ('Claimed', 'Uploaded to TAFIS', 'Paid') then raise exception '% is set through the monthly claim (Claims tab)', tgt; end if;
+  if tgt = 'On hold' then
+    if rk < 0 or rk > 5 then raise exception 'Only an open work order can be put on hold'; end if;
+    if nt is null then raise exception 'Say why the work order is on hold'; end if;
+    update work_orders set status = 'On hold', hold_from = w.status, hold_note = nt, updated_at = now(), updated_by = me.id where id = w.id;
+  elsif tgt = 'resume' then
+    if w.status <> 'On hold' then raise exception 'The work order is not on hold'; end if;
+    tgt := coalesce(w.hold_from, 'Received');
+    update work_orders set status = tgt, hold_from = null, hold_note = null, updated_at = now(), updated_by = me.id where id = w.id;
+  elsif tgt = 'Cancelled' then
+    if rk >= 6 then raise exception 'A certified work order cannot be cancelled'; end if;
+    if not crm_can(me.role, 'project', 'manage') and not crm_can(me.role, 'project', 'claim') then raise exception 'Not allowed: ask the project manager or QS to cancel a work order'; end if;
+    if nt is null or length(nt) < 5 then raise exception 'Give the reason for cancelling'; end if;
+    update work_orders set status = 'Cancelled', cancel_note = nt, updated_at = now(), updated_by = me.id where id = w.id;
+  elsif tgt = 'reopen' then
+    if w.status <> 'Cancelled' then raise exception 'Only a cancelled work order can be reopened'; end if;
+    if not crm_can(me.role, 'project', 'manage') and not crm_can(me.role, 'project', 'claim') then raise exception 'Not allowed: ask the project manager or QS'; end if;
+    tgt := case when w.completed_on is not null then 'Completed' when w.started_on is not null then 'In progress' when w.approved_on is not null then 'Approved'
+                when w.inspected_on is not null then 'Inspected' else 'Received' end;
+    update work_orders set status = tgt, cancel_note = null, updated_at = now(), updated_by = me.id where id = w.id;
+  elsif tgt = 'Certified' then
+    if w.status <> 'Completed' then raise exception 'Only a completed work order can be certified'; end if;
+    v := crm_wo_value(w.id);
+    if coalesce(v, 0) <= 0 then raise exception 'Enter the value of % (SOR lines or quotation) before certifying', w.wo_no; end if;
+    update work_orders set status = 'Certified', certified_on = d, cert_ref = coalesce(nullif(btrim(coalesce(p ->> 'ref', '')), ''), cert_ref), updated_at = now(), updated_by = me.id where id = w.id;
+    nt := coalesce(nt, 'Certified' || coalesce(' - ' || nullif(btrim(coalesce(p ->> 'ref', '')), ''), '') || ', B$' || crm_m(v));
+  elsif tgt = 'uncertify' then
+    if w.status <> 'Certified' then raise exception 'Only a certified work order not yet claimed can go back'; end if;
+    if w.claim_id is not null then raise exception '% is on draft claim % - remove it from the claim first', w.wo_no, (select claim_no from claims where id = w.claim_id); end if;
+    tgt := 'Completed';
+    update work_orders set status = 'Completed', certified_on = null, updated_at = now(), updated_by = me.id where id = w.id;
+  elsif tk between 0 and 5 then
+    if w.status = 'On hold' then raise exception 'Resume the work order first'; end if;
+    if rk < 0 or rk > 5 then raise exception '% is % - it cannot be moved by hand', w.wo_no, w.status; end if;
+    if tk = rk then raise exception 'The work order is already %', tgt; end if;
+    update work_orders set status = tgt,
+      inspected_on = case when tk >= 1 then coalesce(inspected_on, d) end,
+      quoted_on = case when tk >= 2 and (tgt = 'Quoted' or quoted_on is not null) then coalesce(quoted_on, d) end,
+      approved_on = case when tk >= 3 then coalesce(approved_on, d) end,
+      started_on = case when tk >= 4 then coalesce(started_on, d) end,
+      completed_on = case when tk >= 5 then coalesce(completed_on, d) end,
+      updated_at = now(), updated_by = me.id where id = w.id;
+  else
+    raise exception 'Unknown status %', tgt;
+  end if;
+  perform crm_wo_log(w.id, w.status, tgt, nt, d);
+  perform crm_log('project', w.arza_no, w.wo_no || ': ' || w.status || ' -> ' || tgt || coalesce(' - ' || crm_short(nt), ''));
+  return crm_out(crm_woj((select x from work_orders x where x.id = w.id), crm_project_ok(w.arza_no, 'money')));
+end $$;
+
+/* photos and the sign-off document (links; the Drive file service stores the files) */
+create or replace function public.crm_wophoto(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare w work_orders; me profiles; ph wo_photos;
+begin
+  if coalesce(p ->> 'remove', '') <> '' then
+    select * into ph from wo_photos where id = (p ->> 'remove')::bigint; if not found then raise exception 'Photo not found'; end if;
+    select * into w from work_orders where id = ph.wo_id; me := crm_tcneed(w.arza_no, 'write');
+    if ph.by_id is distinct from me.id and not crm_can(me.role, 'project', 'manage') then raise exception 'Only the person who added it, the project manager or QS can remove it'; end if;
+    delete from wo_photos where id = ph.id;
+    return crm_out(jsonb_build_object('ok', true));
+  end if;
+  select * into w from work_orders where id = nullif(p ->> 'id', '')::bigint; if not found then raise exception 'Work order not found'; end if;
+  me := crm_tcneed(w.arza_no, 'write');
+  if coalesce(p ->> 'url', '') !~* '^https://' then raise exception 'The link must start with https://'; end if;
+  if coalesce(p ->> 'kind', 'Before') not in ('Before', 'After', 'Sign-off', 'Other') then raise exception 'Kind must be Before, After, Sign-off or Other'; end if;
+  insert into wo_photos (wo_id, kind, url, name, by_id, by_name) values (w.id, coalesce(p ->> 'kind', 'Before'), btrim(p ->> 'url'), nullif(btrim(coalesce(p ->> 'name', '')), ''), me.id, crm_actor());
+  if p ->> 'kind' = 'Sign-off' then update work_orders set signoff_url = btrim(p ->> 'url') where id = w.id; end if;
+  return crm_out(jsonb_build_object('ok', true));
+end $$;
+/* for the Drive file service: may this user store a file on this WO? -> where */
+create or replace function public.crm_wofolder(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare w work_orders; me profiles;
+begin
+  select * into w from work_orders where id = nullif(p ->> 'id', '')::bigint; if not found then raise exception 'Work order not found'; end if;
+  me := crm_tcneed(w.arza_no, 'write');
+  return jsonb_build_object('arza_no', w.arza_no, 'wo_no', w.wo_no, 'tender_ref', (select tender_ref from tenders where arza_no = w.arza_no), 'folder_link', (select folder_link from tenders where arza_no = w.arza_no));
+end $$;
+
+/* set-up: terms, SLA table, SOR adjustment (money) */
+create or replace function public.crm_tcsetup(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles := crm_tcneed(v_no, 'write'); t jsonb := p -> 'terms'; x jsonb; n int := 0; r record;
+begin
+  if not crm_can(me.role, 'project', 'manage') then raise exception 'Read-only: % accounts cannot change the contract set-up', crm_role_label(me.role); end if;
+  perform crm_tc_init(v_no);
+  if t is not null then
+    if coalesce(t ->> 'sor_basis', 'Client SOR') not in ('Client SOR', 'ARZA-priced SOR') then raise exception 'SOR basis must be Client SOR or ARZA-priced SOR'; end if;
+    if coalesce(t ->> 'payment_days', '30') !~ '^\d{1,3}$' then raise exception 'Payment terms must be a number of days'; end if;
+    update tc_terms set sor_basis = coalesce(nullif(t ->> 'sor_basis', ''), sor_basis), payment_days = coalesce(nullif(t ->> 'payment_days', '')::int, payment_days),
+      client_dept = case when t ? 'client_dept' then nullif(btrim(t ->> 'client_dept'), '') else client_dept end, notes = case when t ? 'notes' then nullif(btrim(t ->> 'notes'), '') else notes end,
+      updated_at = now(), updated_by = me.id where arza_no = v_no;
+    if t ? 'sor_adj_pct' then
+      perform crm_tcneed(v_no, 'money');
+      if coalesce(t ->> 'sor_adj_pct', '') <> '' and (t ->> 'sor_adj_pct') !~ '^[-+]?\d{1,3}(\.\d{1,3})?$' then raise exception 'SOR adjustment must be a percentage, e.g. -5 or 10'; end if;
+      insert into project_money (arza_no) values (v_no) on conflict do nothing;
+      update project_money set sor_adj_pct = nullif(t ->> 'sor_adj_pct', '')::numeric, updated_at = now(), updated_by = me.id where arza_no = v_no;
+    end if;
+  end if;
+  if p ? 'sla' then
+    if jsonb_typeof(p -> 'sla') <> 'array' or jsonb_array_length(p -> 'sla') = 0 then raise exception 'The SLA table needs at least one priority'; end if;
+    for x in select * from jsonb_array_elements(p -> 'sla') loop
+      if length(btrim(coalesce(x ->> 'priority', ''))) < 1 then raise exception 'Each SLA row needs a priority name'; end if;
+      if coalesce(x ->> 'response_hours', '') !~ '^\d{0,4}$' or coalesce(x ->> 'complete_days', '') !~ '^\d{0,4}$' then raise exception 'Response (hours) and completion (days) must be whole numbers'; end if;
+    end loop;
+    if exists (select 1 from work_orders w where w.arza_no = v_no and w.priority is not null and w.priority not in (select btrim(e ->> 'priority') from jsonb_array_elements(p -> 'sla') e)) then
+      raise exception 'A priority still used by work orders cannot be removed (rename keeps the WOs on the old name)'; end if;
+    delete from sla_rules where arza_no = v_no;
+    insert into sla_rules (arza_no, priority, sort, response_hours, complete_days, note)
+      select v_no, btrim(e ->> 'priority'), min(o), max(nullif(e ->> 'response_hours', '')::int), max(nullif(e ->> 'complete_days', '')::int), max(nullif(btrim(coalesce(e ->> 'note', '')), ''))
+      from jsonb_array_elements(p -> 'sla') with ordinality z(e, o) group by btrim(e ->> 'priority');
+    -- open work orders take the new SLA dates
+    for r in select id, priority, received_at from work_orders where arza_no = v_no and crm_wo_rank(status) between 0 and 4 loop
+      update work_orders w set response_due = s.resp, complete_due = s.compl from crm_wo_sla(v_no, r.priority, r.received_at) s where w.id = r.id; n := n + 1;
+    end loop;
+  end if;
+  perform crm_log('project', v_no, 'Term-contract set-up saved' || case when p ? 'sla' then ' (SLA table; ' || n || ' open WOs re-dated)' else '' end);
+  return crm_out(crm_tc(jsonb_build_object('arza_no', v_no)));
+end $$;
+/* recurring monthly items: the whole list (rows without id are new; ids left out are removed if never claimed, else ended) */
+create or replace function public.crm_tcrecurring(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles := crm_tcneed(v_no, 'claim'); x jsonb; keep bigint[] := '{}'; id_ bigint;
+begin
+  if jsonb_typeof(p -> 'items') <> 'array' then raise exception 'items must be a list'; end if;
+  for x in select * from jsonb_array_elements(p -> 'items') loop
+    if length(btrim(coalesce(x ->> 'description', ''))) < 3 then raise exception 'Each recurring item needs a description'; end if;
+    if replace(coalesce(x ->> 'amount', ''), ',', '') !~ '^\d+(\.\d{1,2})?$' then raise exception 'Monthly amount of % must be in B$', x ->> 'description'; end if;
+    if coalesce(x ->> 'start_month', '') !~ '^\d{4}-(0[1-9]|1[0-2])$' or (coalesce(x ->> 'end_month', '') <> '' and (x ->> 'end_month') !~ '^\d{4}-(0[1-9]|1[0-2])$') then raise exception 'Months must be YYYY-MM'; end if;
+    if coalesce(x ->> 'end_month', '') <> '' and (x ->> 'end_month') < (x ->> 'start_month') then raise exception 'The last month is before the first month (%)', x ->> 'description'; end if;
+    if coalesce(x ->> 'id', '') <> '' then
+      id_ := (x ->> 'id')::bigint;
+      update recurring_items set code = nullif(btrim(coalesce(x ->> 'code', '')), ''), description = btrim(x ->> 'description'), amount = replace(x ->> 'amount', ',', '')::numeric,
+        start_month = (x ->> 'start_month' || '-01')::date, end_month = nullif(x ->> 'end_month', '') || '-01', active = coalesce((x ->> 'active')::boolean, true), updated_by = me.id
+        where id = id_ and arza_no = v_no;
+      if not found then raise exception 'Recurring item % not found', id_; end if;
+    else
+      insert into recurring_items (arza_no, code, description, amount, start_month, end_month, active, updated_by)
+        values (v_no, nullif(btrim(coalesce(x ->> 'code', '')), ''), btrim(x ->> 'description'), replace(x ->> 'amount', ',', '')::numeric, (x ->> 'start_month' || '-01')::date,
+          (nullif(x ->> 'end_month', '') || '-01')::date, coalesce((x ->> 'active')::boolean, true), me.id) returning id into id_;
+    end if;
+    keep := keep || id_;
+  end loop;
+  update recurring_items r set active = false where r.arza_no = v_no and not (r.id = any(keep)) and exists (select 1 from claim_lines l where l.recurring_id = r.id);
+  delete from recurring_items r where r.arza_no = v_no and not (r.id = any(keep)) and not exists (select 1 from claim_lines l where l.recurring_id = r.id);
+  perform crm_log('project', v_no, 'Recurring monthly items saved (' || jsonb_array_length(p -> 'items') || ')');
+  return crm_out(crm_tc(jsonb_build_object('arza_no', v_no)));
+end $$;
+
+/* schedule of rates import (replace = the new list replaces items not used on any WO line; merge = add / update by item) */
+create or replace function public.crm_tcimportsor(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles := crm_tcneed(v_no, 'claim'); x jsonb; n_new int := 0; n_upd int := 0; n_del int := 0; i int := 0; rt numeric; ids text[] := '{}';
+begin
+  if jsonb_typeof(p -> 'rows') <> 'array' or jsonb_array_length(p -> 'rows') = 0 then raise exception 'No SOR rows to import'; end if;
+  if jsonb_array_length(p -> 'rows') > 20000 then raise exception 'Too many rows (max 20 000)'; end if;
+  for x in select * from jsonb_array_elements(p -> 'rows') loop
+    i := i + 1;
+    if length(btrim(coalesce(x ->> 'item_id', ''))) = 0 then raise exception 'Row %: the item no. is missing', i; end if;
+    if length(btrim(coalesce(x ->> 'description', ''))) = 0 then raise exception 'Row % (%): the description is missing', i, x ->> 'item_id'; end if;
+    if coalesce(x ->> 'rate', '') <> '' and replace(x ->> 'rate', ',', '') !~ '^\d+(\.\d{1,4})?$' then raise exception 'Row % (%): the rate must be a number in B$', i, x ->> 'item_id'; end if;
+    if lower(btrim(x ->> 'item_id')) = any(ids) then raise exception 'Row %: item % appears twice in the file', i, x ->> 'item_id'; end if;
+    ids := ids || lower(btrim(x ->> 'item_id'));
+  end loop;
+  if coalesce(p ->> 'mode', 'replace') = 'replace' then
+    delete from sor_items s where s.arza_no = v_no and not (lower(s.item_id) = any(ids)) and not exists (select 1 from wo_lines l where l.sor_id = s.id);
+    get diagnostics n_del = row_count;
+  end if;
+  for x in select * from jsonb_array_elements(p -> 'rows') loop
+    rt := round(nullif(replace(coalesce(x ->> 'rate', ''), ',', ''), '')::numeric, 2);
+    update sor_items set section = nullif(btrim(coalesce(x ->> 'section', '')), ''), description = btrim(x ->> 'description'), unit = nullif(btrim(coalesce(x ->> 'unit', '')), ''),
+      rate = rt, remarks = nullif(btrim(coalesce(x ->> 'remarks', '')), ''), imported_at = now(), imported_by = me.id
+      where arza_no = v_no and lower(item_id) = lower(btrim(x ->> 'item_id'));
+    if found then n_upd := n_upd + 1;
+    else
+      insert into sor_items (arza_no, item_id, section, description, unit, rate, remarks, imported_by)
+        values (v_no, btrim(x ->> 'item_id'), nullif(btrim(coalesce(x ->> 'section', '')), ''), btrim(x ->> 'description'), nullif(btrim(coalesce(x ->> 'unit', '')), ''), rt, nullif(btrim(coalesce(x ->> 'remarks', '')), ''), me.id);
+      n_new := n_new + 1;
+    end if;
+  end loop;
+  perform crm_log('project', v_no, 'Schedule of rates imported: ' || n_new || ' new, ' || n_upd || ' updated' || case when n_del > 0 then ', ' || n_del || ' removed' else '' end
+    || coalesce(' (' || nullif(btrim(coalesce(p ->> 'file', '')), '') || ')', ''));
+  return crm_out(jsonb_build_object('new', n_new, 'updated', n_upd, 'removed', n_del, 'total', (select count(*) from sor_items where arza_no = v_no)));
+end $$;
+
+/* existing work-order list import: preview (commit false) or import; duplicates on the client WO no. are skipped.
+   row: client_wo_no, received_on, location, category, priority, description, value, status, completed_on, certified_on, cert_ref,
+        claim_no, claim_date, tafis_on, paid_on, remarks */
+create or replace function public.crm_tcimportwo(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public set timezone to 'Asia/Brunei' as $$
+declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles := crm_tcneed(v_no, 'claim'); go boolean := coalesce((p ->> 'commit')::boolean, false);
+  x jsonb; i int := 0; res jsonb := '[]'; errs text[]; st text; cw text; seen text[] := '{}'; d jsonb; k text; val numeric; sq int; w work_orders; cid bigint; c claims;
+  n_ok int := 0; n_dup int := 0; n_err int := 0; n_claims int := 0; cl record; pd date; paid_sum numeric; fl text;
+begin
+  if jsonb_typeof(p -> 'rows') <> 'array' or jsonb_array_length(p -> 'rows') = 0 then raise exception 'No work-order rows to import'; end if;
+  if jsonb_array_length(p -> 'rows') > 5000 then raise exception 'Too many rows (max 5 000 per import)'; end if;
+  perform crm_tc_init(v_no);
+  create temp table if not exists tc_imp (claim_no text, claim_date date, tafis_on date, paid_on date, period date, wo_id bigint, wo_val numeric) on commit drop;
+  delete from tc_imp;
+  for x in select * from jsonb_array_elements(p -> 'rows') loop
+    i := i + 1; errs := '{}'; cw := nullif(btrim(coalesce(x ->> 'client_wo_no', '')), '');
+    st := lower(regexp_replace(btrim(coalesce(x ->> 'status', '')), '\s+', ' ', 'g'));
+    st := case when st = '' then null
+      when st in ('received', 'new', 'open') then 'Received' when st in ('inspected', 'inspection') then 'Inspected' when st in ('quoted', 'quotation') then 'Quoted'
+      when st in ('approved', 'lpo', 'lpo received') then 'Approved' when st in ('in progress', 'ongoing', 'wip') then 'In progress'
+      when st in ('completed', 'complete', 'done') then 'Completed' when st in ('certified', 'jcc', 'signed off') then 'Certified'
+      when st in ('claimed', 'submitted', 'awaiting payment', 'pending payment') then 'Claimed'
+      when st in ('uploaded to tafis', 'tafis', 'uploaded') then 'Uploaded to TAFIS' when st in ('paid') then 'Paid'
+      when st in ('cancelled', 'canceled') then 'Cancelled' when st in ('on hold', 'hold') then 'On hold' else '?' || st end;
+    if st like '?%' then errs := errs || ('unknown status "' || substr(st, 2) || '"'); st := null; end if;
+    if length(btrim(coalesce(x ->> 'description', ''))) < 3 then errs := errs || 'description missing'::text; end if;
+    foreach k in array array['received_on', 'completed_on', 'certified_on', 'claim_date', 'tafis_on', 'paid_on'] loop
+      if coalesce(x ->> k, '') <> '' and (x ->> k) !~ '^\d{4}-\d{2}-\d{2}$' then errs := errs || (replace(k, '_', ' ') || ' is not a date'); end if;
+    end loop;
+    if coalesce(x ->> 'received_on', '') = '' then errs := errs || 'date received missing'::text; end if;
+    if coalesce(x ->> 'value', '') <> '' and replace(replace(x ->> 'value', ',', ''), 'B$', '') !~ '^\s*\d+(\.\d{1,2})?\s*$' then errs := errs || 'value is not an amount'::text; end if;
+    val := nullif(btrim(replace(replace(coalesce(x ->> 'value', ''), ',', ''), 'B$', '')), '')::numeric;
+    if coalesce(x ->> 'category', '') <> '' and initcap(x ->> 'category') not in ('Corrective', 'Emergency', 'Routine', 'Additional Works') then errs := errs || ('category "' || (x ->> 'category') || '"'); end if;
+    if coalesce(x ->> 'priority', '') <> '' and not exists (select 1 from sla_rules where arza_no = v_no and lower(priority) = lower(btrim(x ->> 'priority'))) then errs := errs || ('priority "' || (x ->> 'priority') || '" not in the SLA table'); end if;
+    -- claim columns imply the status
+    if coalesce(x ->> 'paid_on', '') <> '' then st := 'Paid'; elsif coalesce(x ->> 'tafis_on', '') <> '' and coalesce(st, '') <> 'Paid' then st := 'Uploaded to TAFIS';
+    elsif coalesce(x ->> 'claim_no', '') <> '' and crm_wo_rank(coalesce(st, 'Received')) < 7 then st := 'Claimed'; end if;
+    st := coalesce(st, case when coalesce(x ->> 'certified_on', '') <> '' then 'Certified' when coalesce(x ->> 'completed_on', '') <> '' then 'Completed' else 'Received' end);
+    if crm_wo_rank(st) >= 6 and coalesce(val, 0) <= 0 then errs := errs || (st || ' needs the value'); end if;
+    if crm_wo_rank(st) >= 7 and coalesce(x ->> 'claim_no', '') = '' then errs := errs || (st || ' needs the claim no.'); end if;
+    if st = 'Uploaded to TAFIS' and coalesce(x ->> 'tafis_on', '') = '' then errs := errs || 'Uploaded to TAFIS needs the TAFIS date'::text; end if;
+    if st = 'Paid' and coalesce(x ->> 'paid_on', '') = '' then errs := errs || 'Paid needs the paid date'::text; end if;
+    fl := null;
+    if cw is not null and exists (select 1 from work_orders where arza_no = v_no and lower(client_wo_no) = lower(cw)) then fl := 'duplicate - already in ' || v_no;
+    elsif cw is not null and lower(cw) = any(seen) then fl := 'duplicate - twice in the file'; end if;
+    if cw is not null then seen := seen || lower(cw); end if;
+    if fl is not null then n_dup := n_dup + 1; elsif array_length(errs, 1) > 0 then n_err := n_err + 1; else n_ok := n_ok + 1; end if;
+    res := res || jsonb_build_object('row', coalesce((x ->> 'row')::int, i), 'client_wo_no', cw, 'status', st, 'value', val, 'claim_no', nullif(btrim(coalesce(x ->> 'claim_no', '')), ''),
+      'result', case when fl is not null then 'skip' when array_length(errs, 1) > 0 then 'error' else 'ok' end, 'msg', coalesce(fl, array_to_string(errs, '; ')));
+    if go and fl is null and coalesce(array_length(errs, 1), 0) = 0 then
+      sq := crm_next_wo(v_no);
+      insert into work_orders (arza_no, seq, wo_no, client_wo_no, received_at, location, category, priority, description, status, completed_on, certified_on, cert_ref, notes, source,
+          inspected_on, approved_on, started_on, created_by, updated_by)
+        values (v_no, sq, v_no || '-WO-' || lpad(sq::text, 4, '0'), cw, ((x ->> 'received_on') || ' 08:00')::timestamp at time zone 'Asia/Brunei', nullif(btrim(coalesce(x ->> 'location', '')), ''),
+          coalesce(nullif(replace(initcap(coalesce(x ->> 'category', '')), 'Works', 'works'), ''), 'Corrective'),
+          (select priority from sla_rules where arza_no = v_no and lower(priority) = lower(btrim(coalesce(x ->> 'priority', '')))), btrim(x ->> 'description'), st,
+          coalesce(nullif(x ->> 'completed_on', '')::date, case when crm_wo_rank(st) >= 5 then coalesce(nullif(x ->> 'certified_on', '')::date, nullif(x ->> 'claim_date', '')::date, (x ->> 'received_on')::date) end),
+          coalesce(nullif(x ->> 'certified_on', '')::date, case when crm_wo_rank(st) >= 6 then coalesce(nullif(x ->> 'claim_date', '')::date, nullif(x ->> 'completed_on', '')::date, (x ->> 'received_on')::date) end),
+          nullif(btrim(coalesce(x ->> 'cert_ref', '')), ''), nullif(btrim(coalesce(x ->> 'remarks', '')), ''), 'import',
+          case when crm_wo_rank(st) >= 1 then (x ->> 'received_on')::date end, case when crm_wo_rank(st) >= 3 then (x ->> 'received_on')::date end,
+          case when crm_wo_rank(st) >= 4 then (x ->> 'received_on')::date end, me.id, me.id)
+        returning * into w;
+      select r.resp, r.compl into w.response_due, w.complete_due from crm_wo_sla(v_no, w.priority, w.received_at) r;
+      update work_orders set response_due = w.response_due, complete_due = w.complete_due where id = w.id;
+      if val is not null then insert into wo_values (wo_id, basis, approved_value, approval_ref, updated_by) values (w.id, 'Quotation', val, 'imported', me.id); end if;
+      perform crm_wo_log(w.id, null, st, 'Imported' || coalesce(' (' || nullif(btrim(coalesce(p ->> 'file', '')), '') || ')', ''), crm_today());
+      if crm_wo_rank(st) >= 7 then
+        insert into tc_imp values (btrim(x ->> 'claim_no'), nullif(x ->> 'claim_date', '')::date, nullif(x ->> 'tafis_on', '')::date, nullif(x ->> 'paid_on', '')::date,
+          date_trunc('month', coalesce(nullif(x ->> 'claim_date', '')::date, w.certified_on))::date, w.id, val);
+      end if;
+    end if;
+  end loop;
+  if go then
+    -- one claim per claim no. (an existing claim of that no. gets the WOs added)
+    for cl in select claim_no, min(claim_date) cd, max(tafis_on) td, min(period) pe, bool_and(paid_on is not null) allpaid, max(paid_on) pd, sum(case when paid_on is not null then wo_val else 0 end) paidval
+              from tc_imp group by claim_no loop
+      select * into c from claims where arza_no = v_no and lower(claim_no) = lower(cl.claim_no);
+      if not found then
+        insert into claims (arza_no, claim_no, period, status, submitted_on, tafis_on, source, created_by, updated_by)
+          values (v_no, cl.claim_no, cl.pe, 'Submitted', coalesce(cl.cd, cl.td, cl.pe), cl.td, 'import', me.id, me.id) returning * into c;
+        n_claims := n_claims + 1;
+      elsif c.status = 'Draft' then raise exception 'Claim % is a draft in the app - submit or rename it before importing WOs on it', c.claim_no;
+      else update claims set tafis_on = coalesce(tafis_on, cl.td) where id = c.id; end if;
+      insert into claim_lines (claim_id, kind, wo_id, description, amount)
+        select c.id, 'WO', t.wo_id, w2.wo_no || coalesce(' / ' || w2.client_wo_no, '') || ' ' || left(w2.description, 120), t.wo_val from tc_imp t join work_orders w2 on w2.id = t.wo_id where t.claim_no = cl.claim_no;
+      update work_orders set claim_id = c.id where id in (select wo_id from tc_imp where claim_no = cl.claim_no);
+      perform crm_claim_calc(c.id);
+      select * into c from claims where id = c.id;
+      if cl.paidval > 0 then
+        paid_sum := case when cl.allpaid then c.net - coalesce((select sum(amount) from payments where claim_id = c.id and kind = 'Payment'), 0)
+                         else round(cl.paidval * case when c.gross > 0 then c.net / c.gross else 1 end, 2) end;
+        if paid_sum > 0 then insert into payments (claim_id, kind, paid_on, amount, ref, by_id, by_name) values (c.id, 'Payment', cl.pd, paid_sum, 'imported', me.id, crm_actor()); end if;
+        perform crm_claim_calc(c.id);
+      end if;
+    end loop;
+    perform crm_log('project', v_no, 'Work orders imported: ' || n_ok || ' new, ' || n_dup || ' duplicates skipped' || case when n_claims > 0 then ', ' || n_claims || ' claims' else '' end
+      || coalesce(' (' || nullif(btrim(coalesce(p ->> 'file', '')), '') || ')', ''));
+    if n_err > 0 then raise exception 'Fix the % rows with errors first (nothing was imported)', n_err; end if;
+  end if;
+  return crm_out(jsonb_build_object('rows', res, 'ok', n_ok, 'skip', n_dup, 'error', n_err, 'claims', n_claims, 'committed', go));
+end $$;
+
+/* monthly claims: create (draft from the certified WOs + that month's recurring items), lines, adjust, submit, tafis, pay, release, unpay, unsubmit, delete */
+create or replace function public.crm_tcclaim(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public set timezone to 'Asia/Brunei' as $$
+declare act text := coalesce(p ->> 'action', ''); v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); c claims; me profiles; pe date; d date; n int; x jsonb; amt numeric;
+  nt text := nullif(btrim(coalesce(p ->> 'note', '')), ''); held numeric; pay payments; msg text;
+begin
+  if coalesce(p ->> 'id', '') <> '' then
+    select * into c from claims where id = (p ->> 'id')::bigint; if not found then raise exception 'Claim not found'; end if; v_no := c.arza_no;
+  elsif act <> 'create' then raise exception 'Which claim?'; end if;
+  me := crm_tcneed(v_no, 'claim');
+  if coalesce(p ->> 'date', '') <> '' and (p ->> 'date') !~ '^\d{4}-\d{2}-\d{2}$' then raise exception 'The date must be YYYY-MM-DD'; end if;
+  d := coalesce(nullif(p ->> 'date', '')::date, crm_today());
+  if d > crm_today() + 1 then raise exception 'The date cannot be in the future'; end if;
+  if act = 'create' then
+    if coalesce(p ->> 'period', '') !~ '^\d{4}-(0[1-9]|1[0-2])$' then raise exception 'Pick the claim month (YYYY-MM)'; end if;
+    pe := (p ->> 'period' || '-01')::date;
+    if pe > date_trunc('month', crm_today())::date then raise exception 'The claim month cannot be in the future'; end if;
+    if exists (select 1 from claims where arza_no = v_no and status = 'Draft') then raise exception 'Finish (submit or delete) the draft claim % first', (select claim_no from claims where arza_no = v_no and status = 'Draft' limit 1); end if;
+    n := (select count(*) from claims where arza_no = v_no) + 1;
+    insert into claims (arza_no, claim_no, period, created_by, updated_by)
+      values (v_no, coalesce(nullif(btrim(coalesce(p ->> 'claim_no', '')), ''), v_no || '-C' || lpad(n::text, 2, '0')), pe, me.id, me.id) returning * into c;
+    insert into claim_lines (claim_id, kind, recurring_id, period, description, amount)
+      select c.id, 'Recurring', r.id, pe, coalesce(r.code || ' ', '') || r.description || ' (' || to_char(pe, 'Mon YYYY') || ')', r.amount
+      from recurring_items r where r.arza_no = v_no and r.active and r.start_month <= pe and (r.end_month is null or r.end_month >= pe)
+        and not exists (select 1 from claim_lines l where l.recurring_id = r.id and l.period = pe);
+    insert into claim_lines (claim_id, kind, wo_id, description, amount)
+      select c.id, 'WO', w.id, w.wo_no || coalesce(' / ' || w.client_wo_no, '') || ' ' || left(w.description, 120), coalesce(crm_wo_value(w.id), 0)
+      from work_orders w where w.arza_no = v_no and w.status = 'Certified' and w.claim_id is null and w.certified_on < (pe + interval '1 month')::date order by w.seq;
+    update work_orders set claim_id = c.id where arza_no = v_no and status = 'Certified' and claim_id is null and certified_on < (pe + interval '1 month')::date;
+    if not exists (select 1 from claim_lines where claim_id = c.id) then raise exception 'Nothing to claim for %: no certified work orders and no recurring items for that month', to_char(pe, 'Mon YYYY'); end if;
+    perform crm_claim_calc(c.id);
+    msg := 'Claim ' || c.claim_no || ' (' || to_char(pe, 'Mon YYYY') || ') drafted';
+  elsif act = 'lines' then   -- remove lines {remove:[line ids]}, add other lines {add:[{description, amount}]}
+    if c.status <> 'Draft' then raise exception 'Only a draft claim can be changed'; end if;
+    update work_orders set claim_id = null where claim_id = c.id and id in (select wo_id from claim_lines where claim_id = c.id and id in (select (jsonb_array_elements_text(coalesce(p -> 'remove', '[]')))::bigint));
+    delete from claim_lines where claim_id = c.id and id in (select (jsonb_array_elements_text(coalesce(p -> 'remove', '[]')))::bigint);
+    for x in select * from jsonb_array_elements(coalesce(p -> 'add', '[]')) loop
+      if length(btrim(coalesce(x ->> 'description', ''))) < 3 or replace(coalesce(x ->> 'amount', ''), ',', '') !~ '^-?\d+(\.\d{1,2})?$' then raise exception 'Other lines need a description and an amount'; end if;
+      insert into claim_lines (claim_id, kind, description, amount) values (c.id, 'Other', btrim(x ->> 'description'), replace(x ->> 'amount', ',', '')::numeric);
+    end loop;
+    if p ? 'add_wo' then   -- add certified WOs later in the month
+      insert into claim_lines (claim_id, kind, wo_id, description, amount)
+        select c.id, 'WO', w.id, w.wo_no || coalesce(' / ' || w.client_wo_no, '') || ' ' || left(w.description, 120), coalesce(crm_wo_value(w.id), 0)
+        from work_orders w where w.arza_no = v_no and w.status = 'Certified' and w.claim_id is null and w.id in (select (jsonb_array_elements_text(p -> 'add_wo'))::bigint);
+      update work_orders set claim_id = c.id where arza_no = v_no and status = 'Certified' and claim_id is null and id in (select (jsonb_array_elements_text(p -> 'add_wo'))::bigint);
+    end if;
+    if p ? 'claim_no' then
+      if length(btrim(coalesce(p ->> 'claim_no', ''))) < 2 then raise exception 'Enter the claim no.'; end if;
+      update claims set claim_no = btrim(p ->> 'claim_no') where id = c.id;
+    end if;
+    perform crm_claim_calc(c.id);
+    msg := 'Claim ' || c.claim_no || ' lines changed';
+  elsif act = 'adjust' then   -- set the retention by hand (imported claims, client's figure) or back to the % ({auto:true})
+    if c.status = 'Paid' then raise exception 'The claim is paid'; end if;
+    if coalesce((p ->> 'auto')::boolean, false) then update claims set retention_set = false where id = c.id;
+    else
+      if replace(coalesce(p ->> 'retention', ''), ',', '') !~ '^\d+(\.\d{1,2})?$' then raise exception 'Retention must be an amount in B$'; end if;
+      update claims set retention = replace(p ->> 'retention', ',', '')::numeric, retention_set = true where id = c.id;
+    end if;
+    perform crm_claim_calc(c.id);
+    msg := 'Claim ' || c.claim_no || ' retention ' || case when coalesce((p ->> 'auto')::boolean, false) then 'by the contract %' else 'set to B$' || crm_m(replace(p ->> 'retention', ',', '')::numeric) end;
+  elsif act = 'submit' then
+    if c.status <> 'Draft' then raise exception 'The claim is already submitted'; end if;
+    if coalesce(btrim(p ->> 'claim_no'), '') <> '' then
+      if exists (select 1 from claims where arza_no = v_no and lower(claim_no) = lower(btrim(p ->> 'claim_no')) and id <> c.id) then raise exception 'Claim no. % is already used', btrim(p ->> 'claim_no'); end if;
+      update claims set claim_no = btrim(p ->> 'claim_no') where id = c.id;
+    end if;
+    if (select gross from claims where id = c.id) <= 0 then raise exception 'The claim is empty'; end if;
+    update claims set status = 'Submitted', submitted_on = d, notes = coalesce(nt, notes), updated_at = now(), updated_by = me.id where id = c.id;
+    perform crm_claim_calc(c.id);
+    select * into c from claims where id = c.id;
+    msg := 'Claim ' || c.claim_no || ' submitted ' || crm_fd(d) || ': gross B$' || crm_m(c.gross) || ', retention B$' || crm_m(c.retention) || ', net B$' || crm_m(c.net);
+  elsif act = 'unsubmit' then
+    if c.status not in ('Submitted', 'Uploaded to TAFIS') or exists (select 1 from payments where claim_id = c.id) then raise exception 'Only a submitted claim without payments can go back to draft'; end if;
+    if exists (select 1 from claims where arza_no = v_no and status = 'Draft') then raise exception 'There is already a draft claim'; end if;
+    update claims set status = 'Draft', submitted_on = null, tafis_on = null, updated_at = now(), updated_by = me.id where id = c.id;
+    perform crm_claim_calc(c.id);
+    msg := 'Claim ' || c.claim_no || ' back to draft' || coalesce(' - ' || nt, '');
+  elsif act = 'tafis' then
+    if c.status not in ('Submitted', 'Uploaded to TAFIS', 'Part paid') then raise exception 'Submit the claim first'; end if;
+    if d < c.submitted_on then raise exception 'The TAFIS date is before the claim was submitted'; end if;
+    update claims set tafis_on = case when coalesce((p ->> 'clear')::boolean, false) then null else d end, updated_at = now(), updated_by = me.id where id = c.id;
+    perform crm_claim_calc(c.id);
+    msg := 'Claim ' || c.claim_no || case when coalesce((p ->> 'clear')::boolean, false) then ' TAFIS date cleared' else ' uploaded to TAFIS ' || crm_fd(d) end;
+  elsif act in ('pay', 'release') then
+    if c.status = 'Draft' then raise exception 'Submit the claim first'; end if;
+    if replace(coalesce(p ->> 'amount', ''), ',', '') !~ '^\d+(\.\d{1,2})?$' or replace(p ->> 'amount', ',', '')::numeric <= 0 then raise exception 'Enter the amount received in B$'; end if;
+    amt := replace(p ->> 'amount', ',', '')::numeric;
+    if act = 'pay' and amt > (select net - coalesce((select sum(amount) from payments where claim_id = c.id and kind = 'Payment'), 0) from claims where id = c.id) + 0.005 then
+      raise exception 'More than the amount outstanding on % (B$%)', c.claim_no, crm_m((select net - coalesce((select sum(amount) from payments where claim_id = c.id and kind = 'Payment'), 0) from claims where id = c.id)); end if;
+    if act = 'release' then
+      held := c.retention - coalesce((select sum(amount) from payments where claim_id = c.id and kind = 'Retention release'), 0);
+      if amt > held + 0.005 then raise exception 'More than the retention held on % (B$%)', c.claim_no, crm_m(held); end if;
+    end if;
+    insert into payments (claim_id, kind, paid_on, amount, ref, by_id, by_name) values (c.id, case when act = 'pay' then 'Payment' else 'Retention release' end, d, amt, nullif(btrim(coalesce(p ->> 'ref', '')), ''), me.id, crm_actor());
+    perform crm_claim_calc(c.id);
+    select * into c from claims where id = c.id;
+    msg := case when act = 'pay' then 'Payment B$' || crm_m(amt) || ' received on ' || c.claim_no || ' (' || c.status || ')' else 'Retention B$' || crm_m(amt) || ' released on ' || c.claim_no end;
+  elsif act = 'unpay' then
+    select * into pay from payments where id = nullif(p ->> 'payment_id', '')::bigint and claim_id = c.id; if not found then raise exception 'Payment not found'; end if;
+    delete from payments where id = pay.id;
+    perform crm_claim_calc(c.id);
+    msg := pay.kind || ' of B$' || crm_m(pay.amount) || ' (' || crm_fd(pay.paid_on) || ') removed from ' || c.claim_no;
+  elsif act = 'delete' then
+    if c.status <> 'Draft' then raise exception 'Only a draft claim can be deleted'; end if;
+    update work_orders set claim_id = null where claim_id = c.id;
+    delete from claims where id = c.id;
+    perform crm_log('project', v_no, 'Draft claim ' || c.claim_no || ' deleted');
+    return crm_out(jsonb_build_object('deleted', c.id));
+  else raise exception 'Unknown claim action %', act;
+  end if;
+  perform crm_log('project', v_no, msg);
+  return crm_out(crm_claimj((select x2 from claims x2 where x2.id = c.id)));
+end $$;
+
+/* admin: clear a term contract's work orders, claims, recurring items and SOR (after a trial import with the sample files) */
+create or replace function public.crm_tcwipe(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles := crm_need(false, true); n_w int; n_c int; n_s int; n_r int;
+begin
+  perform crm_tcneed(v_no, 'read');
+  if coalesce(p ->> 'confirm', '') <> v_no then raise exception 'Type the project no. % to confirm', v_no; end if;
+  delete from claims where arza_no = v_no; get diagnostics n_c = row_count;
+  delete from work_orders where arza_no = v_no; get diagnostics n_w = row_count;
+  delete from recurring_items where arza_no = v_no; get diagnostics n_r = row_count;
+  delete from sor_items where arza_no = v_no; get diagnostics n_s = row_count;
+  perform crm_log('project', v_no, 'Term-contract data cleared by admin: ' || n_w || ' WOs, ' || n_c || ' claims, ' || n_r || ' recurring items, ' || n_s || ' SOR items');
+  return crm_out(jsonb_build_object('wos', n_w, 'claims', n_c, 'recurring', n_r, 'sor', n_s));
+end $$;
+
+/* bell / dashboard: per term contract the user can read: WOs overdue vs SLA, completed not certified; with amounts also certified not claimed,
+   claims unpaid > 60 days, retention held, and a month with recurring items still unclaimed */
+create or replace function public.crm_tcalerts(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare me profiles := crm_needs('project', 'read');
+begin
+  return coalesce((select jsonb_agg(x order by x ->> 'arza_no') from (
+    select jsonb_build_object('arza_no', pr.arza_no, 'title', t.title, 'money', crm_project_ok(pr.arza_no, 'money'),
+      'open', (select count(*) from work_orders w where w.arza_no = pr.arza_no and (crm_wo_rank(w.status) between 0 and 4 or w.status = 'On hold')),
+      'overdue', (select count(*) from work_orders w where w.arza_no = pr.arza_no and w.status <> 'Cancelled' and crm_wo_rank(w.status) < 5 and w.complete_due < crm_today()),
+      'mine_overdue', (select count(*) from work_orders w where w.arza_no = pr.arza_no and w.engineer_id = me.id and w.status <> 'Cancelled' and crm_wo_rank(w.status) < 5 and w.complete_due < crm_today()),
+      'not_certified', (select count(*) from work_orders w where w.arza_no = pr.arza_no and w.status = 'Completed'),
+      'not_claimed', case when crm_project_ok(pr.arza_no, 'money') then (select count(*) from work_orders w where w.arza_no = pr.arza_no and w.status = 'Certified' and w.claim_id is null) end,
+      'not_claimed_value', case when crm_project_ok(pr.arza_no, 'money') then (select coalesce(sum(crm_wo_value(w.id)), 0) from work_orders w where w.arza_no = pr.arza_no and w.status = 'Certified' and w.claim_id is null) end,
+      'unpaid60', case when crm_project_ok(pr.arza_no, 'money') then (select count(*) from claims c where c.arza_no = pr.arza_no and c.status in ('Submitted', 'Uploaded to TAFIS', 'Part paid')
+          and crm_today() - coalesce(c.tafis_on, c.submitted_on) > 60) end,
+      'outstanding', case when crm_project_ok(pr.arza_no, 'money') then (select coalesce(sum(greatest(c.net - coalesce((select sum(amount) from payments y where y.claim_id = c.id and y.kind = 'Payment'), 0), 0)), 0)
+          from claims c where c.arza_no = pr.arza_no and c.status <> 'Draft') end,
+      'retention_held', case when crm_project_ok(pr.arza_no, 'money') then (select coalesce(sum(c.retention), 0) - coalesce((select sum(y.amount) from payments y join claims c2 on c2.id = y.claim_id where c2.arza_no = pr.arza_no and y.kind = 'Retention release'), 0)
+          from claims c where c.arza_no = pr.arza_no and c.status <> 'Draft') end,
+      'month_unclaimed', case when crm_project_ok(pr.arza_no, 'money') and pr.status = 'Ongoing' and extract(day from crm_today()) >= 1 then (
+          select to_char(m, 'YYYY-MM') from (select (date_trunc('month', crm_today()) - interval '1 month')::date m) z
+          where exists (select 1 from recurring_items r where r.arza_no = pr.arza_no and r.active and r.start_month <= z.m and (r.end_month is null or r.end_month >= z.m)
+              and not exists (select 1 from claim_lines l where l.recurring_id = r.id and l.period = z.m))) end) x
+    from projects pr join tenders t on t.arza_no = pr.arza_no
+    where pr.ptype = 'Term contract' and pr.status not in ('Archived', 'Cancelled') and crm_project_ok(pr.arza_no, 'read')) q), '[]');
+end $$;
+
 -- ---------- new sign-in accounts -> profile (first account = admin) ----------
 create or replace function public.crm_on_new_user() returns trigger language plpgsql security definer set search_path = public as $$
 begin
@@ -2767,6 +3583,19 @@ alter table public.project_members enable row level security;
 alter table public.projects enable row level security;
 alter table public.project_money enable row level security;
 alter table public.project_status_log enable row level security;
+-- v4.2.0 term contracts
+alter table public.tc_terms enable row level security;
+alter table public.sla_rules enable row level security;
+alter table public.sor_items enable row level security;
+alter table public.recurring_items enable row level security;
+alter table public.work_orders enable row level security;
+alter table public.wo_values enable row level security;
+alter table public.wo_lines enable row level security;
+alter table public.wo_photos enable row level security;
+alter table public.wo_log enable row level security;
+alter table public.claims enable row level security;
+alter table public.claim_lines enable row level security;
+alter table public.payments enable row level security;
 -- v4.0.0: area policies instead of one crm_read on every table (any signed-in user could read everything before).
 -- The app reads through the crm_* functions (which check the same matrix); these policies close direct REST reads.
 do $$
@@ -2802,6 +3631,22 @@ begin
   create policy crm_read on public.projects for select to authenticated using (public.crm_project_ok(arza_no, 'read'));
   create policy crm_read on public.project_status_log for select to authenticated using (public.crm_project_ok(arza_no, 'read'));
   create policy crm_read on public.project_money for select to authenticated using (public.crm_project_ok(arza_no, 'money'));
+  -- v4.2.0 term contracts: the team reads WOs, SLA, photos and history; amounts (SOR, WO values / lines, recurring items, claims, payments) only with project.money
+  foreach t in array array['tc_terms', 'sla_rules', 'sor_items', 'recurring_items', 'work_orders', 'wo_values', 'wo_lines', 'wo_photos', 'wo_log', 'claims', 'claim_lines', 'payments'] loop
+    execute format('drop policy if exists crm_read on public.%I', t);
+  end loop;
+  create policy crm_read on public.tc_terms for select to authenticated using (public.crm_project_ok(arza_no, 'read'));
+  create policy crm_read on public.sla_rules for select to authenticated using (public.crm_project_ok(arza_no, 'read'));
+  create policy crm_read on public.work_orders for select to authenticated using (public.crm_project_ok(arza_no, 'read'));
+  create policy crm_read on public.wo_photos for select to authenticated using (exists (select 1 from public.work_orders w where w.id = wo_id and public.crm_project_ok(w.arza_no, 'read')));
+  create policy crm_read on public.wo_log for select to authenticated using (exists (select 1 from public.work_orders w where w.id = wo_id and public.crm_project_ok(w.arza_no, 'read')));
+  create policy crm_read on public.sor_items for select to authenticated using (public.crm_project_ok(arza_no, 'money'));
+  create policy crm_read on public.recurring_items for select to authenticated using (public.crm_project_ok(arza_no, 'money'));
+  create policy crm_read on public.claims for select to authenticated using (public.crm_project_ok(arza_no, 'money'));
+  create policy crm_read on public.wo_values for select to authenticated using (exists (select 1 from public.work_orders w where w.id = wo_id and public.crm_project_ok(w.arza_no, 'money')));
+  create policy crm_read on public.wo_lines for select to authenticated using (exists (select 1 from public.work_orders w where w.id = wo_id and public.crm_project_ok(w.arza_no, 'money')));
+  create policy crm_read on public.claim_lines for select to authenticated using (exists (select 1 from public.claims c where c.id = claim_id and public.crm_project_ok(c.arza_no, 'money')));
+  create policy crm_read on public.payments for select to authenticated using (exists (select 1 from public.claims c where c.id = claim_id and public.crm_project_ok(c.arza_no, 'money')));
   -- project members: who is on which project (everyone with Projects access sees the team lists; engineers their own rows)
   create policy crm_read on public.project_members for select to authenticated
     using ((select public.crm_area_ok('project', 'readall')) or user_id = (select auth.uid()));
@@ -2825,6 +3670,10 @@ revoke all on public.project_members from anon, authenticated;
 grant select on public.project_members to authenticated;
 revoke all on public.projects, public.project_money, public.project_status_log from anon, authenticated;
 grant select on public.projects, public.project_money, public.project_status_log to authenticated;
+revoke all on public.tc_terms, public.sla_rules, public.sor_items, public.recurring_items, public.work_orders, public.wo_values, public.wo_lines, public.wo_photos, public.wo_log,
+  public.claims, public.claim_lines, public.payments from anon, authenticated;
+grant select on public.tc_terms, public.sla_rules, public.sor_items, public.recurring_items, public.work_orders, public.wo_values, public.wo_lines, public.wo_photos, public.wo_log,
+  public.claims, public.claim_lines, public.payments to authenticated;
 
 -- functions: nothing for anon; signed-in users may call only the API functions (each checks the role itself)
 do $$
@@ -2844,7 +3693,9 @@ begin
              'crm_savequote', 'crm_deletequote', 'crm_setfx', 'crm_rfqdecide',
              'crm_setjson', 'crm_rateprops', 'crm_ratedecide', 'crm_quoteprices', 'crm_savepost', 'crm_deletepost', 'crm_mailqueue', 'crm_mailcancel',
              'crm_valuelog', 'crm_savevalue', 'crm_deletevalue', 'crm_verifyvalue', 'crm_perf',
-             'crm_project_ok', 'crm_projects', 'crm_project', 'crm_addproject', 'crm_saveproject', 'crm_projectstatus', 'crm_setteam') loop
+             'crm_project_ok', 'crm_projects', 'crm_project', 'crm_addproject', 'crm_saveproject', 'crm_projectstatus', 'crm_setteam',
+             'crm_tc', 'crm_wo', 'crm_savewo', 'crm_wostatus', 'crm_wophoto', 'crm_wofolder', 'crm_tcsetup', 'crm_tcrecurring', 'crm_tcimportsor', 'crm_tcimportwo',
+             'crm_tcclaim', 'crm_tcwipe', 'crm_tcalerts') loop
     execute format('grant execute on function %s to authenticated', f.sig);
   end loop;
   -- v3.2.0: the supplier quote form (no login) may call only these two; each checks the private token

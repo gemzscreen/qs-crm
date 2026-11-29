@@ -2,6 +2,19 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v4.2.0 — 29 Nov 2026
+
+- Projects › term contracts: a term-contract project now has the tabs Overview, Work orders, Claims, Schedule of rates and Set-up.
+- Work orders: client WO no. (duplicates refused), ARZA WO no. (P02-WO-0001 …), date received, location, category, priority, engineer. The SLA dates (response, completion) come from the priority; overdue work orders are flagged.
+- Work-order status: Received → Inspected → Quoted → Approved → In progress → Completed → Certified → Claimed → Uploaded to TAFIS → Paid, with On hold and Cancelled. Engineers move a WO up to Completed and add photos; QS certifies it (JCC ref); the claim steps follow the monthly claim.
+- Values: SOR lines (qty × contract rate, ± the contract %) or a quotation, approved value and LPO ref. Project engineers never see an amount.
+- Schedule of rates: import from Excel (SOR template), search, contract ± % shown. Set-up: SOR basis, payment terms, SLA table (priority → hours / days), recurring monthly items.
+- Monthly claims: a draft takes every certified, unclaimed WO and that month’s recurring items; add or remove lines; retention by the contract % up to its limit (or set by hand); submit, TAFIS upload date, part payments, retention release.
+- Collections: outstanding by age (0–30, 31–60, 61–90, over 90 days), retention held, certified not claimed, claimed to date vs the ceiling and % of the term elapsed. Payment-request letter (PDF on the letterhead) with the unpaid claims by status and an annex of their work orders.
+- Import of existing work-order lists (template or the client’s own headings): preview first, duplicates on the client WO no. skipped, claims built from the Claim no. / TAFIS / Paid columns. Templates come with SAMPLE rows; the admin can clear a trial import.
+- Bell: work orders overdue vs SLA, completed WOs to certify, certified WOs not claimed, claims unpaid over 60 days, a monthly claim not made yet.
+- Apps Script: Code.gs v4.2.0 adds the work-order photo upload (paste it and deploy a new version). Until then photos can be added as links.
+
 ## v4.1.1 — 27 Nov 2026
 
 - Security: the Excel library is updated to SheetJS 0.20.3. Version 0.18.5 could be misused by a specially crafted Excel file (prototype pollution, CVE-2023-30533, and a slow-parsing flaw, CVE-2024-22363).
