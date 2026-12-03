@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-BBH8gxBnW8+iVHrAJg7xfVh87ZkvjKYESNOEzQWjqVU=' 'sha256-uriYN6ffgivSxJZOZN4SpV4lYHntvr3lYMi25x2TNTo=' 'sha256-LRUW1TyW7aNHEnGB+A4AcIwuUVxusFh0iJiyFo8RKQc=' 'sha256-EIv3+k9DiSqbYb+K1lGiBECnwIDYEj3RVZfjiJsp0l0=' 'sha256-ouGz4T8UVL7o43QSRdpv6feYxUtQTyXoaUSfpRZMFeg=' 'sha256-Ogm8WN9evIZH3c+KlMsrt/eD4j8cIl1dQYhRO/rm6SE=' 'sha256-eKPFcmINUczlQ9U8/2IOk2v7OfWA9N5xcX/6qLbX6r0=' 'sha256-3WfVe3AZhao/1qHPw6PMaOl7wKrnHZT8xHKMcID9ops=' 'sha256-vFQXmb7hdKz2crJ5YWwG+gFRs+txrtX7eP7S4edIOR4=' 'sha256-pyKv4pQluJIapmLknZNUAT/3Gn1w356Q7f0UNzFUqi8=' 'sha256-Anyvmx3Und/Qr2Npx7HF747av3DG/DWYGNxJzli2GfM=' 'sha256-GxTuwd0HmNI3KCR3MvOnFsr9gi7vUda2P/lU+7pzavs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://script.google.com https://script.googleusercontent.com https://dns.google https://cloudflare-dns.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-BBH8gxBnW8+iVHrAJg7xfVh87ZkvjKYESNOEzQWjqVU=' 'sha256-uriYN6ffgivSxJZOZN4SpV4lYHntvr3lYMi25x2TNTo=' 'sha256-LRUW1TyW7aNHEnGB+A4AcIwuUVxusFh0iJiyFo8RKQc=' 'sha256-EIv3+k9DiSqbYb+K1lGiBECnwIDYEj3RVZfjiJsp0l0=' 'sha256-ouGz4T8UVL7o43QSRdpv6feYxUtQTyXoaUSfpRZMFeg=' 'sha256-Ogm8WN9evIZH3c+KlMsrt/eD4j8cIl1dQYhRO/rm6SE=' 'sha256-eKPFcmINUczlQ9U8/2IOk2v7OfWA9N5xcX/6qLbX6r0=' 'sha256-3WfVe3AZhao/1qHPw6PMaOl7wKrnHZT8xHKMcID9ops=' 'sha256-vFQXmb7hdKz2crJ5YWwG+gFRs+txrtX7eP7S4edIOR4=' 'sha256-pyKv4pQluJIapmLknZNUAT/3Gn1w356Q7f0UNzFUqi8=' 'sha256-xYbAnYNeJ4Ljb+RyV4hbkcmw2jZg+NJf+pBLWBZHc2k=' 'sha256-18KDE2IxnJ6sE9hfPSNR3xmXf7A6YFipZzpowbtqZls=' 'sha256-GxTuwd0HmNI3KCR3MvOnFsr9gi7vUda2P/lU+7pzavs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://script.google.com https://script.googleusercontent.com https://dns.google https://cloudflare-dns.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="description" content="ARZA SDN BHD QS CRM — tenders, contract BQ, pricing, procurement and projects.">
 <meta name="theme-color" content="#1f1f8a">
@@ -462,7 +462,14 @@ tr.later td{opacity:.62}
 .pg-today{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--accent)}
 tr.pg-late td:first-child{box-shadow:inset 3px 0 var(--bad)}
 .pg-grid{stroke:var(--line)}.pg-tx{fill:var(--ink3);font-size:10px}.pg-planned{stroke:var(--ink3)}.pg-actual{stroke:var(--bink)}.pg-planned-d{fill:var(--ink3)}.pg-actual-d{fill:var(--bink)}
-.pg-key{display:inline-block;width:14px;height:3px;vertical-align:middle}.pg-kp{background:var(--ink3)}.pg-ka{background:var(--bink)}
+.pg-key{display:inline-block;width:14px;height:3px;vertical-align:middle}
+/* v4.4.0 quantities & manpower */
+.qt-d{min-width:140px;max-width:420px;white-space:normal}.pv #qtT td.dsc{min-width:0}@media (max-width:520px){.qt-d{min-width:110px;max-width:150px;font-size:12px}}
+tr.qt-x td{background:var(--line2);padding:6px 10px}.qt-l{font-size:12.5px;padding:3px 0;border-bottom:1px dashed var(--line)}.qt-l:last-child{border-bottom:0}
+.qm-dims{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.qm-dims label{font-size:12px;color:var(--ink3);min-width:0}.qm-dims input{width:100%}.qm-res{margin-top:6px;font-size:14px}
+.mp-plan{fill:none;stroke:var(--ink3);stroke-width:1.5}.mp-act{fill:var(--bink)}.mp-k{display:inline-block;width:12px;height:10px;vertical-align:middle;border:1.5px solid var(--ink3)}.mp-k.mp-act{background:var(--bink);border-color:var(--bink)}
+th.mp-cur,td.mp-cur{background:var(--line2)}
+@media (max-width:520px){.qm-dims{grid-template-columns:repeat(3,minmax(0,1fr))}}.pg-kp{background:var(--ink3)}.pg-ka{background:var(--bink)}
 @media (max-width:700px){.hbwrap svg.hbar{min-width:600px;max-width:none}#vRD table.mini td:nth-child(2){min-width:150px}.todo-i{flex-wrap:wrap}.todo-i .t{flex:1 1 100%}}
 
 /* v3.2.2: notifications + profile picture */
@@ -633,7 +640,7 @@ table.pft td:first-child{width:56%}
 <footer class="foot">
   <div class="fl"><span class="conn hidden" id="conn"><i></i><span></span></span><span class="fclock" id="fclock"></span></div>
   <div class="fc"><b>QS CRM ARZA SDN BHD</b> — Powered by <a href="https://darkwizlab.com" target="_blank" rel="noopener">Darkwiz Lab</a> 2026</div>
-  <div class="fr"><button id="btnVer" class="ver" title="What's new">v4.3.1</button></div>
+  <div class="fr"><button id="btnVer" class="ver" title="What's new">v4.4.0</button></div>
 </footer>
 
 <div class="modal hidden" id="verModal" role="dialog" aria-label="Change log"><div class="box">
@@ -3137,11 +3144,150 @@ table.pft td:first-child{width:56%}
 })(this);
 </script>
 <script>
+/*
+ * QS CRM v4.4.0 — Quantities & manpower: measurement maths, measure sets, manpower day sheets, monthly man-days and cost vs the schedule.
+ * Pure functions: data in, figures out. Works in the browser (global Qty) and in Node (module.exports).
+ * Costs are never worked out here: the database prices each manpower row with the labour rate in force on its day (crm_mp_cost) and
+ * sends the cost only to roles with project amounts; this module only adds them up.
+ */
+(function (root) {
+  'use strict';
+
+  function num(v) { if (v === '' || v == null) return null; var n = Number(String(v).replace(/,/g, '')); return isFinite(n) ? n : null; }
+  function r3(x) { return Math.round(x * 1000) / 1000; }
+  function r2(x) { return Math.round(x * 100) / 100; }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function dt(s) { return new Date(String(s).slice(0, 10) + 'T00:00:00Z'); }
+  function iso(d) { return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); }
+  function addDays(s, n) { var d = dt(s); d.setUTCDate(d.getUTCDate() + n); return iso(d); }
+
+  /* quantity from the dimensions given (Nos x L x W x H, blanks ignored) - same rule as crm_qtysave; null when no dimension */
+  function dims(o) {
+    var v = ['nos', 'l', 'w', 'h'].map(function (k) { return num(o[k]); }).filter(function (x) { return x != null; });
+    if (!v.length) return null;
+    return r3(v.reduce(function (a, b) { return a * b; }, 1));
+  }
+  /* quantity of an entry form: dimensions win, else the typed qty */
+  function qtyOf(o) { var d = dims(o); return d != null ? d : num(o.qty); }
+
+  /* measure sets of a project: [{k, n, last, site}] - "Site" (in-app) first, then the imported sets by name */
+  function sets(rows) {
+    var o = {};
+    (rows || []).forEach(function (r) { var k = r.measure_set || ''; var s = o[k] || (o[k] = { k: k, n: 0, last: '', site: k === 'Site' });
+      s.n++; var d = String(r.measured_date || r.imported_at || '').slice(0, 10); if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d > s.last) s.last = d; });
+    return Object.keys(o).map(function (k) { return o[k]; }).sort(function (a, b) { return a.site !== b.site ? (a.site ? -1 : 1) : a.k.localeCompare(b.k); });
+  }
+  /* default set to show: Site when it has lines, else the most recently measured set */
+  function defaultSet(rows) {
+    var S = sets(rows); if (!S.length) return 'Site';
+    if (S[0].site) return 'Site';
+    return S.slice().sort(function (a, b) { return b.last.localeCompare(a.last); })[0].k;
+  }
+  /* filter for the Quantities table: all | measured | not | over (beyond +-10%) | lump */
+  function filterItems(items, f, q) {
+    var words = String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
+    return (items || []).filter(function (i) {
+      if (i.qty == null && i.ab_qty == null && !i.lines) return false;   // headings / notes
+      if (f === 'measured' && i.ab_qty == null) return false;
+      if (f === 'not' && (i.ab_qty != null || i.lump)) return false;
+      if (f === 'over' && !/10%/.test(i.flag || '')) return false;
+      var hay = [i.item_id, i.description, i.unit, i.bill].join(' ').toLowerCase();
+      return words.every(function (w) { return hay.indexOf(w) >= 0; });
+    });
+  }
+
+  /* ---------- manpower ---------- */
+  /* day sheets: [{date, rows, workers, mandays, ot, cost (null when no amounts), sub (subcontractor workers)}], newest first */
+  function days(entries) {
+    var o = {};
+    (entries || []).forEach(function (e) {
+      var d = o[e.date] || (o[e.date] = { date: e.date, rows: [], workers: 0, mandays: 0, ot: 0, cost: null, sub: 0 });
+      d.rows.push(e); d.workers += +e.workers || 0; d.mandays += +e.mandays || 0; d.ot += +e.ot_mandays || 0;
+      if (e.party !== 'ARZA') d.sub += +e.workers || 0;
+      if (e.cost != null) d.cost = (d.cost || 0) + Number(e.cost);
+    });
+    return Object.keys(o).sort().reverse().map(function (k) { var d = o[k]; d.mandays = r3(d.mandays); d.ot = r3(d.ot); if (d.cost != null) d.cost = r2(d.cost); return d; });
+  }
+  /* months from a to b (YYYY-MM, inclusive) */
+  function months(a, b) {
+    var out = [], y = +String(a).slice(0, 4), m = +String(a).slice(5, 7), ey = +String(b).slice(0, 4), em = +String(b).slice(5, 7);
+    if (!y || !m || !ey || !em) return out;
+    while ((y < ey || (y === ey && m <= em)) && out.length < 240) { out.push(y + '-' + pad(m)); m++; if (m > 12) { m = 1; y++; } }
+    return out;
+  }
+  /* month span of a project: commencement (else first entry / plan) to completion (else last entry / plan / today) */
+  function span(mp) {
+    var P = mp.project || {}, firsts = [], lasts = [];
+    (mp.entries || []).forEach(function (e) { firsts.push(e.date); lasts.push(e.date); });
+    (mp.plan || []).forEach(function (p) { firsts.push(p.month + '-01'); lasts.push(p.month + '-01'); });
+    var a = P.commencement_date || firsts.sort()[0] || mp.today, b = P.revised_due || P.completion_due || lasts.sort().reverse()[0] || mp.today;
+    firsts.forEach(function (f) { if (f < a) a = f; }); lasts.forEach(function (l) { if (l > b) b = l; });
+    if (b < a) b = a;
+    return months(String(a).slice(0, 7), String(b).slice(0, 7));
+  }
+  /*
+   * monthly table: { months:[YYYY-MM], codes:[{code, trade}], cell(m, code) -> {plan, act, ot, cost, pcost}, month(m) -> totals, total }
+   * act = normal man-days of ARZA and subcontractors; ot = overtime man-days; cost / pcost only when the data carries amounts
+   */
+  function monthly(mp) {
+    var M = span(mp), C = {}, cells = {}, tr = {};
+    (mp.trades || []).forEach(function (t) { tr[t.code] = t.trade; });
+    var get = function (m, c) { var k = m + '|' + c; C[c] = 1; return cells[k] || (cells[k] = { plan: 0, act: 0, ot: 0, cost: null, pcost: null }); };
+    (mp.entries || []).forEach(function (e) { var x = get(String(e.date).slice(0, 7), e.code); x.act += +e.mandays || 0; x.ot += +e.ot_mandays || 0;
+      if (e.cost != null) x.cost = (x.cost || 0) + Number(e.cost); if (!tr[e.code]) tr[e.code] = e.trade; });
+    (mp.plan || []).forEach(function (p) { var x = get(p.month, p.code); x.plan += +p.mandays || 0; if (p.cost != null) x.pcost = (x.pcost || 0) + Number(p.cost); });
+    var codes = Object.keys(C).sort().map(function (c) { return { code: c, trade: tr[c] || c }; });
+    var zero = function () { return { plan: 0, act: 0, ot: 0, cost: null, pcost: null }; };
+    var add = function (t, x) { t.plan += x.plan; t.act += x.act; t.ot += x.ot; if (x.cost != null) t.cost = (t.cost || 0) + x.cost; if (x.pcost != null) t.pcost = (t.pcost || 0) + x.pcost; return t; };
+    var fin = function (t) { t.plan = r3(t.plan); t.act = r3(t.act); t.ot = r3(t.ot); if (t.cost != null) t.cost = r2(t.cost); if (t.pcost != null) t.pcost = r2(t.pcost); return t; };
+    var mt = {}, total = zero(), bycode = {};
+    M.forEach(function (m) { mt[m] = zero(); });
+    Object.keys(cells).forEach(function (k) { var m = k.split('|')[0], c = k.split('|')[1]; if (!mt[m]) { mt[m] = zero(); M.push(m); } add(mt[m], cells[k]); add(total, cells[k]); add(bycode[c] || (bycode[c] = zero()), cells[k]); });
+    M.sort(); Object.keys(cells).forEach(function (k) { fin(cells[k]); }); M.forEach(function (m) { fin(mt[m]); }); fin(total); Object.keys(bycode).forEach(function (c) { fin(bycode[c]); });
+    return { months: M, codes: codes, total: total,
+      cell: function (m, c) { return cells[m + '|' + c] || zero(); }, month: function (m) { return mt[m] || zero(); }, code: function (c) { return bycode[c] || zero(); } };
+  }
+  /* working days without a day sheet between from and to (inclusive), weekend pattern Mon..Sun (1 = off) */
+  function missing(entries, from, to, weekend) {
+    var w = /^[01]{7}$/.test(String(weekend || '')) ? String(weekend) : '0000101', have = {}, out = [];
+    (entries || []).forEach(function (e) { have[e.date] = 1; });
+    if (!from || !to || from > to) return out;
+    for (var s = from, i = 0; s <= to && i < 400; s = addDays(s, 1), i++) { var d = dt(s).getUTCDay(); if (w.charAt((d + 6) % 7) === '0' && !have[s]) out.push(s); }
+    return out;
+  }
+  /* labour rates from the masterlist Res tab (Procure.resIndex): L-codes only -> [{code, trade, unit, rate}] */
+  function labourFromRes(idx) {
+    return Object.keys(idx || {}).filter(function (c) { return /^L\d{1,4}[a-z]?$/i.test(c); }).sort().map(function (c) {
+      var r = idx[c]; return { code: c.toUpperCase(), trade: String(r.name || '').trim() || c, unit: String(r.unit || '').trim() || 'day', rate: r2(+r.price) };
+    });
+  }
+  /* rows for the day form from the last sheet (copy yesterday's crew) */
+  function copyRows(day) {
+    return ((day && day.rows) || []).map(function (e) { return { code: e.code, party: e.party, workers: e.workers, hours: e.hours, ot_hours: e.ot_hours, activity_id: e.activity_id || '', note: '' }; });
+  }
+
+  var api = { num: num, dims: dims, qtyOf: qtyOf, sets: sets, defaultSet: defaultSet, filterItems: filterItems,
+    days: days, months: months, span: span, monthly: monthly, missing: missing, labourFromRes: labourFromRes, copyRows: copyRows, addDays: addDays };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.Qty = api;
+})(this);
+</script>
+<script>
 (function(){
 'use strict';
 /* ---------- version & user ---------- */
-var APP = { name:'ARZA QS CRM SYSTEM', version:'4.3.1', user:'Gemz' };
+var APP = { name:'ARZA QS CRM SYSTEM', version:'4.4.0', user:'Gemz' };
 var CHANGELOG = [
+  { v:'4.4.0', date:'3 Dec 2026', items:[
+    'Projects \u203a Quantities (lump-sum projects): the contract BQ (latest approved rationalized revision, else the tendered BQ) against the measured quantities, item by item \u2014 contract qty, measured, difference, \u00b110% flags; amounts at contract rates for roles that see project amounts.',
+    'Engineers measure from their phones: pick the BQ item, location, Nos \u00d7 L \u00d7 W \u00d7 H (a negative Nos is a deduction) or the quantity; work not in the BQ is kept as \u201cpossible variation\u201d. These go to the measure set \u201cSite\u201d, which Contract \u203a As-built and its reports see too.',
+    'Project managers and QS import a Breakdown QTY on the project page into other measure sets (\u201cInterim 1\u201d, \u201cFinal\u201d \u2026). Excel export in the Breakdown QTY layout (re-importable). The name \u201cSite\u201d is reserved for the in-app measurements.',
+    'Projects \u203a Manpower (projects and term contracts): day sheet by trade (masterlist L-codes) and party (ARZA or a subcontractor), workers, normal and overtime hours, optional programme activity; copy the last sheet; days without a sheet are listed.',
+    'Labour cost: each day is costed with the masterlist labour rate in force on that day (8 h per man-day, overtime \u00d7 1.5 by default); QS loads the rates from the masterlist (Manpower \u203a Labour rates), earlier days keep the earlier rates. Subcontract labour is recorded, not costed. Project engineers never see rates or costs.',
+    'Manpower schedule: planned man-days per month and trade (project manager / QS); By month shows actual vs planned man-days, a histogram and, for roles with amounts, actual vs planned labour cost. Excel export.',
+    'Bell: your Ongoing projects with no manpower day sheet on 3 or more working days.',
+    'Database: new tables labour_rates, manpower_entries, manpower_plan; asbuilt_items gets by_id / at. Applied by the Database workflow. No Code.gs change.'
+  ]},
   { v:'4.3.1', date:'3 Dec 2026', items:[
     'Pricing masterlist: the QS CRM now reads the \u201cARZA Tender Pricing Masterlist \u2013 Dec 2026 v3\u201d (Dec 2026 prices, labour / plant build-ups on its LP tab).',
     'Apps Script: Code.gs v4.3.1 keeps the masterlist link in one place (MASTERLIST_LINK at the top) and uses it directly, so a new version of Code.gs is enough to switch sheets. Paste Code.gs, run setMasterlist() once, then Deploy \u203a Manage deployments \u2192 Edit \u2192 New version.',
@@ -3597,7 +3743,7 @@ function forgot(e){
     $('loginErr').textContent = r.error ? r.error.message : 'If '+email+' has an account, a reset link is on its way. Open it on this device.'; });
 }
 function signOut(){ var sb=S.sb; S.sb=null; S.me=null; S.mode=''; S.tenders=[];
-  if(typeof ML!=='undefined'){ ML.data=null; ML.q=''; ML.grp=''; ML.tab='rates'; } if(typeof LB!=='undefined'){ LB.data=null; } if(typeof PJ!=='undefined'){ PJ.list=null; PJ.p=null; PJ.no=null; PJ.data=null; } if(typeof RV!=='undefined'){ RV.no=''; RV.dirty=false; RV.edit=null; } if(typeof RF!=='undefined'){ RF.list=null; RF.cur=null; RF.no=''; } if(typeof PR!=='undefined'){ PR.data=null; PR.Q=null; PR.sel={}; PR.set=null; prBadge(0); } showLogin(); if(!sb) return;
+  if(typeof ML!=='undefined'){ ML.data=null; ML.q=''; ML.grp=''; ML.tab='rates'; } if(typeof LB!=='undefined'){ LB.data=null; } if(typeof PJ!=='undefined'){ PJ.list=null; PJ.p=null; PJ.no=null; PJ.data=null; } if(typeof QT!=='undefined'){ QT.d=null; QT.no=null; } if(typeof MP!=='undefined'){ MP.d=null; MP.no=null; } if(typeof RV!=='undefined'){ RV.no=''; RV.dirty=false; RV.edit=null; } if(typeof RF!=='undefined'){ RF.list=null; RF.cur=null; RF.no=''; } if(typeof PR!=='undefined'){ PR.data=null; PR.Q=null; PR.sel={}; PR.set=null; prBadge(0); } showLogin(); if(!sb) return;
   /* let the sign-out finish before the next sign-in */
   $('btnLogin').disabled=true; var done=function(){ $('btnLogin').disabled=false; };
   try{ Promise.race([sb.auth.signOut(), new Promise(function(r){ setTimeout(r,4000); })]).then(done, done); }catch(e){ done(); } }
@@ -4351,33 +4497,36 @@ function billRows(C, cells, mode, ncol){
 }
 
 /* import a Breakdown QTY file */
-function showABImport(f){
+/* v4.4.0: X = where it goes - default Contract › As-built (tender record, file to Drive); the project Quantities tab passes its own */
+function showABImport(f, X){
   if(f.err||!f.wb){ toast('Could not read the file: '+(f.err||'not an Excel workbook'),true); return; }
-  var t=abTender(), scheme=t.id_scheme||'PL';
+  if(!X){ var t0=abTender(); X={ no:t0.arza_no, scheme:t0.id_scheme||'PL', items:AB.items, rev:abRevLabel(), sets:abSets(), def:AB.set||'As-built', drive:true,
+    save:function(set, rows, st, file){ return apiF('importAsBuilt',{arza_no:t0.arza_no, measure_set:set, rows:rows, stats:st, file:file}); },
+    done:function(set, res){ closeModal(); (res._log||[]).forEach(function(l){ S.log.push(l); });
+      var tt=S.tenders.filter(function(x){return x.arza_no===t0.arza_no;})[0]; if(tt){ if(res.folder_link) tt.folder_link=res.folder_link; }
+      AB.set=set; toast('Saved '+res.lines+' lines as "'+set+'"');
+      return loadAB(t0.arza_no).then(function(){ if(tt) tt._asbuilt_lines=AB.rows.length; }); } }; }
+  var scheme=X.scheme;
   var r=BQTY.readBQTY(f.wb,{XLSX:XLSX,scheme:scheme});
   if(!r.lines.length){ toast(r.issues[0]||'No measured lines found in this file.',true); return; }
-  var m=BQTY.match(r.lines,scheme,AB.items), s=m.stats;
-  var sets=abSets(), def = AB.set || 'As-built';
-  var body='<div class="note">Read <b>'+esc(f.name)+'</b> — '+(r.format==='legacy'?'old layout (SL NO / DESCRIPTION / TOTAL QUANTITY)':'standard template')+', sheets: '+esc(r.sheets.join(', '))+'. Matched against the contract BQ of <b>'+esc(t.arza_no)+'</b> ('+esc(abRevLabel())+', '+AB.items.length+' lines, scheme '+esc(scheme)+').</div>'+
+  var m=BQTY.match(r.lines,scheme,X.items), s=m.stats;
+  var sets=X.sets, def = X.def;
+  var body='<div class="note">Read <b>'+esc(f.name)+'</b> — '+(r.format==='legacy'?'old layout (SL NO / DESCRIPTION / TOTAL QUANTITY)':'standard template')+', sheets: '+esc(r.sheets.join(', '))+'. Matched against the contract BQ of <b>'+esc(X.no)+'</b> ('+esc(X.rev)+', '+X.items.length+' lines, scheme '+esc(scheme)+').</div>'+
     '<div class="kpis" style="grid-template-columns:repeat(5,1fr)">'+[['Lines read',r.lines.length,(r.labels?r.labels+' total/label rows skipped':'')],['Matched',s.Matched,'one item each'],['Shared',s.Shared,'one line → several items'],['Unmatched',s.Unmatched,'ref not in the BQ'],['VO?',s['VO?'],'blank ref, VO in remark']].map(function(k){ return '<div class="kpi"><div class="l">'+k[0]+'</div><div class="v">'+k[1]+'</div><div class="s">'+k[2]+'</div></div>'; }).join('')+'</div>'+
     (s.unitWarn?'<div class="issues">'+s.unitWarn+' line(s) measured in a different unit from the BQ item — see Matching check after saving.</div>':'')+
     (r.issues.length?'<div class="issues"><b>'+r.issues.length+' line(s) to check:</b><br>'+r.issues.slice(0,15).map(esc).join('<br>')+(r.issues.length>15?'<br>…':'')+'</div>':'')+
-    '<div class="form" style="margin-top:12px"><div class="f"><label>Save as measure set</label><input id="ab_set" list="ab_sets" value="'+esc(def)+'"><datalist id="ab_sets">'+sets.map(function(x){return '<option value="'+esc(x.k)+'">';}).join('')+'</datalist><div class="hint">Same name replaces that set (e.g. re-import after fixing refs). New name = new set (e.g. "Interim 1", "Final").</div></div>'+
-    '<div class="f"><label>&nbsp;</label><label class="chkrow" style="margin:6px 0"><input type="checkbox" id="ab_drive" checked> Save the file to the tender\'s Drive folder</label></div></div>';
-  modal('Import Breakdown QTY — '+t.arza_no, body, '<span class="msg">'+m.rows.length+' rows will be saved</span><button class="btn" id="abC">Cancel</button><button class="btn pri" id="abGo">Save measure set</button>');
+    '<div class="form" style="margin-top:12px"><div class="f"><label>Save as measure set</label><input id="ab_set" list="ab_sets" value="'+esc(def)+'"><datalist id="ab_sets">'+sets.map(function(x){return '<option value="'+esc(x.k)+'">';}).join('')+'</datalist><div class="hint">Same name replaces that set (e.g. re-import after fixing refs). New name = new set (e.g. "Interim 1", "Final"). "Site" is kept for the measurements entered in the app.</div></div>'+
+    (X.drive?'<div class="f"><label>&nbsp;</label><label class="chkrow" style="margin:6px 0"><input type="checkbox" id="ab_drive" checked> Save the file to the tender\'s Drive folder</label></div>':'')+'</div>';
+  modal('Import Breakdown QTY — '+X.no, body, '<span class="msg">'+m.rows.length+' rows will be saved</span><button class="btn" id="abC">Cancel</button><button class="btn pri" id="abGo">Save measure set</button>');
   $('abC').onclick=closeModal;
   $('abGo').onclick=function(){
     var set=$('ab_set').value.trim(); if(!set){ toast('Name the measure set.',true); return; }
+    if(/^site$/i.test(set)){ toast('"Site" holds the measurements entered in the app — use another name.',true); return; }
     if(sets.some(function(x){return x.k===set;}) && !confirm('Replace the existing measure set "'+set+'"?')) return;
     var rows=m.rows.map(function(x){ return {item_ref_raw:x.item_ref_raw,item_id:x.item_id,match_status:x.match_status,level:x.level,location:x.location,description:x.description,unit:x.unit,nos:x.nos,l:x.l,w:x.w,h:x.h,qty:x.qty,remark:[x.remark,x.match_note].filter(Boolean).join(' | '),measured_by:x.measured_by,measured_date:x.measured_date,source_row:x.sheet+'!'+x.row}; });
     var btn=$('abGo'); busy(btn,true,'Saving…');
-    apiF('importAsBuilt',{arza_no:t.arza_no, measure_set:set, rows:rows, stats:s, file:$('ab_drive').checked?{name:f.name,type:f.type,data:f.data}:null})
-      .then(function(res){
-        closeModal(); (res._log||[]).forEach(function(l){ S.log.push(l); });
-        var tt=S.tenders.filter(function(x){return x.arza_no===t.arza_no;})[0]; if(tt){ if(res.folder_link) tt.folder_link=res.folder_link; }
-        AB.set=set; toast('Saved '+res.lines+' lines as "'+set+'"');
-        return loadAB(t.arza_no).then(function(){ if(tt) tt._asbuilt_lines=AB.rows.length; });
-      }).catch(function(e){ busy(btn,false); fail(e); });
+    X.save(set, rows, s, $('ab_drive')&&$('ab_drive').checked?{name:f.name,type:f.type,data:f.data}:null)
+      .then(function(res){ return X.done(set, res); }).catch(function(e){ busy(btn,false); fail(e); });
   };
 }
 function deleteSet(){
@@ -4966,7 +5115,7 @@ function notifLoad(){
   var q=function(p){ return p.catch(function(){ return null; }); };
   var no=Promise.resolve(null), cr=can('rfq');   // v4.0.0: each source only for the roles that may read it
   return Promise.all([q(can('dash')?dashGet():no), q(cr?rfGet():no), q(!cr?no:PR.data?Promise.resolve(PR.data):prLoad()), q(PR.set?Promise.resolve(PR.set):setsLoad()), q(can('rates')?api('rateProps',{status:'Proposed'}):no),
-      q(can('project')?pjGet():no), q(can('project')?api('tcAlerts'):no), q(can('project')?api('progAlerts'):no)]).then(function(x){
+      q(can('project')?pjGet():no), q(can('project')?api('tcAlerts'):no), q(can('project')?api('progAlerts'):no), q(can('project')?api('mpAlerts'):no)]).then(function(x){
     var D=x[0]||{}, k=D.kpi||{}, L=x[1], pd=x[2], st=x[3]||{}, rp=x[4], PJL=x[5], it=[], w=canWrite('tender'), pl=function(n,a,b){ return n+' '+(n===1?a:b); };
     var add=function(lv,t,sub,go){ it.push({lv:lv,t:t,sub:sub,go:go}); };
     // v4.1.0: projects past the revised completion date; on hold for more than 30 days
@@ -4984,6 +5133,8 @@ function notifLoad(){
     (x[7]||[]).forEach(function(a){ var late=(+a.late_start||0)+(+a.late_finish||0), v=(+a.actual||0)-(+a.planned||0);
       if(v<=-Prog.BEHIND) add('warn', a.arza_no+' is '+Math.round(-v*1000)/10+' points behind programme', 'Planned '+Math.round(a.planned*1000)/10+'%, actual '+Math.round(a.actual*1000)/10+'% — '+(a.title||''), 'tc:'+a.arza_no+':programme');
       if(late) add('info', a.arza_no+': '+pl(late,'activity is','activities are')+' late', (+a.late_start||0)+' late start, '+(+a.late_finish||0)+' late finish — update the daily progress or the programme', 'tc:'+a.arza_no+':programme'); });
+    // v4.4.0: the user's Ongoing projects with no manpower day sheet on 3+ working days
+    (x[8]||[]).forEach(function(a){ add('info', a.arza_no+': no manpower recorded for '+pl(+a.missing,'working day','working days'), (a.last?'Last day sheet '+fmtDate(a.last):'No day sheet yet')+' — '+(a.title||''), 'tc:'+a.arza_no+':manpower'); });
     // tenders
     if(+k.overdue) add('warn', pl(+k.overdue,'open tender is','open tenders are')+' past the closing date', w?'Set the status: Submitted, No bid, Cancelled …':'Status not updated yet', 'tenders');
     (D.closing||[]).forEach(function(t){ var d=Procure.daysBetween(today(), String(t.closing_date||'').slice(0,10)); if(t.status!=='Submitted'&&d>=0&&d<=7)
@@ -6727,7 +6878,7 @@ function pjPage(){
   if(tc){ if(TC.tab==='overview') tcSummaryCard($('tcSum')); tcDraw(); }   // v4.2.0
   else { if(TC.tab==='overview') pgSummaryCard($('pgSum')); pgDraw(); }   // v4.3.0
 }
-function pjSaved(p){ PJ.p.project=p; PJ.list=null; TC.d=null; PG.d=null; closeModal(); pjPage(); notifLoad(); }
+function pjSaved(p){ PJ.p.project=p; PJ.list=null; TC.d=null; PG.d=null; QT.d=null; MP.d=null; closeModal(); pjPage(); notifLoad(); }
 function pjEditDlg(){
   var p=PJ.p.project, M=p.money, tc=p.ptype==='Term contract', hand=p.arza_no.charAt(0)==='P', v=function(x){ return esc(x==null?'':x); };
   pmodal('Edit '+p.arza_no,'<div class="form">'+
@@ -6797,7 +6948,7 @@ function pjDashCard(host, mine){
    Project engineers get no amounts at all (the database leaves them out); claims, SOR and recurring items need project.money,
    certifying and every claim / payment step need project.claim (QS / admin). TermC (src/termc.js) reads the Excel files. */
 var TC={ no:null, d:null, tab:'overview', f:{g:'open', cat:'', q:''}, cf:{st:''} };
-var TC_TABS=[['overview','Overview'],['wo','Work orders'],['claims','Claims','money'],['sor','Schedule of rates','money'],['setup','Set-up']];
+var TC_TABS=[['overview','Overview'],['wo','Work orders'],['claims','Claims','money'],['sor','Schedule of rates','money'],['manpower','Manpower'],['setup','Set-up']];   // v4.4.0: + Manpower
 function tcChip(s){ var c={'Received':'st-Prospect','Inspected':'st-Pricing','Quoted':'st-Pricing','Approved':'st-Pending','In progress':'st-Submitted','Completed':'st-Submitted','Certified':'st-Won',
     'Claimed':'st-Won','Uploaded to TAFIS':'st-Won','Paid':'st-Cancelled','On hold':'st-Pricing','Cancelled':'st-Lost','Draft':'st-Prospect','Submitted':'st-Pending','Part paid':'st-Submitted'}[s]||'st-none';
   return '<span class="chip '+c+'">'+esc(s||'')+'</span>'; }
@@ -6811,6 +6962,7 @@ function tcOpen(no, tab){ pjGo(no, tab||'overview'); }
 function tcDraw(){
   var tabs=$('tcTabs'); if(tabs) tabs.onclick=function(e){ var a=e.target.closest('[data-tct]'); if(!a) return; e.preventDefault(); TC.tab=a.dataset.tct; pjPage(); };
   var el=$('tcBody'); if(!el||TC.tab==='overview') return;
+  if(TC.tab==='manpower'){ mpRender(el); return; }   // v4.4.0
   el.innerHTML='<div class="empty"><span class="spin"></span> Loading…</div>';
   tcLoad().then(function(){ if(!$('tcBody')) return; ({wo:tcWoTab, claims:tcClaimTab, sor:tcSorTab, setup:tcSetupTab}[TC.tab]||tcWoTab)($('tcBody')); })
     .catch(function(e){ el.innerHTML='<div class="note w">'+esc(e.message)+(/crm_tc|does not exist|schema cache/i.test(e.message)?' — the v4.2 database update has not run yet.':'')+'</div>'; });
@@ -7205,7 +7357,7 @@ function tcSetupTab(el){
    Tabs on a (lump-sum) project page: Overview · Programme · Daily progress. The programme comes from the ARZA tender workbook
    (TASK + TASKPRED + Programme sheets) and is scheduled here with Prog (src/prog.js); budgets only reach roles with project amounts. */
 var PG={ d:null, no:null, f:{flt:'', q:''}, all:false };
-var PG_TABS=[['overview','Overview'],['programme','Programme'],['progress','Daily progress']];
+var PG_TABS=[['overview','Overview'],['programme','Programme'],['progress','Daily progress'],['quantities','Quantities'],['manpower','Manpower']];   // v4.4.0: + Quantities, Manpower
 function pgTabs(){ return '<div class="tabs" id="tcTabs">'+PG_TABS.map(function(t){ return '<a href="#" data-tct="'+t[0]+'"'+(TC.tab===t[0]?' class="on"':'')+'>'+esc(t[1])+'</a>'; }).join('')+'</div>'; }
 function pgLoad(force){ var no=PJ.no; if(!force&&PG.d&&PG.no===no) return Promise.resolve(PG.d); return api('prog',{arza_no:no}).then(function(d){ PG.d=d; PG.no=no; return d; }); }
 function pgPct(x){ return x==null?'—':Math.round(x*1000)/10+'%'; }
@@ -7216,6 +7368,7 @@ function pgActs(d){ var A=d.activities.map(function(a){ return Object.assign({},
 function pgDraw(){
   var tabs=$('tcTabs'); if(tabs) tabs.onclick=function(e){ var a=e.target.closest('[data-tct]'); if(!a) return; e.preventDefault(); TC.tab=a.dataset.tct; pjPage(); };
   var el=$('tcBody'); if(!el||TC.tab==='overview') return;
+  if(TC.tab==='quantities'){ qtRender(el); return; } if(TC.tab==='manpower'){ mpRender(el); return; }   // v4.4.0
   el.innerHTML='<div class="empty"><span class="spin"></span> Loading…</div>';
   pgLoad().then(function(){ if(!$('tcBody')) return; (TC.tab==='progress'?pgProgressTab:pgProgTab)($('tcBody')); })
     .catch(function(e){ el.innerHTML='<div class="note w">'+esc(e.message)+(/crm_prog|does not exist|schema cache/i.test(e.message)?' — the v4.3 database update has not run yet.':'')+'</div>'; });
@@ -7401,6 +7554,270 @@ function pgProgressTab(el){
       if(p.value.trim()!=='') ent.push({activity_id:tr.dataset.id, pct:p.value.trim().replace(/%$/,''), manpower:w.value.trim(), note:n}); });
     busy(b,true); api('progEntry',{arza_no:PJ.no, date:$('dpD').value, manpower:$('dpM').value.trim(), note:$('dpN').value.trim(), photo_url:$('dpU').value.trim(), entries:ent})
       .then(function(r){ PG.d=r; toast('Progress saved'+(ent.length?' ('+ent.length+' activit'+(ent.length===1?'y':'ies')+')':'')); pgProgressTab(el); notifLoad(); }).catch(function(e){ busy(b,false); fail(e); }); };
+}
+
+/* ---------- v4.4.0: Quantities & manpower (crm_qty, crm_qtysave, crm_qtydelete, crm_qtyimport, crm_mp, crm_mpsave, crm_mpplan, crm_labourrates) ----------
+   Quantities tab (lump-sum projects): the contract BQ against a measure set; engineers measure into the set "Site" from their phones,
+   PM / QS import a Breakdown QTY into other sets. Manpower tab (projects and term contracts): day sheet by trade (masterlist L-codes) and party,
+   monthly man-days vs the schedule, cost by the labour rate in force on the day (amounts only for roles with project amounts).
+   Qty (src/qty.js) does the sums; BQTY.compare the contract-vs-measured table (same as Contract › As-built). */
+var QT={ d:null, no:null, set:'', f:'all', q:'', open:{} };
+var MP={ d:null, no:null, view:'day', date:'', rows:null };
+var QT_UNITS=['m','m2','m3','No','kg','t','Item','Set','LS'];
+function qtLoad(force){ var no=PJ.no; if(!force&&QT.d&&QT.no===no) return Promise.resolve(QT.d);
+  return api('qty',{arza_no:no}).then(function(d){ if(QT.no!==no){ QT.set=''; QT.open={}; QT.q=''; } QT.d=d; QT.no=no; return d; }); }
+function mpLoad(force){ var no=PJ.no; if(!force&&MP.d&&MP.no===no) return Promise.resolve(MP.d);
+  return api('mp',{arza_no:no}).then(function(d){ if(MP.no!==no){ MP.date=''; MP.rows=null; } MP.d=d; MP.no=no; return d; }); }
+function v44Fail(el, e, fn){ el.innerHTML='<div class="note w">'+esc(e.message)+(new RegExp(fn+'|does not exist|schema cache','i').test(e.message)?' — the v4.4 database update has not run yet.':'')+'</div>'; }
+function qtRender(el){ el.innerHTML='<div class="empty"><span class="spin"></span> Loading…</div>';
+  qtLoad().then(function(){ if($('tcBody')) qtTab($('tcBody')); }).catch(function(e){ v44Fail(el, e, 'crm_qty'); }); }
+function mpRender(el){ el.innerHTML='<div class="empty"><span class="spin"></span> Loading…</div>';
+  mpLoad().then(function(){ if($('tcBody')) mpTab($('tcBody')); }).catch(function(e){ v44Fail(el, e, 'crm_mp'); }); }
+function qtContract(d){ return Rev.contract(d.items||[], d.revision?d.revLines:null); }
+function qtDim(r){ var p=[r.nos,r.l,r.w,r.h].filter(function(x){ return x!=null&&x!==''; }).map(qty); return p.length>1?p.join(' × '):''; }
+
+/* ----- Quantities ----- */
+function qtTab(el){
+  var d=QT.d, C=d.can, M=C.money, items=qtContract(d);
+  if(!items.length){ el.innerHTML='<div class="card"><h3>Quantities</h3><div class="n">No contract BQ for '+esc(PJ.no)+' yet. '+(can('tender','write')?'Import the tender workbook (Tenders) or an approved rationalized BQ (Contract › Rationalized BQ).':'Ask QS to import the contract BQ.')+'</div></div>'; return; }
+  var S=Qty.sets(d.rows); if(!QT.set) QT.set=Qty.defaultSet(d.rows);
+  if(!S.some(function(s){ return s.k===QT.set; })) S.unshift({k:QT.set, n:0, last:'', site:QT.set==='Site'});
+  if(!S.some(function(s){ return s.site; })&&C.write) S.unshift({k:'Site', n:0, last:'', site:true});
+  var rows=d.rows.filter(function(r){ return r.measure_set===QT.set; }), site=QT.set==='Site';
+  var Cmp=BQTY.compare(items, rows), T=Cmp.totals, list=Qty.filterItems(Cmp.items, QT.f, QT.q);
+  var meas=Qty.filterItems(Cmp.items, 'all'), nm=meas.filter(function(i){ return i.ab_qty!=null; }).length, big=meas.filter(function(i){ return /10%/.test(i.flag||''); }).length;
+  var loose=rows.filter(function(r){ return !r.item_id; }), by={};
+  rows.forEach(function(r){ if(r.item_id) (by[r.item_id]=by[r.item_id]||[]).push(r); });
+  var mine=function(r){ return site&&C.write&&(r.by_id===d.me||C.manage); };
+  var nc=M?12:8;
+  var line=function(r){ return '<div class="qt-l"><span class="nw">'+esc(fmtDate(r.measured_date)||'')+'</span> <b>'+qty(r.qty)+'</b> '+esc(r.unit||'')+(qtDim(r)?' <span class="sub2">('+esc(qtDim(r))+')</span>':'')+
+    (r.level||r.location?' · '+esc([r.level,r.location].filter(Boolean).join(' / ')):'')+(r.description&&!r.item_id?' · '+esc(r.description):'')+(r.remark?' · <i>'+esc(r.remark)+'</i>':'')+
+    ' <span class="sub2">'+esc(r.measured_by||r.source_file||'')+'</span>'+(mine(r)?' <a href="#" data-qe="'+r.id+'">change</a> · <a href="#" data-qr="'+r.id+'">remove</a>':'')+'</div>'; };
+  el.innerHTML='<div class="card"><div class="bar" style="margin-top:0"><label for="qtS" class="sub2">Measure set</label><select id="qtS">'+S.map(function(s){ return '<option value="'+esc(s.k)+'"'+(s.k===QT.set?' selected':'')+'>'+esc(s.site?'Site (entered in the app)':s.k)+' — '+s.n+' line'+(s.n===1?'':'s')+'</option>'; }).join('')+'</select>'+
+      '<select id="qtF">'+[['all','All items'],['measured','Measured'],['not','Not measured'],['over','Beyond ±10%']].map(function(o){ return '<option value="'+o[0]+'"'+(QT.f===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select>'+
+      '<input id="qtQ" type="search" placeholder="Search item, description" value="'+esc(QT.q)+'" style="flex:1 1 160px;min-width:0"><span style="flex:1"></span>'+
+      (C.write?'<button class="btn pri" id="qtAdd">+ Measurement</button>':'')+(C.manage?'<button class="btn" id="qtImp">Import Breakdown QTY…</button>':'')+'<button class="btn" id="qtX">Excel</button></div>'+
+    '<div class="n">'+(d.revision?'Contract BQ = '+esc(d.revision.rev)+' (approved '+esc(fmtDate(d.revision.approved_date))+(d.revision.letter_ref?', '+esc(d.revision.letter_ref):'')+')':'Contract BQ = tendered BQ (no approved rationalized revision)')+'. '+
+      (site?'Measurements entered here by the team; they also show in Contract › As-built.':'Imported measure set'+(rows[0]&&rows[0].source_file?' ('+esc(rows[0].source_file)+')':'')+' — change it by importing again with the same name.')+'</div>'+
+    kpiRow([['Items measured',nm+' / '+meas.length,'with a quantity'],['Beyond ±10%',big,'vs the contract quantity'],['Not in the BQ',loose.length,loose.length?'possible variations':'none']]
+      .concat(M?[['Measured value','B$ '+money(T.asbuilt),'at contract rates'],['vs contract','B$ '+money(T.diff),'contract B$ '+money(T.tendered)]]:[]))+
+    '<div class="tbl" style="margin-top:10px"><table class="mini" id="qtT"><thead><tr><th>Item</th><th>Unit</th><th class="r">Measured</th><th class="r">Contract</th><th class="r">Diff</th><th class="r">%</th>'+
+      (M?'<th class="r">Rate</th><th class="r">Contract B$</th><th class="r">Measured B$</th><th class="r">Diff B$</th>':'')+'<th>Flag</th><th></th></tr></thead><tbody>'+
+      (list.length?list.map(function(i){ var o=QT.open[i.item_id], L=by[i.item_id]||[];
+        return '<tr data-it="'+esc(i.item_id)+'" style="cursor:pointer"><td class="dsc" title="'+esc(i.description||'')+'"><b class="no">'+esc(i.item_id)+'</b><div class="qt-d sub2">'+esc(String(i.description||'').slice(0,140))+'</div></td><td>'+esc(i.unit||'')+'</td>'+
+          '<td class="r num">'+(i.ab_qty==null?'–':'<b>'+qty(i.ab_qty)+'</b>')+'</td><td class="r num">'+qty(i.qty)+'</td><td class="r num '+(i.diff_qty<0?'neg':i.diff_qty>0?'pos':'')+'">'+(i.diff_qty==null?'–':qty(i.diff_qty))+'</td><td class="r num">'+(i.diff_pct==null?'–':pct(i.diff_pct))+'</td>'+
+          (M?'<td class="r num">'+money(i.rate)+'</td><td class="r num">'+money(i.t_amount)+'</td><td class="r num">'+(i.ab_amount==null?'–':money(i.ab_amount))+'</td><td class="r num '+(i.diff_amount<0?'neg':i.diff_amount>0?'pos':'')+'">'+(i.diff_amount==null?'–':money(i.diff_amount))+'</td>':'')+
+          '<td>'+flagChip(i.flag)+'</td><td class="nw sub2">'+(L.length?L.length+' line'+(L.length===1?'':'s')+' '+(o?'▴':'▾'):'')+'</td></tr>'+
+          (o?'<tr class="qt-x"><td colspan="'+nc+'">'+(L.length?L.map(line).join(''):'<div class="sub2">No measurement in this set.</div>')+
+            (site&&C.write?'<a href="#" data-qa="'+esc(i.item_id)+'">+ add a measurement for '+esc(i.item_id)+'</a>':'')+'</td></tr>':''); }).join('')
+        :'<tr><td colspan="'+nc+'" class="sub2">No item matches.</td></tr>')+'</tbody></table></div></div>'+
+    (loose.length?'<div class="card"><h3>Not in the BQ / unmatched ('+loose.length+')</h3><div class="n">Work measured outside the contract BQ — candidates for a variation order (VO register in v4.5).</div>'+loose.map(line).join('')+'</div>':'');
+  $('qtS').onchange=function(){ QT.set=this.value; QT.open={}; qtTab(el); };
+  $('qtF').onchange=function(){ QT.f=this.value; qtTab(el); };
+  var qt=null; $('qtQ').oninput=function(){ var v=this.value; clearTimeout(qt); qt=setTimeout(function(){ QT.q=v; qtTab(el); var q=$('qtQ'); if(q){ q.focus(); q.setSelectionRange(v.length,v.length); } },250); };
+  if($('qtAdd')) $('qtAdd').onclick=function(){ if(!site){ QT.set='Site'; } qtDlg(null, ''); };
+  if($('qtImp')) $('qtImp').onclick=qtImport;
+  $('qtX').onclick=function(){ if(xlsxReady()) qtExport(Cmp, rows, M); };
+  el.onclick=function(e){ var a=e.target.closest('[data-qe],[data-qr],[data-qa]');
+    if(a){ e.preventDefault(); var r=d.rows.filter(function(x){ return String(x.id)===(a.dataset.qe||a.dataset.qr); })[0];
+      if(a.dataset.qa) qtDlg(null, a.dataset.qa);
+      else if(a.dataset.qe) qtDlg(r, '');
+      else if(r&&confirm('Remove this measurement ('+qty(r.qty)+' '+(r.unit||'')+')?')) api('qtyDelete',{id:r.id}).then(function(x){ QT.d=x; toast('Removed'); qtTab(el); }).catch(fail);
+      return; }
+    var tr=e.target.closest('tr[data-it]'); if(tr){ QT.open[tr.dataset.it]=!QT.open[tr.dataset.it]; qtTab(el); } };
+}
+function qtDlg(r, itemId){
+  var d=QT.d, items=qtContract(d).filter(function(i){ return i.item_id&&i.unit; }), ed=!!r, v=function(k){ return esc(r&&r[k]!=null?r[k]:''); }, vo=ed&&!r.item_id;
+  var find=function(id){ return items.filter(function(i){ return i.item_id===id; })[0]; };
+  pmodal((ed?'Change measurement':'Add measurement')+' — '+PJ.no,'<div class="form">'+
+    '<div class="f full qm-bq"><label for="qmI">BQ item</label><input id="qmI" list="qmL" autocomplete="off" placeholder="type the item no. or words of the description" value="'+esc(itemId||(r&&r.item_id)||'')+'">'+
+      '<datalist id="qmL">'+items.map(function(i){ return '<option value="'+esc(i.item_id)+'">'+esc(i.unit+' · '+String(i.description||'').slice(0,80))+'</option>'; }).join('')+'</datalist><div class="hint" id="qmH"></div></div>'+
+    '<div class="f full"><label class="chkrow" style="margin:0"><input type="checkbox" id="qmV" style="width:auto"'+(vo?' checked':'')+'> Not in the BQ (possible variation)</label></div>'+
+    '<div class="f full qm-vo"><label for="qmDs">Description of the work</label><input id="qmDs" maxlength="300" value="'+v('description')+'"></div>'+
+    '<div class="f qm-vo"><label for="qmU">Unit</label><input id="qmU" list="qmUL" value="'+v('unit')+'"><datalist id="qmUL">'+QT_UNITS.map(function(u){ return '<option value="'+u+'">'; }).join('')+'</datalist></div>'+
+    '<div class="f"><label for="qmDt">Date measured</label><input id="qmDt" type="date" max="'+d.today+'" value="'+esc(r&&r.measured_date||d.today)+'"></div>'+
+    '<div class="f"><label for="qmLv">Level / zone <span class="hint">optional</span></label><input id="qmLv" maxlength="60" value="'+v('level')+'"></div>'+
+    '<div class="f"><label for="qmLo">Location / room / chainage</label><input id="qmLo" maxlength="120" value="'+v('location')+'"></div>'+
+    '<div class="f full"><div class="qm-dims">'+[['qmN','Nos','nos'],['qmL1','L','l'],['qmW','W','w'],['qmHh','H','h']].map(function(x){ return '<label>'+x[1]+'<input id="'+x[0]+'" inputmode="decimal" value="'+v(x[2])+'"></label>'; }).join('')+
+      '<label>or Qty<input id="qmQ" inputmode="decimal" value="'+(r&&Qty.dims(r)==null?v('qty'):'')+'"></label></div><div class="hint">Nos × L × W × H (leave blanks out); a negative Nos is a deduction. Or type the quantity only.</div><div id="qmR" class="qm-res"></div></div>'+
+    '<div class="f full"><label for="qmRm">Remark <span class="hint">optional</span></label><input id="qmRm" maxlength="300" value="'+v('remark')+'"></div></div>',
+    '<button class="btn" id="qmX">Cancel</button><button class="btn pri" id="qmGo">Save</button>');
+  var sync=function(){ var isV=$('qmV').checked; document.querySelectorAll('.qm-vo').forEach(function(x){ x.classList.toggle('hidden',!isV); }); document.querySelectorAll('.qm-bq').forEach(function(x){ x.classList.toggle('hidden',isV); });
+    var it=find($('qmI').value.trim()), u=isV?$('qmU').value.trim():(it?it.unit:'');
+    $('qmH').innerHTML=it?esc(it.unit)+' · '+esc(String(it.description||'').slice(0,200))+(it.qty!=null?' <span class="sub2">(contract '+qty(it.qty)+')</span>':''):($('qmI').value.trim()?'<span class="neg">Not an item of the contract BQ — pick one from the list</span>':'');
+    var o={nos:$('qmN').value, l:$('qmL1').value, w:$('qmW').value, h:$('qmHh').value, qty:$('qmQ').value}, q=Qty.qtyOf(o);
+    $('qmR').innerHTML=q==null?'':'= <b>'+qty(q)+'</b> '+esc(u||'')+(Qty.dims(o)!=null&&String(o.qty).trim()?' <span class="sub2">(the dimensions are used)</span>':''); };
+  ['qmI','qmU','qmN','qmL1','qmW','qmHh','qmQ'].forEach(function(id){ $(id).oninput=sync; }); $('qmV').onchange=sync; sync();
+  $('qmX').onclick=closeModal;
+  $('qmGo').onclick=function(){ var b=this, g=function(id){ return $(id).value.trim(); };
+    busy(b,true); api('qtySave',{arza_no:PJ.no, id:r?r.id:'', vo:$('qmV').checked, item_id:g('qmI'), description:g('qmDs'), unit:g('qmU'), date:g('qmDt'), level:g('qmLv'), location:g('qmLo'),
+        nos:g('qmN'), l:g('qmL1'), w:g('qmW'), h:g('qmHh'), qty:g('qmQ'), remark:g('qmRm')})
+      .then(function(x){ QT.d=x; QT.set='Site'; if(!$('qmV').checked) QT.open[g('qmI')]=true; closeModal(); toast('Measurement saved'); if($('tcBody')) qtTab($('tcBody')); }).catch(function(e){ busy(b,false); fail(e); }); };
+}
+function qtImport(){
+  var d=QT.d;
+  pmodal('Import Breakdown QTY — '+PJ.no,'<div class="n">The standard Breakdown QTY template (BQ Item Ref, Level, Location, Nos, L, W, H, Qty …) or the old layout. Lines are matched to the contract BQ; the file becomes one measure set (same name replaces it). It is not stored in Drive from here — QS can keep the file through Contract › As-built.</div>'+
+    '<div class="fl" style="margin:8px 0"><input type="file" id="qiF" accept=".xlsx,.xlsm,.xls" style="width:auto"></div>','<button class="btn" id="qiX">Cancel</button>');
+  $('qiX').onclick=closeModal;
+  $('qiF').onchange=function(){ var f=this.files[0]; if(!f) return;
+    readWorkbook(f).then(function(w){ showABImport(w, { no:PJ.no, scheme:d.scheme||'PL', items:qtContract(d), rev:d.revision?d.revision.rev:'Tendered',
+      sets:Qty.sets(d.rows).filter(function(s){ return !s.site; }), def:(QT.set&&QT.set!=='Site'?QT.set:'Interim 1'), drive:false,
+      save:function(set, rows, st){ return api('qtyImport',{arza_no:PJ.no, measure_set:set, rows:rows, stats:st, file_name:f.name}); },
+      done:function(set, res){ QT.d=res; QT.set=set; QT.open={}; closeModal(); toast('Imported "'+set+'"'); if($('tcBody')) qtTab($('tcBody')); } }); }).catch(fail); };
+}
+function qtExport(Cmp, rows, M){
+  var d=QT.d, no=PJ.no;
+  xlsxFrom([{ name:'Quantities', cols:[10,60,7,12,12,12,9].concat(M?[11,14,14,14]:[]).concat([20]),
+      aoa:[[no+' — '+(d.project.title||'')+' — contract BQ vs measure set "'+QT.set+'" — '+d.today],[],
+        ['Item','Description','Unit','Contract qty','Measured','Diff qty','Diff %'].concat(M?['Rate (B$)','Contract (B$)','Measured (B$)','Diff (B$)']:[]).concat(['Flag'])]
+        .concat(Qty.filterItems(Cmp.items,'all').map(function(i){ return [i.item_id,i.description||'',i.unit||'',i.qty==null?'':+i.qty,i.ab_qty==null?'':i.ab_qty,i.diff_qty==null?'':i.diff_qty,i.diff_pct==null?'':Math.round(i.diff_pct*1000)/10]
+          .concat(M?[i.rate==null?'':+i.rate,i.t_amount==null?'':i.t_amount,i.ab_amount==null?'':i.ab_amount,i.diff_amount==null?'':i.diff_amount]:[]).concat([i.flag||'']); })) },
+    { name:'Breakdown QTY', cols:[12,10,22,40,7,7,9,9,9,11,30,16,11],
+      aoa:[['BQ Item Ref','Level','Location/Room','Description','Unit','Nos','L','W','H','Qty','Remark','Measured by','Date']]
+        .concat(rows.map(function(r){ var n=function(x){ return x==null?'':+x; }; return [r.item_id||'',r.level||'',r.location||'',r.description||'',r.unit||'',n(r.nos),n(r.l),n(r.w),n(r.h),n(r.qty),
+          [r.match_status==='VO?'?'VO?':'',r.remark||''].filter(Boolean).join(' '),r.measured_by||'',r.measured_date||'']; })) }],
+    no+' quantities '+QT.set.replace(/[^\w .-]+/g,'')+' '+d.today+'.xlsx');
+}
+
+/* ----- Manpower ----- */
+var MP_VIEWS=[['day','Day sheet'],['month','By month'],['plan','Schedule'],['rates','Labour rates','money']];
+function mpTab(el){
+  var d=MP.d, C=d.can;
+  var head='<div class="tabs abtabs" id="mpV">'+MP_VIEWS.filter(function(v){ return !v[2]||C.money; }).map(function(v){ return '<a href="#" data-mv="'+v[0]+'"'+(MP.view===v[0]?' class="on"':'')+'>'+v[1]+'</a>'; }).join('')+'</div><div id="mpB"></div>';
+  el.innerHTML=head;
+  $('mpV').onclick=function(e){ var a=e.target.closest('[data-mv]'); if(!a) return; e.preventDefault(); MP.view=a.dataset.mv; mpTab(el); };
+  var b=$('mpB');
+  if(!d.trades.length&&MP.view!=='rates'){ b.innerHTML='<div class="card"><h3>Manpower</h3><div class="n">No trades yet: the trade list and labour rates come from the pricing masterlist (L-codes).'+(C.rates?'':' Ask QS to load them.')+'</div>'+(C.rates?'<button class="btn pri" id="mpLoadR">Load labour rates from the masterlist…</button>':'')+'</div>';
+    if($('mpLoadR')) $('mpLoadR').onclick=mpRatesDlg; return; }
+  ({day:mpDay, month:mpMonth, plan:mpPlan, rates:mpRates}[MP.view]||mpDay)(b);
+}
+function mpTradeOpts(sel){ return '<option value=""></option>'+MP.d.trades.map(function(t){ return '<option value="'+esc(t.code)+'"'+(t.code===sel?' selected':'')+'>'+esc(t.code+' '+t.trade)+'</option>'; }).join(''); }
+function mpDay(b){
+  var d=MP.d, C=d.can, D=Qty.days(d.entries), M=C.money, acts=d.activities||[];
+  if(!MP.date) MP.date=d.today;
+  var have=D.filter(function(x){ return x.date===MP.date; })[0];
+  var other=D.filter(function(x){ return x.date!==MP.date; })[0];
+  if(!MP.rows) MP.rows=have?Qty.copyRows(have).map(function(r,i){ r.note=have.rows[i].note||''; return r; }):[];
+  var parties=['ARZA']; d.entries.forEach(function(e){ if(parties.indexOf(e.party)<0) parties.push(e.party); });
+  var from=[d.project.commencement_date||'', Qty.addDays(d.today,-14)].sort().reverse()[0], miss=d.project.status==='Ongoing'?Qty.missing(d.entries, from, Qty.addDays(d.today,-1), d.weekend):[];
+  b.innerHTML=(C.write?'<div class="card"><h3>Day sheet</h3><div class="bar" style="margin-top:0"><label for="mpD" class="sub2">Date</label><input id="mpD" type="date" max="'+d.today+'" value="'+esc(MP.date)+'" style="width:auto">'+
+      (have?'<span class="sub2">saved by '+esc(have.rows[have.rows.length-1].by||'')+' — saving again replaces it</span>':'')+'<span style="flex:1"></span>'+(other?'<button class="btn sm" id="mpCp">Copy '+esc(fmtDate(other.date))+'</button>':'')+'</div>'+
+      (miss.length?'<div class="note w">No day sheet yet for '+miss.slice(-6).map(function(x){ return '<a href="#" data-md="'+x+'">'+esc(fmtDate(x))+'</a>'; }).join(', ')+(miss.length>6?' and '+(miss.length-6)+' more':'')+'.</div>':'')+
+      '<div class="tbl"><table class="mini" id="mpT"><thead><tr><th>Trade</th><th>Party</th><th class="r">Workers</th><th class="r">Hours</th><th class="r">OT h</th>'+(acts.length?'<th>Activity</th>':'')+'<th>Note</th><th></th></tr></thead><tbody>'+
+      MP.rows.map(function(r,i){ return '<tr data-i="'+i+'"><td><select class="mpC" style="min-width:150px">'+mpTradeOpts(r.code)+'</select></td><td><input class="mpP" list="mpPL" value="'+esc(r.party||'ARZA')+'" style="min-width:110px"></td>'+
+        '<td class="r"><input class="mpW" inputmode="numeric" value="'+esc(r.workers==null?'':r.workers)+'" style="width:56px;text-align:right"></td><td class="r"><input class="mpH" inputmode="decimal" placeholder="'+esc(d.cfg.day_hours)+'" value="'+esc(r.hours==null||+r.hours===+d.cfg.day_hours?'':r.hours)+'" style="width:52px;text-align:right"></td>'+
+        '<td class="r"><input class="mpO" inputmode="decimal" value="'+esc(+r.ot_hours?r.ot_hours:'')+'" style="width:48px;text-align:right"></td>'+
+        (acts.length?'<td><select class="mpA" style="max-width:200px"><option value="">—</option>'+acts.map(function(a){ return '<option value="'+a.id+'"'+(String(a.id)===String(r.activity_id)?' selected':'')+'>'+esc(a.code+' '+a.name.slice(0,40))+'</option>'; }).join('')+'</select></td>':'')+
+        '<td><input class="mpN" maxlength="300" value="'+esc(r.note||'')+'" style="min-width:110px"></td><td><a href="#" data-mx="'+i+'" title="Remove row">✕</a></td></tr>'; }).join('')+
+      '</tbody></table></div><datalist id="mpPL">'+parties.map(function(p){ return '<option value="'+esc(p)+'">'; }).join('')+'</datalist>'+
+      '<div class="pact"><button class="btn" id="mpAdd">+ Trade</button><span class="sub2" id="mpSum"></span><span style="flex:1"></span><button class="btn pri" id="mpGo">Save day sheet</button></div>'+
+      '<div class="n">Workers on site that day by trade. Party = ARZA or the subcontractor\'s name (subcontract labour is recorded, not costed). Hours = normal hours per worker (blank = '+esc(d.cfg.day_hours)+'); OT h = overtime per worker.</div></div>':'')+
+    '<div class="card"><h3>Day sheets</h3><div class="bar" style="margin-top:0"><span class="count">'+D.length+' days</span><span style="flex:1"></span><button class="btn sm" id="mpXl">Excel</button></div><div id="mpH"></div></div>';
+  $('mpH').innerHTML=D.length?'<div class="tbl"><table class="mini"><thead><tr><th>Date</th><th class="r">Workers</th><th class="r">Man-days</th><th class="r">OT man-days</th>'+(M?'<th class="r">Labour cost (B$)</th>':'')+'<th>Trades</th></tr></thead><tbody>'+
+      D.slice(0,90).map(function(x){ return '<tr data-md="'+x.date+'" style="cursor:pointer"><td class="nw">'+esc(fmtDate(x.date))+'</td><td class="r num">'+x.workers+(x.sub?' <span class="sub2">('+x.sub+' sub)</span>':'')+'</td><td class="r num">'+qty(x.mandays)+'</td><td class="r num">'+(x.ot?qty(x.ot):'')+'</td>'+
+        (M?'<td class="r num">'+(x.cost==null?'–':money(x.cost))+'</td>':'')+'<td class="sub2" style="min-width:240px">'+esc(x.rows.map(function(e){ return e.workers+' '+e.trade+(e.party!=='ARZA'?' ('+e.party+')':''); }).join(' · '))+'</td></tr>'; }).join('')+'</tbody></table></div>'+(D.length>90?'<div class="n">Older days in the Excel export.</div>':'')
+    :'<div class="n">No day sheet yet.</div>';
+  $('mpXl').onclick=function(){ if(xlsxReady()) mpExport(); };
+  var pick=function(x){ MP.date=x; MP.rows=null; mpDay(b); };
+  b.onclick=function(e){ var a=e.target.closest('[data-md]'); if(a&&C.write){ e.preventDefault(); pick(a.dataset.md); window.scrollTo(0,0); } };
+  if(!C.write) return;
+  var read=function(){ MP.rows=[].map.call(document.querySelectorAll('#mpT tr[data-i]'), function(tr){ var g=function(c){ var x=tr.querySelector(c); return x?x.value.trim():''; };
+      return {code:g('.mpC'), party:g('.mpP')||'ARZA', workers:g('.mpW'), hours:g('.mpH'), ot_hours:g('.mpO'), activity_id:g('.mpA'), note:g('.mpN')}; }); return MP.rows; };
+  var sum=function(){ var R=read(), w=0, md=0; R.forEach(function(r){ var n=+r.workers||0; w+=n; md+=n*(r.hours===''?+d.cfg.day_hours:+r.hours||0)/(+d.cfg.day_hours||8); }); $('mpSum').textContent=R.length?w+' workers · '+qty(Math.round(md*100)/100)+' man-days':''; };
+  $('mpT').oninput=sum; $('mpT').onchange=sum; sum();
+  $('mpD').onchange=function(){ pick(this.value); };
+  if($('mpCp')) $('mpCp').onclick=function(){ MP.rows=Qty.copyRows(other); mpDay(b); };
+  $('mpAdd').onclick=function(){ read(); MP.rows.push({code:'', party:'ARZA', workers:'', hours:'', ot_hours:'', activity_id:'', note:''}); mpDay(b); };
+  $('mpT').onclick=function(e){ var a=e.target.closest('[data-mx]'); if(!a) return; e.preventDefault(); read(); MP.rows.splice(+a.dataset.mx,1); mpDay(b); };
+  $('mpGo').onclick=function(){ var btn=this, R=read().filter(function(r){ return r.code||r.workers; });
+    if(!R.length&&!have){ toast('Add at least one trade with its workers',true); return; }
+    if(!R.length&&!confirm('Clear the day sheet of '+fmtDate(MP.date)+'?')) return;
+    busy(btn,true); api('mpSave',{arza_no:PJ.no, date:MP.date, rows:R}).then(function(x){ MP.d=x; MP.rows=null; toast(R.length?'Day sheet saved':'Day sheet cleared'); mpDay(b); notifLoad(); }).catch(function(e){ busy(btn,false); fail(e); }); };
+  if(!MP.rows.length) $('mpAdd').click();
+}
+function mpBars(T, M){
+  var ms=T.months; if(!ms.length) return '';
+  var vals=ms.map(function(m){ var x=T.month(m); return [x.plan, x.act+x.ot]; }), mx=Math.max.apply(null, [1].concat(vals.map(function(v){ return Math.max(v[0],v[1]); })));
+  var W=Math.max(640, ms.length*46+50), H=190, L=44, B=24, Tp=10, bw=Math.min(16,(W-L-10)/ms.length/2.6), y=function(v){ return Tp+(1-v/mx)*(H-Tp-B); };
+  var g=[0,0.5,1].map(function(f){ return '<line x1="'+L+'" x2="'+(W-6)+'" y1="'+y(mx*f)+'" y2="'+y(mx*f)+'" class="pg-grid"/><text x="'+(L-6)+'" y="'+(y(mx*f)+4)+'" text-anchor="end" class="pg-tx">'+Math.round(mx*f)+'</text>'; }).join('');
+  var bars=ms.map(function(m,i){ var cx=L+(i+0.5)*(W-L-6)/ms.length, v=vals[i], d=new Date(m+'-01T00:00:00');
+    return (v[0]?'<rect x="'+(cx-bw-1)+'" y="'+y(v[0])+'" width="'+bw+'" height="'+(H-B-y(v[0]))+'" class="mp-plan"><title>'+m+' planned '+v[0]+'</title></rect>':'')+
+      (v[1]?'<rect x="'+(cx+1)+'" y="'+y(v[1])+'" width="'+bw+'" height="'+(H-B-y(v[1]))+'" class="mp-act"><title>'+m+' actual '+Math.round(v[1]*10)/10+'</title></rect>':'')+
+      '<text x="'+cx+'" y="'+(H-8)+'" text-anchor="middle" class="pg-tx">'+d.toLocaleDateString('en-GB',{month:'short'})+(i===0||m.slice(5)==='01'?' '+m.slice(2,4):'')+'</text>'; }).join('');
+  return '<div class="tbl"><svg viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'" role="img" aria-label="Man-days per month, planned and actual">'+g+bars+'</svg></div>'+
+    '<div class="sub2"><span class="mp-k mp-plan"></span> planned man-days · <span class="mp-k mp-act"></span> actual (incl. overtime)</div>';
+}
+function mpMonth(b){
+  var d=MP.d, M=d.can.money, T=Qty.monthly(d), cur=d.today.slice(0,7), toDate={plan:0, pcost:0};
+  T.months.forEach(function(m){ if(m<=cur){ var x=T.month(m); toDate.plan+=x.plan; toDate.pcost+=x.pcost||0; } });
+  var tot=T.total;
+  b.innerHTML='<div class="card"><h3>Man-days by month</h3>'+kpiRow([['Actual man-days',qty(tot.act),'normal hours, all parties'],['Planned to date',qty(Math.round(toDate.plan*10)/10),'schedule up to '+cur],['Overtime',qty(tot.ot),'man-days']]
+      .concat(M?[['Labour cost to date','B$ '+money(tot.cost||0),'ARZA labour, rate in force'],['Planned cost to date','B$ '+money(toDate.pcost),'schedule × rate']]:[]))+mpBars(T, M)+
+    '<div class="tbl" style="margin-top:10px"><table class="mini"><thead><tr><th>Trade</th>'+T.months.map(function(m){ return '<th class="r'+(m===cur?' mp-cur':'')+'">'+esc(m)+'</th>'; }).join('')+'<th class="r">Total</th></tr></thead><tbody>'+
+      T.codes.map(function(c){ var k=T.code(c.code); return '<tr><td class="nw">'+esc(c.code+' '+c.trade)+'</td>'+T.months.map(function(m){ var x=T.cell(m,c.code); return '<td class="r num'+(m===cur?' mp-cur':'')+'">'+mpCell(x)+'</td>'; }).join('')+'<td class="r num"><b>'+mpCell(k)+'</b></td></tr>'; }).join('')+
+      '<tr class="bt"><td>All trades</td>'+T.months.map(function(m){ return '<td class="r num">'+mpCell(T.month(m))+'</td>'; }).join('')+'<td class="r num"><b>'+mpCell(tot)+'</b></td></tr>'+
+      (M?'<tr><td class="nw sub2">Cost B$ (actual / planned)</td>'+T.months.map(function(m){ var x=T.month(m); return '<td class="r num sub2">'+(x.cost||x.pcost?money0(x.cost||0)+' / '+money0(x.pcost||0):'')+'</td>'; }).join('')+'<td class="r num"><b>'+money0(tot.cost||0)+' / '+money0(tot.pcost||0)+'</b></td></tr>':'')+
+    '</tbody></table></div><div class="n">Cells: actual / planned man-days (actual = normal hours of ARZA and subcontract workers; overtime is shown in the chart and the totals).'+(M?' Cost covers ARZA labour only; subcontract labour is paid through the subcontract.':'')+'</div></div>';
+}
+function mpCell(x){ return (x.act||x.plan)?qty(Math.round(x.act*10)/10)+' / '+qty(x.plan):''; }
+function mpPlan(b){
+  var d=MP.d, C=d.can, ms=Qty.span(d), P={};
+  d.plan.forEach(function(p){ P[p.month+'|'+p.code]=p.mandays; });
+  var codes=d.trades.map(function(t){ return t.code; }); d.plan.forEach(function(p){ if(codes.indexOf(p.code)<0) codes.push(p.code); });
+  var name={}; d.trades.forEach(function(t){ name[t.code]=t.trade; });
+  b.innerHTML='<div class="card"><h3>Manpower schedule (planned man-days)</h3><div class="n">Planned man-days per month and trade, '+esc(ms[0]||'')+' to '+esc(ms[ms.length-1]||'')+' (commencement to completion). '+(C.manage?'Type the man-days and save; blank = none.':'Set by the project manager or QS.')+'</div>'+
+    '<div class="tbl"><table class="mini" id="mpPT"><thead><tr><th>Trade</th>'+ms.map(function(m){ return '<th class="r">'+esc(m)+'</th>'; }).join('')+'<th class="r">Total</th></tr></thead><tbody>'+
+    codes.map(function(c){ var t=0; return '<tr><td class="nw">'+esc(c+' '+(name[c]||''))+'</td>'+ms.map(function(m){ var v=P[m+'|'+c]; t+=+v||0;
+      return '<td class="r">'+(C.manage?'<input data-m="'+m+'" data-c="'+esc(c)+'" inputmode="decimal" value="'+esc(v==null?'':v)+'" style="width:58px;text-align:right">':(v==null?'':qty(v)))+'</td>'; }).join('')+'<td class="r num" data-tot="'+esc(c)+'">'+qty(t)+'</td></tr>'; }).join('')+
+    '</tbody></table></div>'+(C.manage?'<div class="pact"><span class="sub2" id="mpPS"></span><span style="flex:1"></span><button class="btn pri" id="mpPGo">Save schedule</button></div>':'')+'</div>';
+  if(!C.manage) return;
+  var tot=function(){ var all=0; codes.forEach(function(c){ var t=0; document.querySelectorAll('#mpPT input[data-c="'+c+'"]').forEach(function(i){ t+=+i.value.replace(/,/g,'')||0; }); all+=t; var td=document.querySelector('#mpPT [data-tot="'+c+'"]'); if(td) td.textContent=qty(Math.round(t*10)/10); });
+    $('mpPS').textContent=qty(Math.round(all*10)/10)+' man-days planned'; };
+  $('mpPT').oninput=tot; tot();
+  $('mpPGo').onclick=function(){ var btn=this, rows=[];
+    document.querySelectorAll('#mpPT input[data-m]').forEach(function(i){ var v=i.value.trim().replace(/,/g,''); if(v!==''&&+v!==0) rows.push({month:i.dataset.m, code:i.dataset.c, mandays:v}); });
+    busy(btn,true); api('mpPlan',{arza_no:PJ.no, rows:rows}).then(function(x){ MP.d=x; toast('Schedule saved'); mpPlan(b); }).catch(function(e){ busy(btn,false); fail(e); }); };
+}
+function mpRates(b){
+  var d=MP.d, C=d.can, R=d.rates||[];
+  b.innerHTML='<div class="card"><h3>Labour rates</h3><div class="n">Day rates per trade from the pricing masterlist (L-codes; in masterlist v3 they are built up on the LP tab). Each manpower day is costed with the rate in force on that day: '+esc(d.cfg.day_hours)+' hours per man-day, overtime × '+esc(d.cfg.ot_factor)+'. Same list for every project.</div>'+
+    (C.rates?'<button class="btn pri" id="mpLoadR">Load from the masterlist…</button>':'')+
+    (d.trades.length?'<div class="tbl" style="margin-top:8px"><table class="mini"><thead><tr><th>Code</th><th>Trade</th><th>Unit</th><th class="r">Rate (B$)</th><th>In force from</th></tr></thead><tbody>'+d.trades.map(function(t){ return '<tr><td class="no">'+esc(t.code)+'</td><td>'+esc(t.trade)+'</td><td>'+esc(t.unit)+'</td><td class="r num">'+money(t.rate)+'</td><td>'+esc(fmtDate(t.eff_from))+'</td></tr>'; }).join('')+'</tbody></table></div>':'<div class="n">None loaded yet.</div>')+
+    (R.length>d.trades.length?'<h3 style="margin-top:12px">History</h3><div class="tbl"><table class="mini"><thead><tr><th>From</th><th>Code</th><th>Trade</th><th class="r">Rate (B$)</th><th>Source</th><th>By</th></tr></thead><tbody>'+R.map(function(r){ return '<tr><td class="nw">'+esc(fmtDate(r.eff_from))+'</td><td class="no">'+esc(r.code)+'</td><td>'+esc(r.trade)+'</td><td class="r num">'+money(r.rate)+'</td><td class="sub2">'+esc(r.source||'')+'</td><td class="sub2">'+esc(r.by||'')+'</td></tr>'; }).join('')+'</tbody></table></div>':'')+'</div>';
+  if($('mpLoadR')) $('mpLoadR').onclick=mpRatesDlg;
+}
+function mpRatesDlg(){
+  var d=MP.d;
+  pmodal('Labour rates from the masterlist','<div id="lrB"><div class="empty"><span class="spin"></span> Reading the masterlist…</div></div>','<button class="btn" id="lrX">Cancel</button><button class="btn pri hidden" id="lrGo">Save rates</button>');
+  $('lrX').onclick=closeModal;
+  var draw=function(L, src, note){ var cur={}; d.trades.forEach(function(t){ cur[t.code]=t; });
+    $('lrB').innerHTML=(note?'<div class="note w">'+esc(note)+'</div>':'')+'<div class="n">'+(src?'From <b>'+esc(src)+'</b>. ':'')+'Check the rates, pick the date they apply from, save. Days before that date keep the earlier rates.</div>'+
+      '<div class="form"><div class="f"><label for="lrD">In force from</label><input id="lrD" type="date" value="'+esc(d.today)+'"></div><div class="f"><label for="lrH">Hours per man-day</label><input id="lrH" inputmode="decimal" value="'+esc(d.cfg.day_hours)+'"></div>'+
+      '<div class="f"><label for="lrO">Overtime factor</label><input id="lrO" inputmode="decimal" value="'+esc(d.cfg.ot_factor)+'"></div></div>'+
+      '<div class="tbl"><table class="mini" id="lrT"><thead><tr><th>Code</th><th>Trade</th><th>Unit</th><th class="r">Now (B$)</th><th class="r">New (B$)</th></tr></thead><tbody>'+L.map(function(r){ var c=cur[r.code];
+        return '<tr data-c="'+esc(r.code)+'"><td class="no">'+esc(r.code)+'</td><td><input class="lrN" value="'+esc(r.trade)+'" style="min-width:160px"></td><td><input class="lrU" value="'+esc(r.unit)+'" style="width:56px"></td><td class="r num">'+(c?money(c.rate):'new')+'</td>'+
+          '<td class="r"><input class="lrR" inputmode="decimal" value="'+esc(r.rate)+'" style="width:80px;text-align:right"></td></tr>'; }).join('')+'</tbody></table></div>';
+    $('lrGo').classList.toggle('hidden', !L.length);
+    $('lrGo').onclick=function(){ var b=this, rates=[].map.call(document.querySelectorAll('#lrT tr[data-c]'), function(tr){ return {code:tr.dataset.c, trade:tr.querySelector('.lrN').value.trim(), unit:tr.querySelector('.lrU').value.trim(), rate:tr.querySelector('.lrR').value.trim()}; });
+      busy(b,true); api('labourRates',{eff_from:$('lrD').value, rates:rates, source:src||'entered by hand', day_hours:$('lrH').value.trim(), ot_factor:$('lrO').value.trim()})
+        .then(function(r){ toast(r.n+' labour rates saved'); closeModal(); MP.d=null; return mpLoad(true); }).then(function(){ if($('tcBody')) mpTab($('tcBody')); }).catch(function(e){ busy(b,false); fail(e); }); }; };
+  var hand=function(msg){ draw(d.trades.map(function(t){ return {code:t.code, trade:t.trade, unit:t.unit, rate:t.rate}; }), '', msg+(d.trades.length?' The current rates are shown — edit them by hand if needed.':'')); };
+  if(!cfg().driveUrl){ hand('The masterlist is read through the Drive file service, which is not connected (Admin Settings › Connections).'); return; }
+  (typeof ML!=='undefined'&&ML.data?Promise.resolve():driveCall('masterlist').then(function(x){ ML.data=x; ML.at=new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}); }))
+    .then(function(){ var L=Qty.labourFromRes(Procure.resIndex(ML.data.res)); if(!L.length) hand('No L-codes with a price found on the Res tab of the masterlist.'); else draw(L, ML.data.name||'masterlist'); })
+    .catch(function(e){ hand('Could not read the masterlist: '+e.message); });
+}
+function mpExport(){
+  var d=MP.d, M=d.can.money, A={}, T=Qty.monthly(d), no=PJ.no; (d.activities||[]).forEach(function(a){ A[a.id]=a.code; });
+  xlsxFrom([{ name:'Day sheets', cols:[11,7,26,22,8,7,7,9,9,10,30,16].concat(M?[12]:[]),
+      aoa:[[no+' — '+(d.project.title||'')+' — manpower '+d.today+' ('+d.cfg.day_hours+' h per man-day'+(M?', OT × '+d.cfg.ot_factor:'')+')'],[],
+        ['Date','Code','Trade','Party','Workers','Hours','OT hours','Man-days','OT man-days','Activity','Note','By'].concat(M?['Labour cost (B$)']:[])]
+        .concat(d.entries.map(function(e){ return [e.date,e.code,e.trade,e.party,+e.workers,+e.hours,+e.ot_hours,+e.mandays,+e.ot_mandays,A[e.activity_id]||'',e.note||'',e.by||''].concat(M?[e.cost==null?'':+e.cost]:[]); })) },
+    { name:'By month', cols:[30].concat(T.months.map(function(){ return 10; })).concat([10]),
+      aoa:[['Man-days: actual / planned'],['Trade'].concat(T.months).concat(['Total'])]
+        .concat(T.codes.map(function(c){ return [c.code+' '+c.trade].concat(T.months.map(function(m){ var x=T.cell(m,c.code); return x.act||x.plan?Math.round(x.act*10)/10+' / '+x.plan:''; })).concat([Math.round(T.code(c.code).act*10)/10+' / '+T.code(c.code).plan]); }))
+        .concat(M?[[],['Labour cost B$ (ARZA)'].concat(T.months.map(function(m){ return T.month(m).cost||0; })).concat([T.total.cost||0]),['Planned cost B$'].concat(T.months.map(function(m){ return T.month(m).pcost||0; })).concat([T.total.pcost||0])]:[]) }],
+    no+' manpower '+d.today+'.xlsx');
 }
 
 /* ---------- v3.2.0: monthly KPI report (PDF) ---------- */
