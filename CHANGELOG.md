@@ -2,6 +2,17 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v4.4.0 — 3 Dec 2026
+
+- Projects › Quantities (lump-sum projects): the contract BQ (latest approved rationalized revision, else the tendered BQ) against the measured quantities, item by item — contract qty, measured, difference, ±10% flags; amounts at contract rates for roles that see project amounts.
+- Engineers measure from their phones: pick the BQ item, location, Nos × L × W × H (a negative Nos is a deduction) or the quantity; work not in the BQ is kept as “possible variation”. These go to the measure set “Site”, which Contract › As-built and its reports see too.
+- Project managers and QS import a Breakdown QTY on the project page into other measure sets (“Interim 1”, “Final” …). Excel export in the Breakdown QTY layout (re-importable). The name “Site” is reserved for the in-app measurements.
+- Projects › Manpower (projects and term contracts): day sheet by trade (masterlist L-codes) and party (ARZA or a subcontractor), workers, normal and overtime hours, optional programme activity; copy the last sheet; days without a sheet are listed.
+- Labour cost: each day is costed with the masterlist labour rate in force on that day (8 h per man-day, overtime × 1.5 by default); QS loads the rates from the masterlist (Manpower › Labour rates), earlier days keep the earlier rates. Subcontract labour is recorded, not costed. Project engineers never see rates or costs.
+- Manpower schedule: planned man-days per month and trade (project manager / QS); By month shows actual vs planned man-days, a histogram and, for roles with amounts, actual vs planned labour cost. Excel export.
+- Bell: your Ongoing projects with no manpower day sheet on 3 or more working days.
+- Database: new tables labour_rates, manpower_entries, manpower_plan; asbuilt_items gets by_id / at. Applied by the Database workflow. No Code.gs change.
+
 ## v4.3.1 — 3 Dec 2026
 
 - Pricing masterlist: the QS CRM now reads the “ARZA Tender Pricing Masterlist – Dec 2026 v3” (Dec 2026 prices, labour / plant build-ups on its LP tab).

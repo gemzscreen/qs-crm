@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v4.3.0
+-- QS CRM (ARZA SDN BHD) — Supabase database, v4.4.0
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -493,20 +493,14 @@ begin
     'rows', coalesce((select jsonb_agg(crm_aj(a) order by a.id) from asbuilt_items a where a.arza_no = t.arza_no), '[]'));
 end $$;
 
-/* save one measure set (same name replaces it) */
+/* save one measure set (same name replaces it). v4.4.0: same as before, now through crm_asbuilt_put; the set "Site" belongs to the in-app measurements */
 create or replace function public.crm_importasbuilt(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
-declare me profiles := crm_needs('tender', 'write'); t tenders := crm_tender(p ->> 'arza_no'); v_set text := btrim(coalesce(p ->> 'measure_set', '')); removed int; cnt int; msg text;
+declare me profiles := crm_needs('tender', 'write'); t tenders := crm_tender(p ->> 'arza_no'); v_set text := btrim(coalesce(p ->> 'measure_set', '')); w jsonb; msg text;
 begin
   if v_set = '' then raise exception 'Give the measure set a name'; end if;
-  delete from asbuilt_items where arza_no = t.arza_no and measure_set = v_set; get diagnostics removed = row_count;
-  insert into asbuilt_items (arza_no, measure_set, item_ref_raw, item_id, match_status, level, location, description, unit, nos, l, w, h, qty,
-      remark, measured_by, measured_date, source_file, source_row, imported_at)
-  select t.arza_no, v_set, r ->> 'item_ref_raw', nullif(r ->> 'item_id', ''), r ->> 'match_status', r ->> 'level', r ->> 'location', r ->> 'description', r ->> 'unit',
-    crm_n(r -> 'nos'), crm_n(r -> 'l'), crm_n(r -> 'w'), crm_n(r -> 'h'), crm_n(r -> 'qty'),
-    r ->> 'remark', r ->> 'measured_by', r ->> 'measured_date', coalesce(nullif(p #>> '{file,name}', ''), r ->> 'source_file'), r ->> 'source_row', now()
-  from jsonb_array_elements(coalesce(p -> 'rows', '[]')) r;
-  get diagnostics cnt = row_count;
-  msg := v_set || ': ' || cnt || ' lines (' || removed || ' replaced)';
+  if lower(v_set) = 'site' then raise exception 'The measure set "Site" holds the measurements entered in the app (project Quantities tab) - use another name'; end if;
+  w := crm_asbuilt_put(t.arza_no, v_set, p -> 'rows', p #>> '{file,name}');
+  msg := v_set || ': ' || (w ->> 'lines') || ' lines (' || (w ->> 'removed') || ' replaced)';
   if p -> 'stats' is not null then
     msg := msg || ' - ' || (select string_agg(coalesce(p #>> array['stats', k], '0') || ' ' || k, ', ' order by o) from unnest(array['Matched', 'Shared', 'Unmatched', 'VO?']) with ordinality u(k, o));
   end if;
@@ -515,8 +509,9 @@ begin
     msg := msg || '; file saved to Drive';
   end if;
   perform crm_log('asbuilt', t.arza_no, msg);
-  return crm_out(jsonb_build_object('arza_no', t.arza_no, 'measure_set', v_set, 'lines', cnt, 'folder_link', coalesce((select folder_link from tenders where arza_no = t.arza_no), '')));
+  return crm_out(jsonb_build_object('arza_no', t.arza_no, 'measure_set', v_set, 'lines', (w ->> 'lines')::int, 'folder_link', coalesce((select folder_link from tenders where arza_no = t.arza_no), '')));
 end $$;
+
 
 create or replace function public.crm_deletemeasureset(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
 declare me profiles := crm_needs('tender', 'write'); t tenders := crm_tender(p ->> 'arza_no'); n int;
@@ -3798,6 +3793,329 @@ begin
     where pr.status in ('For implementation', 'Ongoing', 'On hold') and crm_project_ok(s.arza_no, 'read')), '[]');
 end $$;
 
+-- =====================================================================================================
+-- v4.4.0: Quantities & manpower (v4.0-standards.md §1 v4.4, §9)
+--   * actual quantities (QTO) per lump-sum project: engineers add measurements per contract BQ item in the app (measure set "Site"
+--     in asbuilt_items, so Contract › As-built and its reports see them too); PM / QS import a Breakdown QTY into other sets;
+--     the Quantities tab compares the contract BQ with any measure set (amounts only for roles with project.money)
+--   * manpower per day by trade (masterlist L-codes) and party (ARZA or a subcontractor), optionally per programme activity;
+--     cost = man-days x the masterlist labour rate in force on the day (labour_rates history, synced from the masterlist by QS);
+--     overtime hours x the OT factor; subcontractor workers are recorded without a cost (paid through their subcontract)
+--   * planned man-days per month and trade (manpower schedule) vs actual
+--   * labour_rates and every cost are money: never Project engineers
+-- =====================================================================================================
+alter table public.asbuilt_items add column if not exists by_id uuid;
+alter table public.asbuilt_items add column if not exists at timestamptz;
+create table if not exists public.labour_rates (
+  id bigint generated by default as identity primary key,
+  code text not null check (code ~ '^L\d{1,4}[a-z]?$'),
+  trade text not null check (btrim(trade) <> ''), unit text not null default 'day',
+  rate numeric(12, 2) not null check (rate >= 0),
+  eff_from date not null, source text, by_name text, at timestamptz not null default now(),
+  unique (code, eff_from)
+);
+create table if not exists public.manpower_entries (
+  id bigint generated by default as identity primary key,
+  arza_no text not null references public.projects (arza_no) on update cascade on delete cascade,
+  entry_date date not null, code text not null, trade text not null, party text not null default 'ARZA',
+  workers int not null check (workers between 1 and 999),
+  hours numeric(4, 1) not null default 8 check (hours between 0 and 24),
+  ot_hours numeric(4, 1) not null default 0 check (ot_hours between 0 and 16),
+  activity_id bigint references public.prog_activities (id) on delete set null,
+  note text, by_id uuid, by_name text, at timestamptz not null default now()
+);
+create index if not exists manpower_entries_no on public.manpower_entries (arza_no, entry_date);
+create index if not exists manpower_entries_act on public.manpower_entries (activity_id);
+create table if not exists public.manpower_plan (
+  arza_no text not null references public.projects (arza_no) on update cascade on delete cascade,
+  month date not null check (extract(day from month) = 1), code text not null,
+  mandays numeric(10, 1) not null check (mandays >= 0),
+  primary key (arza_no, month, code)
+);
+insert into public.settings (key, value) values ('labour', '{"day_hours":8,"ot_factor":1.5}') on conflict (key) do nothing;
+
+/* labour settings with defaults: normal hours per man-day, overtime factor */
+create or replace function public.crm_lab_cfg() returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('day_hours', coalesce((select (value ->> 'day_hours')::numeric from settings where key = 'labour'), 8),
+    'ot_factor', coalesce((select (value ->> 'ot_factor')::numeric from settings where key = 'labour'), 1.5))
+$$;
+/* labour rate of a trade on a day: the rate in force (latest eff_from <= day), else the first one known */
+create or replace function public.crm_lab_rate(p_code text, d date) returns numeric language sql stable security definer set search_path = public as $$
+  select coalesce((select r.rate from labour_rates r where r.code = p_code and r.eff_from <= d order by r.eff_from desc limit 1),
+                  (select r.rate from labour_rates r where r.code = p_code order by r.eff_from limit 1))
+$$;
+/* the current trade list (codes of the latest sync); rates only for roles with amounts */
+create or replace function public.crm_lab_trades(p_money boolean) returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('code', r.code, 'trade', r.trade, 'unit', r.unit)
+      || case when p_money then jsonb_build_object('rate', r.rate, 'eff_from', crm_fd(r.eff_from)) else '{}'::jsonb end order by r.code), '[]')
+  from labour_rates r where r.eff_from = (select max(eff_from) from labour_rates)
+$$;
+/* cost of one manpower row (ARZA workers only): workers x (hours + OT hours x factor) / hours per day x day rate */
+create or replace function public.crm_mp_cost(e public.manpower_entries) returns numeric language sql stable security definer set search_path = public as $$
+  select case when e.party = 'ARZA' then round(e.workers * (e.hours + e.ot_hours * (c ->> 'ot_factor')::numeric) / (c ->> 'day_hours')::numeric
+    * coalesce(crm_lab_rate(e.code, e.entry_date), 0), 2) end from (select crm_lab_cfg() c) x
+$$;
+/* access to the quantities / manpower of a project: read | write (team) | manage (plan, imports); lump-sum only when p_lump */
+create or replace function public.crm_pjneed(p_no text, p_kind text, p_lump boolean) returns public.profiles language plpgsql stable security definer set search_path = public as $$
+declare me profiles := crm_needproject(p_no, case when p_kind = 'read' then 'read' else 'write' end); pr projects;
+begin
+  select * into pr from projects where arza_no = p_no;
+  if not found then raise exception 'Project % not found', p_no; end if;
+  if p_lump and pr.ptype <> 'Project' then raise exception '% is a term contract - quantities are measured on lump-sum projects', p_no; end if;
+  if p_kind = 'manage' and not crm_can(me.role, 'project', 'manage') then raise exception 'Read-only: % accounts cannot do this (ask the project manager or QS)', crm_role_label(me.role); end if;
+  if p_kind in ('write', 'manage') and pr.status in ('Archived', 'Cancelled') and me.role <> 'admin' then raise exception 'Project % is %', p_no, lower(pr.status); end if;
+  return me;
+end $$;
+
+/* write one measure set (same name replaces it) - Contract › As-built import and the project Quantities import */
+create or replace function public.crm_asbuilt_put(p_no text, p_set text, p_rows jsonb, p_file text) returns jsonb language plpgsql security definer set search_path = public as $$
+declare removed int; cnt int;
+begin
+  delete from asbuilt_items where arza_no = p_no and measure_set = p_set; get diagnostics removed = row_count;
+  insert into asbuilt_items (arza_no, measure_set, item_ref_raw, item_id, match_status, level, location, description, unit, nos, l, w, h, qty,
+      remark, measured_by, measured_date, source_file, source_row, imported_at)
+  select p_no, p_set, r ->> 'item_ref_raw', nullif(r ->> 'item_id', ''), r ->> 'match_status', r ->> 'level', r ->> 'location', r ->> 'description', r ->> 'unit',
+    crm_n(r -> 'nos'), crm_n(r -> 'l'), crm_n(r -> 'w'), crm_n(r -> 'h'), crm_n(r -> 'qty'),
+    r ->> 'remark', r ->> 'measured_by', r ->> 'measured_date', coalesce(nullif(p_file, ''), r ->> 'source_file'), r ->> 'source_row', now()
+  from jsonb_array_elements(coalesce(p_rows, '[]')) r;
+  get diagnostics cnt = row_count;
+  return jsonb_build_object('removed', removed, 'lines', cnt);
+end $$;
+/* ---------- quantities (QTO) ---------- */
+/* the Quantities tab: tendered BQ + current approved revision (rates / amounts only for roles with amounts) and every measured line */
+create or replace function public.crm_qty(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles := crm_pjneed(v_no, 'read', true); mon boolean := crm_project_ok(v_no, 'money');
+  wr boolean := crm_project_ok(v_no, 'write'); pr projects; t tenders := crm_tender(v_no); cur revisions := crm_current(v_no);
+begin
+  select * into pr from projects where arza_no = v_no;
+  return jsonb_build_object('arza_no', v_no, 'today', crm_fd(crm_today()), 'scheme', coalesce(t.id_scheme, 'PL'),
+    'items', coalesce((select jsonb_agg(case when mon then crm_bj(b) else crm_bj(b) - 'rate' - 'amount' end order by b.id) from bq_items b where b.arza_no = v_no and b.bq_set = 'Tendered'), '[]'),
+    'revision', case when cur.rev is null then null else jsonb_build_object('rev', cur.rev, 'approved_date', crm_fd(cur.approved_date), 'letter_ref', cur.letter_ref) end,
+    'revLines', case when cur.rev is null then '[]'::jsonb
+      else coalesce((select jsonb_agg(case when mon then crm_bj(b) else crm_bj(b) - 'rate' - 'amount' end order by b.id) from bq_items b where b.arza_no = v_no and b.bq_set = cur.rev), '[]') end,
+    'rows', coalesce((select jsonb_agg(to_jsonb(a) - 'arza_no' - 'imported_at' - 'at' || jsonb_build_object('imported_at', crm_ftz(a.imported_at), 'at', crm_ftz(a.at)) order by a.measure_set, a.id)
+        from asbuilt_items a where a.arza_no = v_no), '[]'),
+    'project', jsonb_build_object('title', t.title, 'status', pr.status),
+    'me', me.id,
+    'can', jsonb_build_object('write', wr and pr.status not in ('Archived', 'Cancelled'), 'manage', wr and crm_can(me.role, 'project', 'manage') and pr.status not in ('Archived', 'Cancelled'),
+      'money', mon));
+end $$;
+/* add / change one measurement in the set "Site": a contract BQ item, or work not in the BQ (possible VO) */
+create or replace function public.crm_qtysave(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public set timezone to 'Asia/Brunei' as $$
+declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles := crm_pjneed(v_no, 'write', true); cur revisions := crm_current(v_no); a asbuilt_items;
+  v_id bigint := nullif(p ->> 'id', '')::bigint; vo boolean := coalesce((p ->> 'vo')::boolean, false); b bq_items; d date; k text; dims numeric[] := '{}'; x numeric; q numeric; u text; v_desc text;
+begin
+  if v_id is not null then
+    select * into a from asbuilt_items where id = v_id and arza_no = v_no;
+    if not found or a.measure_set <> 'Site' then raise exception 'Measurement not found (only the "Site" set can be changed here)'; end if;
+    if a.by_id is distinct from me.id and not crm_can(me.role, 'project', 'manage') then raise exception 'Only the person who entered it, the project manager or QS can change it'; end if;
+  end if;
+  d := coalesce(nullif(p ->> 'date', ''), crm_fd(crm_today()))::date;
+  if d > crm_today() then raise exception 'Measurements cannot be dated in the future'; end if;
+  v_desc := nullif(btrim(coalesce(p ->> 'description', '')), '');
+  if vo then
+    if length(coalesce(v_desc, '')) < 3 then raise exception 'Describe the work that is not in the BQ'; end if;
+    u := nullif(btrim(coalesce(p ->> 'unit', '')), '');
+    if u is null then raise exception 'Give the unit of the work that is not in the BQ'; end if;
+  else
+    select * into b from bq_items where arza_no = v_no and bq_set = coalesce(cur.rev, 'Tendered') and item_id = btrim(coalesce(p ->> 'item_id', ''));
+    if not found then raise exception 'Item % is not in the contract BQ (%) - pick an item, or tick "not in the BQ"', coalesce(nullif(btrim(p ->> 'item_id'), ''), '(blank)'), coalesce(cur.rev, 'Tendered'); end if;
+    u := b.unit;
+  end if;
+  foreach k in array array['nos', 'l', 'w', 'h', 'qty'] loop
+    if coalesce(p ->> k, '') <> '' and replace(p ->> k, ',', '') !~ '^-?\d{0,9}(\.\d{1,4})?$' then raise exception '% must be a number', upper(k); end if;
+  end loop;
+  foreach k in array array['l', 'w', 'h'] loop
+    if (nullif(replace(coalesce(p ->> k, ''), ',', ''), '')::numeric) < 0 then raise exception '% cannot be negative - use a negative Nos for a deduction', upper(k); end if;
+  end loop;
+  foreach k in array array['nos', 'l', 'w', 'h'] loop
+    x := nullif(replace(coalesce(p ->> k, ''), ',', ''), '')::numeric; if x is not null then dims := dims || x; end if;
+  end loop;
+  if cardinality(dims) > 0 then q := 1; foreach x in array dims loop q := q * x; end loop; q := round(q, 3);
+  else q := nullif(replace(coalesce(p ->> 'qty', ''), ',', ''), '')::numeric; end if;
+  if q is null then raise exception 'Give the quantity, or the dimensions (Nos x L x W x H)'; end if;
+  if abs(q) > 10000000 then raise exception 'Quantity too large'; end if;
+  if v_id is null then
+    insert into asbuilt_items (arza_no, measure_set, item_ref_raw, item_id, match_status, level, location, description, unit, nos, l, w, h, qty, remark,
+        measured_by, measured_date, source_file, source_row, imported_at, by_id, at)
+      values (v_no, 'Site', case when vo then '' else b.item_id end, case when vo then null else b.item_id end, case when vo then 'VO?' else 'Matched' end,
+        nullif(btrim(coalesce(p ->> 'level', '')), ''), nullif(btrim(coalesce(p ->> 'location', '')), ''), v_desc, u,
+        nullif(replace(coalesce(p ->> 'nos', ''), ',', ''), '')::numeric, nullif(replace(coalesce(p ->> 'l', ''), ',', ''), '')::numeric,
+        nullif(replace(coalesce(p ->> 'w', ''), ',', ''), '')::numeric, nullif(replace(coalesce(p ->> 'h', ''), ',', ''), '')::numeric, q,
+        nullif(btrim(coalesce(p ->> 'remark', '')), ''), crm_actor(), crm_fd(d), 'QS CRM (site)', null, now(), me.id, now()) returning * into a;
+  else
+    update asbuilt_items set item_ref_raw = case when vo then '' else b.item_id end, item_id = case when vo then null else b.item_id end, match_status = case when vo then 'VO?' else 'Matched' end,
+      level = nullif(btrim(coalesce(p ->> 'level', '')), ''), location = nullif(btrim(coalesce(p ->> 'location', '')), ''), description = v_desc, unit = u,
+      nos = nullif(replace(coalesce(p ->> 'nos', ''), ',', ''), '')::numeric, l = nullif(replace(coalesce(p ->> 'l', ''), ',', ''), '')::numeric,
+      w = nullif(replace(coalesce(p ->> 'w', ''), ',', ''), '')::numeric, h = nullif(replace(coalesce(p ->> 'h', ''), ',', ''), '')::numeric, qty = q,
+      remark = nullif(btrim(coalesce(p ->> 'remark', '')), ''), measured_date = crm_fd(d), at = now() where id = v_id returning * into a;
+  end if;
+  perform crm_log('asbuilt', v_no, 'Site measurement ' || case when v_id is null then 'added' else 'changed' end || ': ' || coalesce(a.item_id, 'not in BQ (VO?)') || ' ' || trim(to_char(q, 'FM999999990.999')) || ' ' || coalesce(u, '')
+    || coalesce(' - ' || a.location, ''));
+  return crm_out(crm_qty(jsonb_build_object('arza_no', v_no)));
+end $$;
+create or replace function public.crm_qtydelete(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare a asbuilt_items; me profiles;
+begin
+  select * into a from asbuilt_items where id = nullif(p ->> 'id', '')::bigint;
+  if not found or a.measure_set <> 'Site' then raise exception 'Measurement not found (only the "Site" set can be changed here)'; end if;
+  me := crm_pjneed(a.arza_no, 'write', true);
+  if a.by_id is distinct from me.id and not crm_can(me.role, 'project', 'manage') then raise exception 'Only the person who entered it, the project manager or QS can remove it'; end if;
+  delete from asbuilt_items where id = a.id;
+  perform crm_log('asbuilt', a.arza_no, 'Site measurement removed: ' || coalesce(a.item_id, 'not in BQ') || ' ' || trim(to_char(a.qty, 'FM999999990.999')) || ' ' || coalesce(a.unit, ''));
+  return crm_out(crm_qty(jsonb_build_object('arza_no', a.arza_no)));
+end $$;
+/* Breakdown QTY import from the project page (project managers on the project, QS, admin) - not into "Site" */
+create or replace function public.crm_qtyimport(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles := crm_pjneed(v_no, 'manage', true); v_set text := btrim(coalesce(p ->> 'measure_set', '')); w jsonb;
+begin
+  if v_set = '' then raise exception 'Give the measure set a name'; end if;
+  if lower(v_set) = 'site' then raise exception 'The measure set "Site" holds the measurements entered in the app - use another name'; end if;
+  if jsonb_typeof(coalesce(p -> 'rows', '[]')) <> 'array' or jsonb_array_length(coalesce(p -> 'rows', '[]')) = 0 then raise exception 'No measured lines to import'; end if;
+  if jsonb_array_length(p -> 'rows') > 20000 then raise exception 'Too many lines (max 20 000)'; end if;
+  w := crm_asbuilt_put(v_no, v_set, p -> 'rows', nullif(btrim(coalesce(p ->> 'file_name', '')), ''));
+  perform crm_log('asbuilt', v_no, v_set || ': ' || (w ->> 'lines') || ' lines (' || (w ->> 'removed') || ' replaced) - imported on the project page');
+  return crm_out(crm_qty(jsonb_build_object('arza_no', v_no)));
+end $$;
+
+/* ---------- manpower ---------- */
+create or replace function public.crm_mp(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles := crm_pjneed(v_no, 'read', false); mon boolean := crm_project_ok(v_no, 'money');
+  wr boolean := crm_project_ok(v_no, 'write'); pr projects; c jsonb := crm_lab_cfg(); dh numeric;
+begin
+  perform crm_proj_auto();
+  select * into pr from projects where arza_no = v_no; dh := (c ->> 'day_hours')::numeric;
+  return jsonb_build_object('arza_no', v_no, 'today', crm_fd(crm_today()), 'cfg', c,
+    'trades', crm_lab_trades(mon),
+    'rates', case when mon then coalesce((select jsonb_agg(jsonb_build_object('code', r.code, 'trade', r.trade, 'rate', r.rate, 'eff_from', crm_fd(r.eff_from), 'source', r.source, 'by', r.by_name)
+        order by r.eff_from desc, r.code) from labour_rates r), '[]') end,
+    'entries', coalesce((select jsonb_agg(jsonb_build_object('id', e.id, 'date', crm_fd(e.entry_date), 'code', e.code, 'trade', e.trade, 'party', e.party, 'workers', e.workers,
+        'hours', e.hours, 'ot_hours', e.ot_hours, 'activity_id', e.activity_id, 'note', e.note, 'by', e.by_name, 'by_id', e.by_id, 'at', crm_ftz(e.at),
+        'mandays', round(e.workers * e.hours / dh, 3), 'ot_mandays', round(e.workers * e.ot_hours / dh, 3))
+        || case when mon then jsonb_build_object('cost', crm_mp_cost(e)) else '{}'::jsonb end order by e.entry_date, e.id) from manpower_entries e where e.arza_no = v_no), '[]'),
+    'plan', coalesce((select jsonb_agg(jsonb_build_object('month', to_char(m.month, 'YYYY-MM'), 'code', m.code, 'mandays', m.mandays)
+        || case when mon then jsonb_build_object('cost', round(m.mandays * coalesce(crm_lab_rate(m.code, m.month), 0), 2)) else '{}'::jsonb end order by m.month, m.code)
+        from manpower_plan m where m.arza_no = v_no), '[]'),
+    'activities', coalesce((select jsonb_agg(jsonb_build_object('id', a.id, 'code', a.code, 'name', a.name, 'pct', a.pct) order by a.sort) from prog_activities a where a.arza_no = v_no and a.atype = 'Task'), '[]'),
+    'weekend', coalesce((select s.weekend from prog_settings s where s.arza_no = v_no), '0000101'),
+    'project', jsonb_build_object('title', (select title from tenders where arza_no = v_no), 'ptype', pr.ptype, 'status', pr.status,
+      'commencement_date', crm_fd(pr.commencement_date), 'completion_due', crm_fd(pr.completion_due), 'revised_due', crm_fd(pr.completion_due + pr.eot_days)),
+    'me', me.id,
+    'can', jsonb_build_object('write', wr and pr.status not in ('Archived', 'Cancelled'), 'manage', wr and crm_can(me.role, 'project', 'manage') and pr.status not in ('Archived', 'Cancelled'),
+      'money', mon, 'rates', crm_can(me.role, 'library', 'write')));
+end $$;
+/* the manpower sheet of one day (replaces that day's rows; no rows = clear the day) */
+create or replace function public.crm_mpsave(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public set timezone to 'Asia/Brunei' as $$
+declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles := crm_pjneed(v_no, 'write', false); d date; x jsonb; i int := 0; c jsonb := crm_lab_cfg();
+  v_code text; v_trade text; v_party text; v_act bigint; keys text[] := '{}'; k text; n_old int; tot int := 0;
+begin
+  if coalesce(p ->> 'date', '') !~ '^\d{4}-\d{2}-\d{2}$' then raise exception 'Pick the date (YYYY-MM-DD)'; end if;
+  d := (p ->> 'date')::date;
+  if d > crm_today() then raise exception 'Manpower cannot be recorded for a future date'; end if;
+  if d < crm_today() - 60 and not crm_can(me.role, 'project', 'manage') then raise exception 'Manpower older than 60 days can only be entered by the project manager or QS'; end if;
+  if jsonb_typeof(coalesce(p -> 'rows', '[]')) <> 'array' then raise exception 'rows must be a list'; end if;
+  if jsonb_array_length(coalesce(p -> 'rows', '[]')) > 100 then raise exception 'Too many rows for one day (max 100)'; end if;
+  if not exists (select 1 from labour_rates) then raise exception 'No trades yet - QS must load the labour rates from the masterlist first (Manpower tab › Labour rates)'; end if;
+  for x in select * from jsonb_array_elements(coalesce(p -> 'rows', '[]')) loop
+    i := i + 1;
+    v_code := upper(btrim(coalesce(x ->> 'code', '')));
+    select r.trade into v_trade from labour_rates r where r.code = v_code order by r.eff_from desc limit 1;
+    if v_trade is null then raise exception 'Row %: pick the trade', i; end if;
+    v_party := coalesce(nullif(btrim(coalesce(x ->> 'party', '')), ''), 'ARZA');
+    if lower(v_party) = 'arza' then v_party := 'ARZA'; end if;
+    if length(v_party) > 60 then raise exception 'Row %: subcontractor name too long', i; end if;
+    if coalesce(x ->> 'workers', '') !~ '^\d{1,3}$' or (x ->> 'workers')::int < 1 then raise exception 'Row % (%): number of workers 1-999', i, v_trade; end if;
+    if coalesce(x ->> 'hours', '') <> '' and ((x ->> 'hours') !~ '^\d{1,2}(\.\d)?$' or (x ->> 'hours')::numeric > 24) then raise exception 'Row % (%): normal hours 0-24', i, v_trade; end if;
+    if coalesce(x ->> 'ot_hours', '') <> '' and ((x ->> 'ot_hours') !~ '^\d{1,2}(\.\d)?$' or (x ->> 'ot_hours')::numeric > 16) then raise exception 'Row % (%): overtime hours 0-16', i, v_trade; end if;
+    v_act := nullif(x ->> 'activity_id', '')::bigint;
+    if v_act is not null and not exists (select 1 from prog_activities a where a.id = v_act and a.arza_no = v_no) then raise exception 'Row %: activity not in the programme of %', i, v_no; end if;
+    k := v_code || '|' || lower(v_party) || '|' || coalesce(v_act::text, '');
+    if k = any(keys) then raise exception 'Row %: % (%) appears twice for the same activity - add the workers together', i, v_trade, v_party; end if;
+    keys := keys || k;
+  end loop;
+  delete from manpower_entries where arza_no = v_no and entry_date = d; get diagnostics n_old = row_count;
+  if i = 0 and n_old = 0 then raise exception 'Nothing to save: add at least one trade with its workers'; end if;
+  insert into manpower_entries (arza_no, entry_date, code, trade, party, workers, hours, ot_hours, activity_id, note, by_id, by_name)
+    select v_no, d, upper(btrim(jx ->> 'code')), (select r.trade from labour_rates r where r.code = upper(btrim(jx ->> 'code')) order by r.eff_from desc limit 1),
+      case when lower(coalesce(nullif(btrim(coalesce(jx ->> 'party', '')), ''), 'ARZA')) = 'arza' then 'ARZA' else btrim(jx ->> 'party') end,
+      (jx ->> 'workers')::int, coalesce(nullif(jx ->> 'hours', '')::numeric, (c ->> 'day_hours')::numeric), coalesce(nullif(jx ->> 'ot_hours', '')::numeric, 0),
+      nullif(jx ->> 'activity_id', '')::bigint, nullif(left(btrim(coalesce(jx ->> 'note', '')), 300), ''), me.id, crm_actor()
+    from jsonb_array_elements(coalesce(p -> 'rows', '[]')) jx;
+  select coalesce(sum(workers), 0) into tot from manpower_entries where arza_no = v_no and entry_date = d;
+  perform crm_log('project', v_no, 'Manpower ' || crm_fd(d) || ': ' || case when i = 0 then 'cleared (' || n_old || ' rows)' else tot || ' workers in ' || i || ' row' || case when i = 1 then '' else 's' end end);
+  return crm_out(crm_mp(jsonb_build_object('arza_no', v_no)));
+end $$;
+/* planned man-days per month and trade (replaces the whole schedule) */
+create or replace function public.crm_mpplan(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles := crm_pjneed(v_no, 'manage', false); x jsonb; i int := 0; n int; tot numeric;
+begin
+  if jsonb_typeof(coalesce(p -> 'rows', '[]')) <> 'array' then raise exception 'rows must be a list'; end if;
+  if jsonb_array_length(coalesce(p -> 'rows', '[]')) > 3000 then raise exception 'Too many rows (max 3 000)'; end if;
+  for x in select * from jsonb_array_elements(coalesce(p -> 'rows', '[]')) loop
+    i := i + 1;
+    if coalesce(x ->> 'month', '') !~ '^\d{4}-(0[1-9]|1[0-2])$' then raise exception 'Row %: month must be YYYY-MM', i; end if;
+    if not exists (select 1 from labour_rates r where r.code = upper(btrim(coalesce(x ->> 'code', '')))) then raise exception 'Row %: unknown trade %', i, coalesce(x ->> 'code', '(blank)'); end if;
+    if coalesce(x ->> 'mandays', '') !~ '^\d{1,6}(\.\d)?$' then raise exception 'Row % (% %): man-days must be a number (one decimal)', i, x ->> 'month', x ->> 'code'; end if;
+  end loop;
+  if (select count(*) from (select jx ->> 'month', upper(btrim(jx ->> 'code')) from jsonb_array_elements(coalesce(p -> 'rows', '[]')) jx group by 1, 2 having count(*) > 1) z) > 0 then
+    raise exception 'A month and trade appears twice'; end if;
+  delete from manpower_plan where arza_no = v_no;
+  insert into manpower_plan (arza_no, month, code, mandays)
+    select v_no, ((jx ->> 'month') || '-01')::date, upper(btrim(jx ->> 'code')), (jx ->> 'mandays')::numeric
+    from jsonb_array_elements(coalesce(p -> 'rows', '[]')) jx where (jx ->> 'mandays')::numeric > 0;
+  get diagnostics n = row_count;
+  select coalesce(sum(mandays), 0) into tot from manpower_plan where arza_no = v_no;
+  perform crm_log('project', v_no, 'Manpower schedule saved: ' || n || ' month / trade cells, ' || trim(to_char(tot, 'FM999999990.0')) || ' man-days');
+  return crm_out(crm_mp(jsonb_build_object('arza_no', v_no)));
+end $$;
+/* QS: labour rates from the masterlist (L-codes), in force from a date; also the hours per man-day and the OT factor */
+create or replace function public.crm_labourrates(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public set timezone to 'Asia/Brunei' as $$
+declare me profiles := crm_needs('library', 'write'); d date; x jsonb; i int := 0; codes text[] := '{}'; k text; n int; ch text := '';
+begin
+  if coalesce(p ->> 'eff_from', '') !~ '^\d{4}-\d{2}-\d{2}$' then raise exception 'Give the date the rates apply from (YYYY-MM-DD)'; end if;
+  d := (p ->> 'eff_from')::date;
+  if d > crm_today() + 366 then raise exception 'The date is more than a year ahead'; end if;
+  if jsonb_typeof(coalesce(p -> 'rates', '[]')) <> 'array' or jsonb_array_length(coalesce(p -> 'rates', '[]')) = 0 then raise exception 'No labour rates (L-codes) found'; end if;
+  if jsonb_array_length(p -> 'rates') > 200 then raise exception 'Too many labour codes (max 200)'; end if;
+  for x in select * from jsonb_array_elements(p -> 'rates') loop
+    i := i + 1; k := upper(btrim(coalesce(x ->> 'code', '')));
+    if k !~ '^L\d{1,4}[A-Z]?$' then raise exception 'Row %: % is not a labour code (L01, L02 ...)', i, coalesce(nullif(k, ''), '(blank)'); end if;
+    if k = any(codes) then raise exception '% appears twice', k; end if;
+    if length(btrim(coalesce(x ->> 'trade', ''))) < 2 then raise exception '%: the trade name is missing', k; end if;
+    if replace(coalesce(x ->> 'rate', ''), ',', '') !~ '^\d{1,5}(\.\d{1,4})?$' then raise exception '%: the rate must be B$ per day', k; end if;
+    codes := codes || k;
+  end loop;
+  if coalesce(p ->> 'day_hours', '') <> '' and (coalesce(p ->> 'day_hours', '') !~ '^\d{1,2}(\.\d)?$' or (p ->> 'day_hours')::numeric not between 4 and 12) then raise exception 'Hours per man-day must be 4-12'; end if;
+  if coalesce(p ->> 'ot_factor', '') <> '' and (coalesce(p ->> 'ot_factor', '') !~ '^\d(\.\d{1,2})?$' or (p ->> 'ot_factor')::numeric not between 1 and 3) then raise exception 'Overtime factor must be 1-3 (e.g. 1.5)'; end if;
+  delete from labour_rates where eff_from = d;
+  insert into labour_rates (code, trade, unit, rate, eff_from, source, by_name)
+    select upper(btrim(jx ->> 'code')), left(btrim(jx ->> 'trade'), 120), coalesce(nullif(left(btrim(coalesce(jx ->> 'unit', '')), 20), ''), 'day'),
+      round(replace(jx ->> 'rate', ',', '')::numeric, 2), d, nullif(left(btrim(coalesce(p ->> 'source', '')), 200), ''), crm_actor()
+    from jsonb_array_elements(p -> 'rates') jx;
+  get diagnostics n = row_count;
+  if coalesce(p ->> 'day_hours', '') <> '' or coalesce(p ->> 'ot_factor', '') <> '' then
+    insert into settings (key, value, updated_at, updated_by) values ('labour', crm_lab_cfg() || jsonb_strip_nulls(jsonb_build_object('day_hours', nullif(p ->> 'day_hours', '')::numeric,
+        'ot_factor', nullif(p ->> 'ot_factor', '')::numeric)), now(), me.id)
+      on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = me.id;
+    ch := '; ' || (crm_lab_cfg() ->> 'day_hours') || ' h per man-day, OT x' || (crm_lab_cfg() ->> 'ot_factor');
+  end if;
+  perform crm_log('settings', null, 'Labour rates from ' || crm_fd(d) || ': ' || n || ' trades' || coalesce(' (' || nullif(btrim(coalesce(p ->> 'source', '')), '') || ')', '') || ch);
+  return crm_out(jsonb_build_object('trades', crm_lab_trades(true), 'cfg', crm_lab_cfg(), 'n', n));
+end $$;
+/* bell: the user's Ongoing projects with no manpower on the last 3 working days (weekend from the programme, else Fri + Sun) */
+create or replace function public.crm_mpalerts(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare me profiles := crm_needs('project', 'read');
+begin
+  return coalesce((select jsonb_agg(jsonb_build_object('arza_no', z.arza_no, 'title', z.title, 'last', crm_fd(z.last), 'missing', z.missing) order by z.arza_no) from (
+    select pr.arza_no, t.title, (select max(e.entry_date) from manpower_entries e where e.arza_no = pr.arza_no) last,
+      (select count(*) from generate_series(greatest(coalesce((select max(e.entry_date) from manpower_entries e where e.arza_no = pr.arza_no) + 1, pr.commencement_date, crm_today() - 7),
+          coalesce(pr.commencement_date, crm_today() - 7), crm_today() - 14), crm_today() - 1, interval '1 day') g(day)
+        where substr(coalesce((select s.weekend from prog_settings s where s.arza_no = pr.arza_no), '0000101'), extract(isodow from g.day)::int, 1) = '0') missing
+    from projects pr join tenders t on t.arza_no = pr.arza_no
+    where pr.status = 'Ongoing' and exists (select 1 from project_members m where m.arza_no = pr.arza_no and m.user_id = me.id) and crm_project_ok(pr.arza_no, 'write')) z
+    where z.missing >= 3), '[]');
+end $$;
+
 -- ---------- new sign-in accounts -> profile (first account = admin) ----------
 create or replace function public.crm_on_new_user() returns trigger language plpgsql security definer set search_path = public as $$
 begin
@@ -3863,6 +4181,10 @@ alter table public.prog_budget enable row level security;
 alter table public.prog_links enable row level security;
 alter table public.progress_entries enable row level security;
 alter table public.progress_days enable row level security;
+-- v4.4.0 quantities & manpower
+alter table public.labour_rates enable row level security;
+alter table public.manpower_entries enable row level security;
+alter table public.manpower_plan enable row level security;
 -- v4.0.0: area policies instead of one crm_read on every table (any signed-in user could read everything before).
 -- The app reads through the crm_* functions (which check the same matrix); these policies close direct REST reads.
 do $$
@@ -3924,6 +4246,13 @@ begin
   create policy crm_read on public.progress_entries for select to authenticated using (public.crm_project_ok(arza_no, 'read'));
   create policy crm_read on public.progress_days for select to authenticated using (public.crm_project_ok(arza_no, 'read'));
   create policy crm_read on public.prog_budget for select to authenticated using (exists (select 1 from public.prog_activities a where a.id = activity_id and public.crm_project_ok(a.arza_no, 'money')));
+  -- v4.4.0 manpower: the team reads the day sheets and the schedule (no amounts in them); labour rates only with project amounts
+  foreach t in array array['labour_rates', 'manpower_entries', 'manpower_plan'] loop
+    execute format('drop policy if exists crm_read on public.%I', t);
+  end loop;
+  create policy crm_read on public.manpower_entries for select to authenticated using (public.crm_project_ok(arza_no, 'read'));
+  create policy crm_read on public.manpower_plan for select to authenticated using (public.crm_project_ok(arza_no, 'read'));
+  create policy crm_read on public.labour_rates for select to authenticated using ((select public.crm_area_ok('project', 'money')));
   -- project members: who is on which project (everyone with Projects access sees the team lists; engineers their own rows)
   create policy crm_read on public.project_members for select to authenticated
     using ((select public.crm_area_ok('project', 'readall')) or user_id = (select auth.uid()));
@@ -3953,6 +4282,8 @@ grant select on public.tc_terms, public.sla_rules, public.sor_items, public.recu
   public.claims, public.claim_lines, public.payments to authenticated;
 revoke all on public.prog_settings, public.prog_activities, public.prog_budget, public.prog_links, public.progress_entries, public.progress_days from anon, authenticated;
 grant select on public.prog_settings, public.prog_activities, public.prog_budget, public.prog_links, public.progress_entries, public.progress_days to authenticated;
+revoke all on public.labour_rates, public.manpower_entries, public.manpower_plan from anon, authenticated;
+grant select on public.labour_rates, public.manpower_entries, public.manpower_plan to authenticated;
 
 -- functions: nothing for anon; signed-in users may call only the API functions (each checks the role itself)
 do $$
@@ -3975,7 +4306,8 @@ begin
              'crm_project_ok', 'crm_projects', 'crm_project', 'crm_addproject', 'crm_saveproject', 'crm_projectstatus', 'crm_setteam',
              'crm_tc', 'crm_wo', 'crm_savewo', 'crm_wostatus', 'crm_wophoto', 'crm_wofolder', 'crm_tcsetup', 'crm_tcrecurring', 'crm_tcimportsor', 'crm_tcimportwo',
              'crm_tcclaim', 'crm_tcwipe', 'crm_tcalerts',
-             'crm_prog', 'crm_progimport', 'crm_progentry', 'crm_progdelete', 'crm_progclear', 'crm_progalerts') loop
+             'crm_prog', 'crm_progimport', 'crm_progentry', 'crm_progdelete', 'crm_progclear', 'crm_progalerts',
+             'crm_qty', 'crm_qtysave', 'crm_qtydelete', 'crm_qtyimport', 'crm_mp', 'crm_mpsave', 'crm_mpplan', 'crm_labourrates', 'crm_mpalerts') loop
     execute format('grant execute on function %s to authenticated', f.sig);
   end loop;
   -- v3.2.0: the supplier quote form (no login) may call only these two; each checks the private token
