@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-BBH8gxBnW8+iVHrAJg7xfVh87ZkvjKYESNOEzQWjqVU=' 'sha256-uriYN6ffgivSxJZOZN4SpV4lYHntvr3lYMi25x2TNTo=' 'sha256-LRUW1TyW7aNHEnGB+A4AcIwuUVxusFh0iJiyFo8RKQc=' 'sha256-EIv3+k9DiSqbYb+K1lGiBECnwIDYEj3RVZfjiJsp0l0=' 'sha256-ouGz4T8UVL7o43QSRdpv6feYxUtQTyXoaUSfpRZMFeg=' 'sha256-Ogm8WN9evIZH3c+KlMsrt/eD4j8cIl1dQYhRO/rm6SE=' 'sha256-eKPFcmINUczlQ9U8/2IOk2v7OfWA9N5xcX/6qLbX6r0=' 'sha256-3WfVe3AZhao/1qHPw6PMaOl7wKrnHZT8xHKMcID9ops=' 'sha256-vFQXmb7hdKz2crJ5YWwG+gFRs+txrtX7eP7S4edIOR4=' 'sha256-pyKv4pQluJIapmLknZNUAT/3Gn1w356Q7f0UNzFUqi8=' 'sha256-7jZAfxReStb7icgaQ/5wuFWkRQkYt32P4Ze64uU62/A=' 'sha256-GxTuwd0HmNI3KCR3MvOnFsr9gi7vUda2P/lU+7pzavs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://script.google.com https://script.googleusercontent.com https://dns.google https://cloudflare-dns.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-BBH8gxBnW8+iVHrAJg7xfVh87ZkvjKYESNOEzQWjqVU=' 'sha256-uriYN6ffgivSxJZOZN4SpV4lYHntvr3lYMi25x2TNTo=' 'sha256-LRUW1TyW7aNHEnGB+A4AcIwuUVxusFh0iJiyFo8RKQc=' 'sha256-EIv3+k9DiSqbYb+K1lGiBECnwIDYEj3RVZfjiJsp0l0=' 'sha256-ouGz4T8UVL7o43QSRdpv6feYxUtQTyXoaUSfpRZMFeg=' 'sha256-Ogm8WN9evIZH3c+KlMsrt/eD4j8cIl1dQYhRO/rm6SE=' 'sha256-eKPFcmINUczlQ9U8/2IOk2v7OfWA9N5xcX/6qLbX6r0=' 'sha256-3WfVe3AZhao/1qHPw6PMaOl7wKrnHZT8xHKMcID9ops=' 'sha256-vFQXmb7hdKz2crJ5YWwG+gFRs+txrtX7eP7S4edIOR4=' 'sha256-pyKv4pQluJIapmLknZNUAT/3Gn1w356Q7f0UNzFUqi8=' 'sha256-Anyvmx3Und/Qr2Npx7HF747av3DG/DWYGNxJzli2GfM=' 'sha256-GxTuwd0HmNI3KCR3MvOnFsr9gi7vUda2P/lU+7pzavs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://script.google.com https://script.googleusercontent.com https://dns.google https://cloudflare-dns.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="description" content="ARZA SDN BHD QS CRM — tenders, contract BQ, pricing, procurement and projects.">
 <meta name="theme-color" content="#1f1f8a">
@@ -633,7 +633,7 @@ table.pft td:first-child{width:56%}
 <footer class="foot">
   <div class="fl"><span class="conn hidden" id="conn"><i></i><span></span></span><span class="fclock" id="fclock"></span></div>
   <div class="fc"><b>QS CRM ARZA SDN BHD</b> — Powered by <a href="https://darkwizlab.com" target="_blank" rel="noopener">Darkwiz Lab</a> 2026</div>
-  <div class="fr"><button id="btnVer" class="ver" title="What's new">v4.3.0</button></div>
+  <div class="fr"><button id="btnVer" class="ver" title="What's new">v4.3.1</button></div>
 </footer>
 
 <div class="modal hidden" id="verModal" role="dialog" aria-label="Change log"><div class="box">
@@ -3140,8 +3140,15 @@ table.pft td:first-child{width:56%}
 (function(){
 'use strict';
 /* ---------- version & user ---------- */
-var APP = { name:'ARZA QS CRM SYSTEM', version:'4.3.0', user:'Gemz' };
+var APP = { name:'ARZA QS CRM SYSTEM', version:'4.3.1', user:'Gemz' };
 var CHANGELOG = [
+  { v:'4.3.1', date:'3 Dec 2026', items:[
+    'Pricing masterlist: the QS CRM now reads the \u201cARZA Tender Pricing Masterlist \u2013 Dec 2026 v3\u201d (Dec 2026 prices, labour / plant build-ups on its LP tab).',
+    'Apps Script: Code.gs v4.3.1 keeps the masterlist link in one place (MASTERLIST_LINK at the top) and uses it directly, so a new version of Code.gs is enough to switch sheets. Paste Code.gs, run setMasterlist() once, then Deploy \u203a Manage deployments \u2192 Edit \u2192 New version.',
+    'Admin Settings \u203a Connections \u203a Test now names the masterlist sheet being read, so an old link shows at once.',
+    'Accepting a rate proposal for a labour (L) or build-up plant (P) code is refused with a clear message: those prices are formulas from the masterlist LP tab (wages, hire, fuel) and are no longer overwritten.',
+    'No database change.'
+  ]},
   { v:'4.3.0', date:'29 Nov 2026', items:[
     'Projects \u203a Programme: a project page now has the tabs Overview, Programme and Daily progress (term contracts keep their own tabs).',
     'Import the programme from the ARZA tender workbook: TASK + TASKPRED (activities, durations, logic, the P6 import sheets) and the Programme sheet (budget per activity, BQ items, day 0, weekend pattern). The P6 import file alone works too.',
@@ -5175,7 +5182,7 @@ function renderMaster(force){
   $('mlTabs').onclick=function(e){ var a=e.target.closest('a[data-t]'); if(!a) return; ML.tab=a.dataset.t; ML.grp=''; drawMaster(); };
   if(ML.data && !force){ drawMaster(); return; }
   driveCall('masterlist').then(function(d){ ML.data=d; ML.at=new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}); drawMaster(); })
-    .catch(function(e){ $('mlBody').innerHTML='<div class="note w">'+esc(e.message)+'</div><p class="n" style="font-size:12.5px;color:var(--ink3)">The masterlist is read by the Apps Script file service: in Apps Script paste the v2.2.0 Code.gs, run <code>setMasterlist()</code> with the sheet link, then Deploy › Manage deployments › Edit › New version.</p>'; });
+    .catch(function(e){ $('mlBody').innerHTML='<div class="note w">'+esc(e.message)+'</div><p class="n" style="font-size:12.5px;color:var(--ink3)">The masterlist is read by the Apps Script file service: in Apps Script paste Code.gs (v4.3.1 or later; the sheet link is <code>MASTERLIST_LINK</code> at the top), run <code>setMasterlist()</code> once, then Deploy › Manage deployments › Edit › New version.</p>'; });
 }
 /* short column titles for the masterlist table (the full sheet header is the tooltip) */
 var ML_HEAD={'net cost now (b$)':'Net (B$)','all-in @ default mark-up (b$)':'All-in (B$)','last priced all-in (b$)':'Last priced (B$)','keywords (add your own)':'Keywords',
@@ -5728,7 +5735,7 @@ function admConn(b,st){
   $('usMig').onclick=function(){ $('migFile').click(); };
   var test=function(){ var u=$('cnUrl').value.trim(); if(!u){ $('cnStat').innerHTML='<b class="neg">Not set</b> — creating accounts and storing files will not work.'; return Promise.resolve(); }
     var keep=S.driveDb; S.driveDb=u; $('cnStat').innerHTML='<span class="spin"></span> Testing…';
-    return driveCall('ping').then(function(d){ $('cnStat').innerHTML='<b class="pos">Works</b> — signed in as '+esc(d.email)+' · Drive folder '+(d.drive?'set':'<b class="neg">not set (run setDriveFolder)</b>')+' · masterlist '+(d.masterlist?'set':'<b class="neg">not set (run setMasterlist)</b>')+' · team accounts from the app '+(d.users?'on':d.users===false?'<b class="neg">off (paste the secret key in setSupabase and run it)</b>':'?')+(d.version?' · Code.gs v'+esc(d.version):''); })
+    return driveCall('ping').then(function(d){ $('cnStat').innerHTML='<b class="pos">Works</b> — signed in as '+esc(d.email)+' · Drive folder '+(d.drive?'set':'<b class="neg">not set (run setDriveFolder)</b>')+' · masterlist '+(d.masterlist?(d.ml_name?'<b>'+esc(d.ml_name)+'</b>':'set'):'<b class="neg">not set (paste MASTERLIST_LINK in Code.gs, run setMasterlist)</b>')+' · team accounts from the app '+(d.users?'on':d.users===false?'<b class="neg">off (paste the secret key in setSupabase and run it)</b>':'?')+(d.version?' · Code.gs v'+esc(d.version):''); })
       .catch(function(e){ S.driveDb=keep; $('cnStat').innerHTML='<b class="neg">Does not work:</b> '+esc(e.message); }); };
   $('cnTest').onclick=test;
   $('cnSave').onclick=function(){ var btn=this, u=$('cnUrl').value.trim(); busy(btn,true); api('setSettings',{key:'connections', value:{drive_url:u}}).then(function(r){ S.driveDb=r.value.drive_url||''; busy(btn,false); toast('Saved for every user'); test(); }).catch(function(e){ busy(btn,false); fail(e); }); };

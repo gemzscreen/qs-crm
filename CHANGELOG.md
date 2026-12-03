@@ -2,6 +2,14 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v4.3.1 — 3 Dec 2026
+
+- Pricing masterlist: the QS CRM now reads the “ARZA Tender Pricing Masterlist – Dec 2026 v3” (Dec 2026 prices, labour / plant build-ups on its LP tab).
+- Apps Script: Code.gs v4.3.1 keeps the masterlist link in one place (MASTERLIST_LINK at the top) and uses it directly, so a new version of Code.gs is enough to switch sheets. Paste Code.gs, run setMasterlist() once, then Deploy › Manage deployments → Edit → New version.
+- Admin Settings › Connections › Test now names the masterlist sheet being read, so an old link shows at once.
+- Accepting a rate proposal for a labour (L) or build-up plant (P) code is refused with a clear message: those prices are formulas from the masterlist LP tab (wages, hire, fuel) and are no longer overwritten.
+- No database change.
+
 ## v4.3.0 — 29 Nov 2026
 
 - Projects › Programme: a project page now has the tabs Overview, Programme and Daily progress (term contracts keep their own tabs).
