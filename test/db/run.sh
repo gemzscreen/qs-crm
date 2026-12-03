@@ -1,5 +1,5 @@
 #!/bin/bash
-# Local database test: fresh database -> Supabase stub -> schema.sql twice (must be re-runnable) -> t_proc.sql -> t_roles.sql (v4.0) -> t_projects.sql (v4.1) -> t_term.sql (v4.2) -> t_prog.sql (v4.3) -> t_qty.sql (v4.4) -> t_po.sql (v4.4.1)
+# Local database test: fresh database -> Supabase stub -> schema.sql twice (must be re-runnable) -> t_proc.sql -> t_roles.sql (v4.0) -> t_projects.sql (v4.1) -> t_term.sql (v4.2) -> t_prog.sql (v4.3) -> t_qty.sql (v4.4) -> t_po.sql (v4.4.1) -> t_val.sql (v4.5.0)
 #   PGHOST=/tmp/pg PGPORT=5433 PGUSER=postgres bash test/db/run.sh
 set -eo pipefail
 cd "$(dirname "$0")/../.."
@@ -22,3 +22,5 @@ psql -q -v ON_ERROR_STOP=1 -d $DB -f test/db/t_qty.sql 2>&1 >/dev/null | sed "s/
 echo "test/db/t_qty.sql: $(grep -c "^select pg_temp\.\(ok\|err\)" test/db/t_qty.sql) checks passed"
 psql -q -v ON_ERROR_STOP=1 -d $DB -f test/db/t_po.sql 2>&1 >/dev/null | sed "s/^psql:[^ ]* NOTICE:  //"
 echo "test/db/t_po.sql: $(grep -c "^select pg_temp\.\(ok\|err\)" test/db/t_po.sql) checks passed"
+psql -q -v ON_ERROR_STOP=1 -d $DB -f test/db/t_val.sql 2>&1 >/dev/null | sed "s/^psql:[^ ]* NOTICE:  //"
+echo "test/db/t_val.sql: $(grep -c "^select pg_temp\.\(ok\|err\)" test/db/t_val.sql) checks passed"

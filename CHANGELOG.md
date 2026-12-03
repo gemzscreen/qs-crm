@@ -2,6 +2,15 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v4.5.0 — 4 Dec 2026
+
+- Projects › Variations (lump-sum projects): the VO register, numbered per project (T08-VO-001). Engineers raise variations from a site / client instruction, a design change or a measurement “not in the BQ” (no amounts); the project manager or QS prices them (BQ rate, pro-rata, star rate, daywork, quotation or a lump sum, negative for an omission) and submits them; QS records the client’s approval with the approved value and ref, a rejection or a withdrawal. Excel export.
+- Projects › Valuations (amounts only): cumulative interim valuations (T08-V01, V02 …) on the contract BQ (approved rationalized revision, else the tendered BQ). Per item the % done or the quantity done, with suggestions from the site measurements and the programme; approved variations at %; materials on site. Each valuation starts from the last one’s figures.
+- Retention from the project settings (% of the gross value, capped at the limit % of the contract sum, or the client’s figure by hand); half released from practical completion, the rest at the end of the DLP. Liquidated damages and other deductions; less the previous valuations (certified amount, else the amount claimed) = amount of this valuation.
+- Steps: Draft → Submitted (frozen) → Certified (client certificate no., amount certified) → Part paid / Paid with each payment recorded; outstanding and aging. QS and admin prepare and certify; the project manager and Management read; engineers never see amounts.
+- Printed interim valuation (JKR style) on the letterhead: summary A–K, summary by bill, approved variations, materials on site, signatures, annex of the BQ items valued; Excel export of the valuation and the valuation history.
+- Bell: measurements not in the BQ without a variation, draft variations to price, variations waiting 30+ days for the client, certified valuations unpaid 60+ days, no valuation for 35+ days on an Ongoing project. The Quantities tab links its “not in the BQ” lines to the Variations tab.
+
 ## v4.4.1 — 3 Dec 2026
 
 - Projects › Materials (every project and term contract) and Projects › Main store: purchase orders, deliveries, stock and the material need list.

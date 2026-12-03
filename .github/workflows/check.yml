@@ -39,6 +39,8 @@ jobs:
         run: node test/t_qty.js
       - name: POs & stock - landed PO lines, PO sums, need-list reader (src/mat.js)
         run: node test/t_mat.js
+      - name: Variations & valuations - valuation sums, retention, suggestions, collections (src/val.js)
+        run: node test/t_val.js
       - name: Database script + crm_* tests on a fresh PostgreSQL
         env:
           PGHOST: localhost
