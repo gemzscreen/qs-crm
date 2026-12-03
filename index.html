@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-BBH8gxBnW8+iVHrAJg7xfVh87ZkvjKYESNOEzQWjqVU=' 'sha256-uriYN6ffgivSxJZOZN4SpV4lYHntvr3lYMi25x2TNTo=' 'sha256-LRUW1TyW7aNHEnGB+A4AcIwuUVxusFh0iJiyFo8RKQc=' 'sha256-EIv3+k9DiSqbYb+K1lGiBECnwIDYEj3RVZfjiJsp0l0=' 'sha256-ouGz4T8UVL7o43QSRdpv6feYxUtQTyXoaUSfpRZMFeg=' 'sha256-Ogm8WN9evIZH3c+KlMsrt/eD4j8cIl1dQYhRO/rm6SE=' 'sha256-eKPFcmINUczlQ9U8/2IOk2v7OfWA9N5xcX/6qLbX6r0=' 'sha256-3WfVe3AZhao/1qHPw6PMaOl7wKrnHZT8xHKMcID9ops=' 'sha256-vFQXmb7hdKz2crJ5YWwG+gFRs+txrtX7eP7S4edIOR4=' 'sha256-pyKv4pQluJIapmLknZNUAT/3Gn1w356Q7f0UNzFUqi8=' 'sha256-xYbAnYNeJ4Ljb+RyV4hbkcmw2jZg+NJf+pBLWBZHc2k=' 'sha256-18KDE2IxnJ6sE9hfPSNR3xmXf7A6YFipZzpowbtqZls=' 'sha256-GxTuwd0HmNI3KCR3MvOnFsr9gi7vUda2P/lU+7pzavs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://script.google.com https://script.googleusercontent.com https://dns.google https://cloudflare-dns.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-BBH8gxBnW8+iVHrAJg7xfVh87ZkvjKYESNOEzQWjqVU=' 'sha256-uriYN6ffgivSxJZOZN4SpV4lYHntvr3lYMi25x2TNTo=' 'sha256-LRUW1TyW7aNHEnGB+A4AcIwuUVxusFh0iJiyFo8RKQc=' 'sha256-EIv3+k9DiSqbYb+K1lGiBECnwIDYEj3RVZfjiJsp0l0=' 'sha256-ouGz4T8UVL7o43QSRdpv6feYxUtQTyXoaUSfpRZMFeg=' 'sha256-Ogm8WN9evIZH3c+KlMsrt/eD4j8cIl1dQYhRO/rm6SE=' 'sha256-eKPFcmINUczlQ9U8/2IOk2v7OfWA9N5xcX/6qLbX6r0=' 'sha256-3WfVe3AZhao/1qHPw6PMaOl7wKrnHZT8xHKMcID9ops=' 'sha256-vFQXmb7hdKz2crJ5YWwG+gFRs+txrtX7eP7S4edIOR4=' 'sha256-pyKv4pQluJIapmLknZNUAT/3Gn1w356Q7f0UNzFUqi8=' 'sha256-xYbAnYNeJ4Ljb+RyV4hbkcmw2jZg+NJf+pBLWBZHc2k=' 'sha256-d2OCwzSaZ8F/AqraPg9XnbhYmXbvT86ndT9DQotLTzY=' 'sha256-9/ZIPTcJxvxSrsFXQiaWq26FjkrOLy8A/eMkFjAkEtI=' 'sha256-GxTuwd0HmNI3KCR3MvOnFsr9gi7vUda2P/lU+7pzavs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://script.google.com https://script.googleusercontent.com https://dns.google https://cloudflare-dns.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="description" content="ARZA SDN BHD QS CRM — tenders, contract BQ, pricing, procurement and projects.">
 <meta name="theme-color" content="#1f1f8a">
@@ -627,6 +627,7 @@ table.pft td:first-child{width:56%}
 <main id="vPF" class="hidden pv"></main>
 <main id="vPJ" class="hidden pv"></main>
 <main id="vPP" class="hidden pv"></main>
+<main id="vST" class="hidden pv"></main>
 <main id="vQP" class="hidden pv"></main>
 <main id="vRP" class="hidden pv"></main>
 <input type="file" id="rfFile" accept=".xlsx,.xlsm,.xls" class="hidden">
@@ -640,7 +641,7 @@ table.pft td:first-child{width:56%}
 <footer class="foot">
   <div class="fl"><span class="conn hidden" id="conn"><i></i><span></span></span><span class="fclock" id="fclock"></span></div>
   <div class="fc"><b>QS CRM ARZA SDN BHD</b> — Powered by <a href="https://darkwizlab.com" target="_blank" rel="noopener">Darkwiz Lab</a> 2026</div>
-  <div class="fr"><button id="btnVer" class="ver" title="What's new">v4.4.0</button></div>
+  <div class="fr"><button id="btnVer" class="ver" title="What's new">v4.4.1</button></div>
 </footer>
 
 <div class="modal hidden" id="verModal" role="dialog" aria-label="Change log"><div class="box">
@@ -3273,11 +3274,122 @@ table.pft td:first-child{width:56%}
 })(this);
 </script>
 <script>
+/*
+ * QS CRM v4.4.1 — Purchase orders & stock: PO lines from an awarded quote (landed B$ per unit), PO sums and outstanding quantities,
+ * the material-need list reader (Excel), item keys and PO print rows.
+ * Pure functions: data in, figures out. Works in the browser (global Mat) and in Node (module.exports).
+ * Stock balances and weighted-average costs are worked out by the database (crm_mat); prices reach only roles with project amounts.
+ */
+(function (root) {
+  'use strict';
+
+  function num(v) { if (v === '' || v == null) return null; var n = Number(String(v).replace(/,/g, '').trim()); return isFinite(n) ? n : null; }
+  function r2(x) { return Math.round(x * 100) / 100; }
+  function r4(x) { return Math.round(x * 10000) / 10000; }
+  function txt(v) { return v == null ? '' : String(v).replace(/\s+/g, ' ').trim(); }
+
+  /* item key: masterlist resource code when it looks like one, else description + unit (same rule as crm_ikey) */
+  function ikey(code, desc, unit) {
+    var c = txt(code).toUpperCase();
+    if (/^[A-Z]{1,3}\d{1,4}[A-Z]?$/.test(c)) return c;
+    return 'X:' + txt(desc).toLowerCase() + '|' + txt(unit).toLowerCase();
+  }
+
+  /*
+   * PO lines from an awarded quote: L = Procure.landed(quote, rfq items, fx). Freight, insurance, duty and local charges are spread over
+   * the lines in proportion to their goods value, so the PO total equals the awarded landed total.
+   * -> [{line, code, description, unit, qty, unit_price}] (B$ per unit, 4 decimals); lines without a price are left out.
+   */
+  function linesFromAward(items, L) {
+    if (!L || L.total_bnd == null) return [];
+    var byLine = {}; (L.lines || []).forEach(function (l) { byLine[l.line] = l; });
+    var goods = L.goods_bnd || 0, extra = (L.total_bnd || 0) - goods;
+    return (items || []).map(function (it) {
+      var l = byLine[it.line]; if (!l || l.amount_bnd == null || !l.qty) return null;
+      var share = goods > 0 ? extra * (l.amount_bnd / goods) : 0;
+      return { line: it.line, code: txt(it.res_code).toUpperCase(), description: txt(it.short || it.description), unit: txt(l.unit || it.unit) || 'No',
+        qty: l.qty, unit_price: r4((l.amount_bnd + share) / l.qty) };
+    }).filter(Boolean);
+  }
+  /* sums of a PO's lines: ordered value, delivered value / quantity share, outstanding lines */
+  function poSum(po) {
+    var o = { total: 0, qty: 0, delivered: 0, pct: 0, open: [] };
+    (po.lines || []).forEach(function (l) {
+      var q = +l.qty || 0, d = Math.min(+l.delivered || 0, q);
+      o.qty += q; o.delivered += d; if (l.unit_price != null) o.total += q * l.unit_price;
+      if (d < q) o.open.push({ line: l.line, description: l.description, unit: l.unit, ordered: q, delivered: d, outstanding: Math.round((q - d) * 1000) / 1000 });
+    });
+    o.total = r2(o.total); o.pct = o.qty ? o.delivered / o.qty : 0;
+    return o;
+  }
+  /* need list rows with what is still to order (need - ordered) and still to deliver */
+  function needRows(needs) {
+    return (needs || []).map(function (n) {
+      var need = +n.qty || 0, ord = +n.ordered || 0, del = (+n.delivered || 0) + (+n.transferred_in || 0);
+      return Object.assign({}, n, { to_order: Math.max(0, Math.round((need - ord) * 1000) / 1000), to_deliver: Math.max(0, Math.round((ord - (+n.delivered || 0)) * 1000) / 1000),
+        received: del, used_pct: need ? (+n.issued || 0) / need : null });
+    });
+  }
+
+  /* material-need list from a sheet (array of rows): header row with Description / Unit / Qty (Code optional) -> {rows, errors} */
+  var NEED_HEAD = { code: ['code', 'ml code', 'res code', 'resource code', 'item code'], description: ['description', 'material', 'item', 'resource'],
+    unit: ['unit', 'uom'], qty: ['qty', 'quantity', 'need', 'required qty', 'total qty'], note: ['note', 'remark', 'remarks'] };
+  function readNeeds(aoa) {
+    var rows = aoa || [], h = null, at = -1, out = [], errors = [];
+    for (var i = 0; i < Math.min(rows.length, 15) && !h; i++) {
+      var r = (rows[i] || []).map(function (c) { return txt(c).toLowerCase(); }), m = {};
+      Object.keys(NEED_HEAD).forEach(function (k) { for (var j = 0; j < r.length; j++) if (NEED_HEAD[k].indexOf(r[j]) >= 0 && m[k] == null) { m[k] = j; break; } });
+      if (m.description != null && m.unit != null && m.qty != null) { h = m; at = i; }
+    }
+    if (!h) return { rows: [], errors: ['No header row with Description, Unit and Qty found in the first 15 rows'] };
+    var seen = {};
+    rows.slice(at + 1).forEach(function (r, k) {
+      r = r || []; var d = txt(r[h.description]), u = txt(r[h.unit]), q = num(r[h.qty]), c = h.code != null ? txt(r[h.code]).toUpperCase() : '';
+      if (!d && !u && q == null) return;
+      var row = at + k + 2;
+      if (!d || !u) { errors.push('Row ' + row + ': description and unit needed'); return; }
+      if (q == null || q < 0) { errors.push('Row ' + row + ' (' + d + '): quantity must be a number'); return; }
+      var key = ikey(c, d, u);
+      if (seen[key]) { seen[key].qty = Math.round((seen[key].qty + q) * 1000) / 1000; return; }
+      seen[key] = { code: c, description: d, unit: u, qty: q, note: h.note != null ? txt(r[h.note]) : '' }; out.push(seen[key]);
+    });
+    return { rows: out, errors: errors };
+  }
+
+  /* PO statuses and the actions each allows */
+  var STATUS = ['Draft', 'Issued', 'Part delivered', 'Delivered', 'Closed', 'Cancelled'];
+  function actions(po, can) {
+    var s = po.status, a = [];
+    if (can.po && s === 'Draft') a.push('edit', 'issue', 'delete');
+    if (can.write && (s === 'Issued' || s === 'Part delivered')) a.push('deliver');
+    if (can.po && s === 'Issued' && !(po.lines || []).some(function (l) { return +l.delivered > 0; })) a.push('draft', 'cancel');
+    if (can.po && s === 'Part delivered') a.push('close');
+    if (can.po && s === 'Closed') a.push('reopen');
+    if (can.money && s !== 'Draft' && s !== 'Cancelled') a.push('print');
+    return a;
+  }
+
+  var api = { num: num, ikey: ikey, linesFromAward: linesFromAward, poSum: poSum, needRows: needRows, readNeeds: readNeeds, STATUS: STATUS, actions: actions };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.Mat = api;
+})(this);
+</script>
+<script>
 (function(){
 'use strict';
 /* ---------- version & user ---------- */
-var APP = { name:'ARZA QS CRM SYSTEM', version:'4.4.0', user:'Gemz' };
+var APP = { name:'ARZA QS CRM SYSTEM', version:'4.4.1', user:'Gemz' };
 var CHANGELOG = [
+  { v:'4.4.1', date:'3 Dec 2026', items:[
+    'Projects \u203a Materials (every project and term contract) and Projects \u203a Main store: purchase orders, deliveries, stock and the material need list.',
+    'Purchase orders numbered per store (T08-PO-001, P04-PO-002, MAIN-PO-001): direct, or from an awarded RFQ (RFQ page \u203a Create PO) with the awarded landed B$ prices per line (freight, duty and local charges spread over the lines). QS and the project manager issue them; Procurement can prepare drafts from an award. Above the approval limit (B$5,000, admin can change it) the boss\u2019s approval document is required. Printed PO on the letterhead with Prepared by / Approved by / Supplier acceptance.',
+    'Deliveries by the site team: partial deliveries against the PO, DO no., photo link, notes; the PO moves to Part delivered / Delivered; over-delivery is refused. A fully delivered RFQ purchase fills the RFQ delivery date (on time vs the required date).',
+    'Stock per store: receipts from deliveries, issue to the works (programme activity, BQ item), transfer between stores (main store \u2194 sites), adjustments after a stock count (PM / QS, with a reason); undo with checks so the balance never goes below zero.',
+    'Valuation at the weighted average landed cost per store and item; items keyed by the masterlist resource code (M01 \u2026) when known, else description + unit. Project engineers see quantities only \u2014 no prices, totals or costs.',
+    'Need list per project (import from Excel: Code, Description, Unit, Qty, or type it): need vs ordered vs received vs issued vs on site, and what is still to order.',
+    'Bell: PO deliveries past the required date; draft POs waiting more than 7 days. Excel export of stock, movements and POs.',
+    'Database: new tables purchase_orders, po_lines, deliveries, stock_moves, stock_costs, material_needs; settings po.approval_limit. Applied by the Database workflow. No Code.gs change.'
+  ]},
   { v:'4.4.0', date:'3 Dec 2026', items:[
     'Projects \u203a Quantities (lump-sum projects): the contract BQ (latest approved rationalized revision, else the tendered BQ) against the measured quantities, item by item \u2014 contract qty, measured, difference, \u00b110% flags; amounts at contract rates for roles that see project amounts.',
     'Engineers measure from their phones: pick the BQ item, location, Nos \u00d7 L \u00d7 W \u00d7 H (a negative Nos is a deduction) or the quantity; work not in the BQ is kept as \u201cpossible variation\u201d. These go to the measure set \u201cSite\u201d, which Contract \u203a As-built and its reports see too.',
@@ -3585,7 +3697,7 @@ function isAdmin(){ return S.mode==='api' && !!S.me && S.me.role==='admin'; }
 function ro(){ return !canWrite(); }   // read-only for tenders: file mode or an account without Tenders write
 /* which area a page belongs to (menus and showView follow can()) */
 var VIEW_AREA={ dash:'dash', tenders:'tender', rev:'tender', asbuilt:'tender', reports:'tender', library:'library', master:'library',
-  qprices:'rates', rateprops:'rates', rfqs:'rfq', rfq:'rfq', rfqedit:'rfq', suppliers:'rfq', queue:'rfq', rfqreports:'rfq.report', perf:'perf', projects:'project', project:'project' };
+  qprices:'rates', rateprops:'rates', rfqs:'rfq', rfq:'rfq', rfqedit:'rfq', suppliers:'rfq', queue:'rfq', rfqreports:'rfq.report', perf:'perf', projects:'project', project:'project', store:'project.readall' };
 function canView(v){ var a=VIEW_AREA[v]; if(!a) return true; a=a.split('.'); return can(a[0], a[1]||'read'); }
 function homeView(){ return ['dash','rfqs','tenders'].filter(canView)[0]||'dash'; }
 function applyMenus(){
@@ -3743,7 +3855,7 @@ function forgot(e){
     $('loginErr').textContent = r.error ? r.error.message : 'If '+email+' has an account, a reset link is on its way. Open it on this device.'; });
 }
 function signOut(){ var sb=S.sb; S.sb=null; S.me=null; S.mode=''; S.tenders=[];
-  if(typeof ML!=='undefined'){ ML.data=null; ML.q=''; ML.grp=''; ML.tab='rates'; } if(typeof LB!=='undefined'){ LB.data=null; } if(typeof PJ!=='undefined'){ PJ.list=null; PJ.p=null; PJ.no=null; PJ.data=null; } if(typeof QT!=='undefined'){ QT.d=null; QT.no=null; } if(typeof MP!=='undefined'){ MP.d=null; MP.no=null; } if(typeof RV!=='undefined'){ RV.no=''; RV.dirty=false; RV.edit=null; } if(typeof RF!=='undefined'){ RF.list=null; RF.cur=null; RF.no=''; } if(typeof PR!=='undefined'){ PR.data=null; PR.Q=null; PR.sel={}; PR.set=null; prBadge(0); } showLogin(); if(!sb) return;
+  if(typeof ML!=='undefined'){ ML.data=null; ML.q=''; ML.grp=''; ML.tab='rates'; } if(typeof LB!=='undefined'){ LB.data=null; } if(typeof PJ!=='undefined'){ PJ.list=null; PJ.p=null; PJ.no=null; PJ.data=null; } if(typeof QT!=='undefined'){ QT.d=null; QT.no=null; } if(typeof MP!=='undefined'){ MP.d=null; MP.no=null; } if(typeof MT!=='undefined'){ MT.d=null; MT.store=null; } if(typeof RV!=='undefined'){ RV.no=''; RV.dirty=false; RV.edit=null; } if(typeof RF!=='undefined'){ RF.list=null; RF.cur=null; RF.no=''; } if(typeof PR!=='undefined'){ PR.data=null; PR.Q=null; PR.sel={}; PR.set=null; prBadge(0); } showLogin(); if(!sb) return;
   /* let the sign-out finish before the next sign-in */
   $('btnLogin').disabled=true; var done=function(){ $('btnLogin').disabled=false; };
   try{ Promise.race([sb.auth.signOut(), new Promise(function(r){ setTimeout(r,4000); })]).then(done, done); }catch(e){ done(); } }
@@ -4226,9 +4338,10 @@ function showView(v){
   $('vSP').classList.toggle('hidden', v!=='suppliers'); $('vRQ').classList.toggle('hidden', v!=='queue'); $('vCS').classList.toggle('hidden', v!=='company');
   $('vRF').classList.toggle('hidden', v!=='rfqs'); $('vRD').classList.toggle('hidden', v!=='rfq'); $('vRE').classList.toggle('hidden', v!=='rfqedit'); $('vRR').classList.toggle('hidden', v!=='rfqreports');
   $('vQP').classList.toggle('hidden', v!=='qprices'); $('vRP').classList.toggle('hidden', v!=='rateprops'); $('vPF').classList.toggle('hidden', v!=='perf');
-  $('vPJ').classList.toggle('hidden', v!=='projects'); $('vPP').classList.toggle('hidden', v!=='project');
+  $('vPJ').classList.toggle('hidden', v!=='projects'); $('vPP').classList.toggle('hidden', v!=='project'); $('vST').classList.toggle('hidden', v!=='store');
   if(v==='projects'){ renderProjects(); return; }
   if(v==='project'){ document.querySelectorAll('#nav a[data-v="projects"]').forEach(function(a){ a.classList.add('on'); }); renderProject(); return; }
+  if(v==='store'){ document.querySelectorAll('#nav a[data-v="projects"]').forEach(function(a){ a.classList.add('on'); }); MT.d=null; renderStore(); return; }   // v4.4.1
   if(v==='perf'){ PFM.data=null; RF.p=null; renderPerf(); return; }   // fresh figures each time the report is opened
   if(v==='qprices'){ renderQPrices(); return; } if(v==='rateprops'){ renderRateProps(); return; }
   if(v==='rfq'||v==='rfqedit') document.querySelectorAll('#nav a[data-v="rfqs"]').forEach(function(a){ a.classList.add('on'); a.closest('.dd').classList.add('on'); });
@@ -5115,7 +5228,7 @@ function notifLoad(){
   var q=function(p){ return p.catch(function(){ return null; }); };
   var no=Promise.resolve(null), cr=can('rfq');   // v4.0.0: each source only for the roles that may read it
   return Promise.all([q(can('dash')?dashGet():no), q(cr?rfGet():no), q(!cr?no:PR.data?Promise.resolve(PR.data):prLoad()), q(PR.set?Promise.resolve(PR.set):setsLoad()), q(can('rates')?api('rateProps',{status:'Proposed'}):no),
-      q(can('project')?pjGet():no), q(can('project')?api('tcAlerts'):no), q(can('project')?api('progAlerts'):no), q(can('project')?api('mpAlerts'):no)]).then(function(x){
+      q(can('project')?pjGet():no), q(can('project')?api('tcAlerts'):no), q(can('project')?api('progAlerts'):no), q(can('project')?api('mpAlerts'):no), q(can('project')?api('poAlerts'):no)]).then(function(x){
     var D=x[0]||{}, k=D.kpi||{}, L=x[1], pd=x[2], st=x[3]||{}, rp=x[4], PJL=x[5], it=[], w=canWrite('tender'), pl=function(n,a,b){ return n+' '+(n===1?a:b); };
     var add=function(lv,t,sub,go){ it.push({lv:lv,t:t,sub:sub,go:go}); };
     // v4.1.0: projects past the revised completion date; on hold for more than 30 days
@@ -5135,6 +5248,10 @@ function notifLoad(){
       if(late) add('info', a.arza_no+': '+pl(late,'activity is','activities are')+' late', (+a.late_start||0)+' late start, '+(+a.late_finish||0)+' late finish — update the daily progress or the programme', 'tc:'+a.arza_no+':programme'); });
     // v4.4.0: the user's Ongoing projects with no manpower day sheet on 3+ working days
     (x[8]||[]).forEach(function(a){ add('info', a.arza_no+': no manpower recorded for '+pl(+a.missing,'working day','working days'), (a.last?'Last day sheet '+fmtDate(a.last):'No day sheet yet')+' — '+(a.title||''), 'tc:'+a.arza_no+':manpower'); });
+    // v4.4.1: PO deliveries past the required date; drafts waiting a week
+    var poA=x[9]||{}, poGo=function(st){ return st==='MAIN'?'store':'tc:'+st+':materials'; };
+    (poA.overdue||[]).forEach(function(a){ add('warn', a.po_no+': delivery '+pl(+a.days,'day','days')+' late', a.supplier+' — required '+fmtDate(a.required)+' ('+a.status.toLowerCase()+')', poGo(a.store)); });
+    (poA.drafts||[]).forEach(function(a){ add('info', a.po_no+' has been a draft for '+a.days+' days', a.supplier+' — issue it or delete it', poGo(a.store)); });
     // tenders
     if(+k.overdue) add('warn', pl(+k.overdue,'open tender is','open tenders are')+' past the closing date', w?'Set the status: Submitted, No bid, Cancelled …':'Status not updated yet', 'tenders');
     (D.closing||[]).forEach(function(t){ var d=Procure.daysBetween(today(), String(t.closing_date||'').slice(0,10)); if(t.status!=='Submitted'&&d>=0&&d<=7)
@@ -6439,7 +6556,7 @@ function rdQuotes(D){
         var done=(D.clicks||[]).some(function(c){ return c.supplier_id===q.supplier_id&&c.action===kind; });
         return '<tr style="cursor:default" data-sup="'+esc(q.supplier_id)+'"><td>'+esc(sup(q.supplier_id))+'</td><td>'+(kind==='thanks'?'<b>Thank-you (award)</b>':'Regret')+(done?' <span class="pos">✓ sent</span>':'')+'</td><td class="nw btns">'+
           (em?'<a class="btn sm sl-mail" target="_blank" rel="noopener" href="'+esc(em)+'" data-qact="'+kind+'">Email</a>':'')+(wa?'<a class="btn sm sl-wa" target="_blank" rel="noopener" href="'+esc(wa.link)+'" data-qact="'+kind+'">WhatsApp</a>':'')+'</td></tr>'; }).join('')+'</tbody></table></div>'+
-      rdSavings(D)+rdDelivery(D, sup)+rdProposals(D)+
+      rdSavings(D)+rdPO(D)+rdDelivery(D, sup)+rdProposals(D)+
       (can('rfq','manage')?'<div class="pact"><button class="btn sm" id="qReopen">Reopen (cancel the award)</button></div>':'');
   } else if(w){
     dec='<div class="form f3" style="margin-top:6px"><div class="f"><label for="qRec">Recommended supplier</label><select id="qRec">'+opts+'</select><div class="hint">Proposed: the highest score among the quotes that pass the must-pass checks'+(C.top?' ('+esc(sup(C.top))+(C.cheapest&&C.cheapest!==C.top?'; cheapest: '+esc(sup(C.cheapest)):'')+')':'')+'.</div></div>'+
@@ -6467,6 +6584,7 @@ function rdQuotesWire(D){
   document.querySelectorAll('#rdQ .qMust').forEach(function(x){ x.onchange=function(){ var mp={}; document.querySelectorAll('#rdQ .qMust').forEach(function(y){ mp[y.dataset.k]=y.checked; });
     api('rfqDecide',{rfq_no:r.rfq_no, action:'must_pass', must_pass:mp}).then(function(res){ after(res); toast('Must-pass checks saved for '+r.rfq_no); }).catch(fail); }; });
   if($('qDel')) $('qDel').onclick=function(){ deliveryDlg(D); };
+  if($('qPO')) $('qPO').onclick=function(){ rfqPoDlg(D); };   // v4.4.1
   if($('qSav')) $('qSav').onclick=function(){ var b=this; busy(b,true,'Working…');
     mlEnsure().catch(function(){}).then(function(){ var sv=rfqSavingsOf(D, r.award_supplier); if(!sv){ busy(b,false); toast('No landed total for the awarded quote — check the quote and the exchange rates',true); return; }
       return api('rfqDecide',Object.assign({rfq_no:r.rfq_no, action:'savings'},sv)).then(function(){ RF.cur=null; RF.list=null; RF.p=null; NT.dash=null; renderRfq(); notifLoad(); toast('Savings recorded'); }); }).catch(function(e){ busy(b,false); fail(e); }); };
@@ -6790,7 +6908,8 @@ function renderProjects(){
 }
 function pjDraw(){
   var d=PJ.data||{}, all=d.projects||[], f=PJ.f, q=f.q.trim().toLowerCase(), mon=all.some(function(p){ return p.money; });
-  if($('pjAddB')) $('pjAddB').innerHTML=d.can_create?'<button class="btn" id="pjAddT">+ Add term contract</button><button class="btn pri" id="pjAddP">+ Add existing project</button>':'';
+  if($('pjAddB')) $('pjAddB').innerHTML=(can('project','readall')?'<button class="btn" id="pjStore">Main store</button>':'')+(d.can_create?'<button class="btn" id="pjAddT">+ Add term contract</button><button class="btn pri" id="pjAddP">+ Add existing project</button>':'');
+  if($('pjStore')) $('pjStore').onclick=function(){ showView('store'); };   // v4.4.1
   if($('pjAddP')){ $('pjAddP').onclick=function(){ pjAddDlg('Project'); }; $('pjAddT').onclick=function(){ pjAddDlg('Term contract'); }; }
   var P=all.filter(function(p){ return (f.st==='active'?PJ_ACTIVE.indexOf(p.status)>=0:!f.st||p.status===f.st) && (!f.ty||p.ptype===f.ty) &&
     (!q||[p.arza_no,p.title,p.client,p.contract_no,p.tender_ref,p.location].join(' ').toLowerCase().indexOf(q)>=0); });
@@ -6878,7 +6997,7 @@ function pjPage(){
   if(tc){ if(TC.tab==='overview') tcSummaryCard($('tcSum')); tcDraw(); }   // v4.2.0
   else { if(TC.tab==='overview') pgSummaryCard($('pgSum')); pgDraw(); }   // v4.3.0
 }
-function pjSaved(p){ PJ.p.project=p; PJ.list=null; TC.d=null; PG.d=null; QT.d=null; MP.d=null; closeModal(); pjPage(); notifLoad(); }
+function pjSaved(p){ PJ.p.project=p; PJ.list=null; TC.d=null; PG.d=null; QT.d=null; MP.d=null; MT.d=null; closeModal(); pjPage(); notifLoad(); }
 function pjEditDlg(){
   var p=PJ.p.project, M=p.money, tc=p.ptype==='Term contract', hand=p.arza_no.charAt(0)==='P', v=function(x){ return esc(x==null?'':x); };
   pmodal('Edit '+p.arza_no,'<div class="form">'+
@@ -6948,7 +7067,7 @@ function pjDashCard(host, mine){
    Project engineers get no amounts at all (the database leaves them out); claims, SOR and recurring items need project.money,
    certifying and every claim / payment step need project.claim (QS / admin). TermC (src/termc.js) reads the Excel files. */
 var TC={ no:null, d:null, tab:'overview', f:{g:'open', cat:'', q:''}, cf:{st:''} };
-var TC_TABS=[['overview','Overview'],['wo','Work orders'],['claims','Claims','money'],['sor','Schedule of rates','money'],['manpower','Manpower'],['setup','Set-up']];   // v4.4.0: + Manpower
+var TC_TABS=[['overview','Overview'],['wo','Work orders'],['claims','Claims','money'],['sor','Schedule of rates','money'],['manpower','Manpower'],['materials','Materials'],['setup','Set-up']];   // v4.4.0: + Manpower; v4.4.1: + Materials
 function tcChip(s){ var c={'Received':'st-Prospect','Inspected':'st-Pricing','Quoted':'st-Pricing','Approved':'st-Pending','In progress':'st-Submitted','Completed':'st-Submitted','Certified':'st-Won',
     'Claimed':'st-Won','Uploaded to TAFIS':'st-Won','Paid':'st-Cancelled','On hold':'st-Pricing','Cancelled':'st-Lost','Draft':'st-Prospect','Submitted':'st-Pending','Part paid':'st-Submitted'}[s]||'st-none';
   return '<span class="chip '+c+'">'+esc(s||'')+'</span>'; }
@@ -6963,6 +7082,7 @@ function tcDraw(){
   var tabs=$('tcTabs'); if(tabs) tabs.onclick=function(e){ var a=e.target.closest('[data-tct]'); if(!a) return; e.preventDefault(); TC.tab=a.dataset.tct; pjPage(); };
   var el=$('tcBody'); if(!el||TC.tab==='overview') return;
   if(TC.tab==='manpower'){ mpRender(el); return; }   // v4.4.0
+  if(TC.tab==='materials'){ mtRender(el, PJ.no); return; }   // v4.4.1
   el.innerHTML='<div class="empty"><span class="spin"></span> Loading…</div>';
   tcLoad().then(function(){ if(!$('tcBody')) return; ({wo:tcWoTab, claims:tcClaimTab, sor:tcSorTab, setup:tcSetupTab}[TC.tab]||tcWoTab)($('tcBody')); })
     .catch(function(e){ el.innerHTML='<div class="note w">'+esc(e.message)+(/crm_tc|does not exist|schema cache/i.test(e.message)?' — the v4.2 database update has not run yet.':'')+'</div>'; });
@@ -7357,7 +7477,7 @@ function tcSetupTab(el){
    Tabs on a (lump-sum) project page: Overview · Programme · Daily progress. The programme comes from the ARZA tender workbook
    (TASK + TASKPRED + Programme sheets) and is scheduled here with Prog (src/prog.js); budgets only reach roles with project amounts. */
 var PG={ d:null, no:null, f:{flt:'', q:''}, all:false };
-var PG_TABS=[['overview','Overview'],['programme','Programme'],['progress','Daily progress'],['quantities','Quantities'],['manpower','Manpower']];   // v4.4.0: + Quantities, Manpower
+var PG_TABS=[['overview','Overview'],['programme','Programme'],['progress','Daily progress'],['quantities','Quantities'],['manpower','Manpower'],['materials','Materials']];   // v4.4.0: + Quantities, Manpower; v4.4.1: + Materials
 function pgTabs(){ return '<div class="tabs" id="tcTabs">'+PG_TABS.map(function(t){ return '<a href="#" data-tct="'+t[0]+'"'+(TC.tab===t[0]?' class="on"':'')+'>'+esc(t[1])+'</a>'; }).join('')+'</div>'; }
 function pgLoad(force){ var no=PJ.no; if(!force&&PG.d&&PG.no===no) return Promise.resolve(PG.d); return api('prog',{arza_no:no}).then(function(d){ PG.d=d; PG.no=no; return d; }); }
 function pgPct(x){ return x==null?'—':Math.round(x*1000)/10+'%'; }
@@ -7369,6 +7489,7 @@ function pgDraw(){
   var tabs=$('tcTabs'); if(tabs) tabs.onclick=function(e){ var a=e.target.closest('[data-tct]'); if(!a) return; e.preventDefault(); TC.tab=a.dataset.tct; pjPage(); };
   var el=$('tcBody'); if(!el||TC.tab==='overview') return;
   if(TC.tab==='quantities'){ qtRender(el); return; } if(TC.tab==='manpower'){ mpRender(el); return; }   // v4.4.0
+  if(TC.tab==='materials'){ mtRender(el, PJ.no); return; }   // v4.4.1
   el.innerHTML='<div class="empty"><span class="spin"></span> Loading…</div>';
   pgLoad().then(function(){ if(!$('tcBody')) return; (TC.tab==='progress'?pgProgressTab:pgProgTab)($('tcBody')); })
     .catch(function(e){ el.innerHTML='<div class="note w">'+esc(e.message)+(/crm_prog|does not exist|schema cache/i.test(e.message)?' — the v4.3 database update has not run yet.':'')+'</div>'; });
@@ -7818,6 +7939,284 @@ function mpExport(){
         .concat(T.codes.map(function(c){ return [c.code+' '+c.trade].concat(T.months.map(function(m){ var x=T.cell(m,c.code); return x.act||x.plan?Math.round(x.act*10)/10+' / '+x.plan:''; })).concat([Math.round(T.code(c.code).act*10)/10+' / '+T.code(c.code).plan]); }))
         .concat(M?[[],['Labour cost B$ (ARZA)'].concat(T.months.map(function(m){ return T.month(m).cost||0; })).concat([T.total.cost||0]),['Planned cost B$'].concat(T.months.map(function(m){ return T.month(m).pcost||0; })).concat([T.total.pcost||0])]:[]) }],
     no+' manpower '+d.today+'.xlsx');
+}
+
+/* ---------- v4.4.1: Purchase orders, deliveries & stock (crm_mat, crm_posave, crm_postatus, crm_podelete, crm_podeliver, crm_podeldelete,
+   crm_stockmove, crm_stockundo, crm_mneeds, crm_posettings, crm_poalerts) ----------
+   Materials tab on every project page (its site store) and the Main store page (Projects › Main store). POs <store>-PO-001 from an awarded RFQ
+   (RFQ page › Create PO) or direct; deliveries by the team; issue / transfer / adjust; need list. Prices and costs only for roles with
+   project amounts. Mat (src/mat.js) does the client sums. */
+var MT={ d:null, store:null, view:'po', q:'', pf:'open' };
+var MT_VIEWS=[['po','Purchase orders'],['stock','Stock'],['needs','Needs','project'],['moves','Movements']];
+function mtLoad(store, force){ if(!force&&MT.d&&MT.store===store) return Promise.resolve(MT.d);
+  return api('mat',{store:store}).then(function(d){ if(MT.store!==store){ MT.q=''; } MT.d=d; MT.store=store; return d; }); }
+function mtRender(el, store){ el.innerHTML='<div class="empty"><span class="spin"></span> Loading…</div>';
+  mtLoad(store).then(function(){ mtTab(el); }).catch(function(e){ el.innerHTML='<div class="note w">'+esc(e.message)+(/crm_mat|does not exist|schema cache/i.test(e.message)?' — the v4.4.1 database update has not run yet.':'')+'</div>'; }); }
+function mtChip(s){ var c={'Draft':'st-Prospect','Issued':'st-Pending','Part delivered':'st-Submitted','Delivered':'st-Won','Closed':'st-Cancelled','Cancelled':'st-Lost'}[s]||'st-none';
+  return '<span class="chip '+c+'">'+esc(s||'')+'</span>'; }
+function mtSet(d){ MT.d=d; var el=MT.el; if(el&&document.contains(el)) mtTab(el); }
+function mtStoreName(k){ return k==='MAIN'?'Main store':k; }
+function mtTab(el){
+  MT.el=el; var d=MT.d, C=d.can, main=d.store==='MAIN';
+  el.innerHTML='<div class="tabs abtabs" id="mtV">'+MT_VIEWS.filter(function(v){ return !(v[2]&&main); }).map(function(v){ return '<a href="#" data-mv="'+v[0]+'"'+(MT.view===v[0]?' class="on"':'')+'>'+v[1]+'</a>'; }).join('')+'</div><div id="mtB"></div>';
+  $('mtV').onclick=function(e){ var a=e.target.closest('[data-mv]'); if(!a) return; e.preventDefault(); MT.view=a.dataset.mv; mtTab(el); };
+  if(main&&MT.view==='needs') MT.view='po';
+  ({po:mtPOs, stock:mtStock, needs:mtNeeds, moves:mtMoves}[MT.view]||mtPOs)($('mtB'));
+}
+function mtPOs(b){
+  var d=MT.d, C=d.can, M=C.money, P=d.pos.filter(function(o){ return MT.pf==='all'||(MT.pf==='open'?['Draft','Issued','Part delivered'].indexOf(o.status)>=0:o.status===MT.pf); });
+  var open=d.pos.filter(function(o){ return o.status==='Issued'||o.status==='Part delivered'; }), late=open.filter(function(o){ return o.overdue; }), dr=d.pos.filter(function(o){ return o.status==='Draft'; });
+  var ordered=0, outstanding=0; if(M) d.pos.forEach(function(o){ if(['Draft','Cancelled'].indexOf(o.status)<0){ ordered+=+o.total||0; (o.lines||[]).forEach(function(l){ outstanding+=Math.max(0,(+l.qty||0)-(+l.delivered||0))*(+l.unit_price||0); }); } });
+  b.innerHTML='<div class="card"><div class="bar" style="margin-top:0"><select id="mtPf">'+[['open','Open (draft, issued, part delivered)'],['all','All']].concat(Mat.STATUS.map(function(s){ return [s,s]; })).map(function(o){ return '<option value="'+esc(o[0])+'"'+(MT.pf===o[0]?' selected':'')+'>'+esc(o[1])+'</option>'; }).join('')+'</select>'+
+      '<span style="flex:1"></span>'+(C.po?'<button class="btn pri" id="mtNew">+ Purchase order</button>':'')+'</div>'+
+    kpiRow([['Drafts',dr.length,'to issue'],['Awaiting delivery',open.length,late.length?late.length+' past the required date':'none late']].concat(M?[['Ordered','B$ '+money(ordered),'issued POs'],['Not yet delivered','B$ '+money(outstanding),'value outstanding']]:[]))+
+    '<div class="tbl" style="margin-top:10px"><table class="mini" id="mtPT"><thead><tr><th>PO</th><th>Supplier</th><th>Date</th><th>Required</th><th>Status</th><th class="r">Delivered</th>'+(M?'<th class="r">Total (B$)</th>':'')+'</tr></thead><tbody>'+
+    (P.length?P.map(function(o){ var S=Mat.poSum(o); return '<tr data-po="'+esc(o.po_no)+'" style="cursor:pointer"'+(o.overdue?' class="pg-late"':'')+'><td class="no">'+esc(o.po_no)+'</td><td>'+esc(o.supplier_name)+(o.rfq_no?'<div class="sub2">'+esc(o.rfq_no)+'</div>':'')+'</td><td class="nw">'+esc(fmtDate(o.po_date))+'</td>'+
+      '<td class="nw'+(o.overdue?' neg':'')+'">'+esc(fmtDate(o.required_date)||'—')+'</td><td>'+mtChip(o.status)+'</td><td class="r num">'+Math.round(S.pct*100)+'%</td>'+(M?'<td class="r num">'+money(o.total)+'</td>':'')+'</tr>'; }).join('')
+      :'<tr><td colspan="'+(M?7:6)+'" class="sub2">No purchase order here.'+(C.po?' Create one with + Purchase order, or from an awarded RFQ (RFQ page › Create PO).':'')+'</td></tr>')+'</tbody></table></div>'+
+    '<div class="n">POs above B$ '+money(d.approval_limit)+' need the boss\'s approval document before they are issued.'+(C.admin?' <a href="#" id="mtLim">Change the limit</a>':'')+'</div></div>';
+  $('mtPf').onchange=function(){ MT.pf=this.value; mtPOs(b); };
+  if($('mtNew')) $('mtNew').onclick=function(){ mtPoEdit(null); };
+  $('mtPT').onclick=function(e){ var tr=e.target.closest('tr[data-po]'); if(tr) mtPoDlg(tr.dataset.po); };
+  if($('mtLim')) $('mtLim').onclick=function(e){ e.preventDefault(); var v=prompt('PO approval limit (B$): POs above it need the boss\'s approval document', d.approval_limit); if(v==null) return;
+    api('poSettings',{approval_limit:v.trim()}).then(function(){ toast('Approval limit saved'); return mtLoad(d.store,true); }).then(function(x){ mtSet(x); }).catch(fail); };
+}
+function mtPo(no){ return MT.d.pos.filter(function(o){ return o.po_no===no; })[0]; }
+function mtPoDlg(no){
+  var d=MT.d, C=d.can, M=C.money, o=mtPo(no); if(!o) return;
+  var A=Mat.actions(o, C), S=Mat.poSum(o), D=d.deliveries.filter(function(x){ return x.po_no===no; });
+  pmodal(o.po_no+' — '+o.supplier_name, '<div class="scope">'+mtChip(o.status)+' · '+esc(mtStoreName(o.po_no.split('-PO-')[0]))+' · dated '+esc(fmtDate(o.po_date))+(o.required_date?' · required '+esc(fmtDate(o.required_date)):'')+
+      (o.rfq_no?' · from '+esc(o.rfq_no):'')+(o.approved_by?' · approved by '+esc(o.approved_by):'')+(o.issued_by?' · issued by '+esc(o.issued_by):'')+'</div>'+
+    (o.approval_doc?'<div class="n">Approval: '+(/^https?:\/\//i.test(o.approval_doc)?'<a href="'+esc(safeUrl(o.approval_doc))+'" target="_blank" rel="noopener">document</a>':esc(o.approval_doc))+'</div>':'')+
+    (o.status_note?'<div class="note w">'+esc(o.status_note)+'</div>':'')+(o.deliver_to?'<div class="n">Deliver to: '+esc(o.deliver_to)+'</div>':'')+(o.notes?'<div class="n">'+esc(o.notes)+'</div>':'')+
+    '<div class="tbl"><table class="mini"><thead><tr><th>#</th><th>Item</th><th>Unit</th><th class="r">Ordered</th><th class="r">Delivered</th><th class="r">Outstanding</th>'+(M?'<th class="r">Unit B$</th><th class="r">Amount B$</th>':'')+'</tr></thead><tbody>'+
+      o.lines.map(function(l){ var out=Math.max(0,(+l.qty||0)-(+l.delivered||0)); return '<tr><td>'+l.line+'</td><td>'+(l.code?'<b class="no">'+esc(l.code)+'</b> ':'')+esc(l.description)+'</td><td>'+esc(l.unit)+'</td><td class="r num">'+qty(l.qty)+'</td><td class="r num">'+qty(l.delivered)+'</td><td class="r num">'+(out?qty(out):'—')+'</td>'+
+        (M?'<td class="r num">'+money(l.unit_price)+'</td><td class="r num">'+money(l.amount)+'</td>':'')+'</tr>'; }).join('')+
+      (M?'<tr class="bt"><td colspan="7">Total</td><td class="r num">'+money(S.total)+'</td></tr>':'')+'</tbody></table></div>'+
+    (D.length?'<h3 style="margin-top:12px">Deliveries</h3>'+D.map(function(x){ return '<div class="qt-l"><b>'+esc(fmtDate(x.date))+'</b>'+(x.do_no?' · DO '+esc(x.do_no):'')+' · '+esc(x.lines.map(function(l){ return qty(l.qty)+' '+l.unit+' '+l.description; }).join(', '))+
+      (x.photo_url?' · <a href="'+esc(safeUrl(x.photo_url))+'" target="_blank" rel="noopener">photo / DO</a>':'')+(x.note?' · <i>'+esc(x.note)+'</i>':'')+' <span class="sub2">'+esc(x.by||'')+'</span>'+
+      (C.write&&(C.manage||(x.by_id===d.me&&String(x.at).slice(0,10)===d.today))?' <a href="#" data-rmd="'+x.id+'">remove</a>':'')+'</div>'; }).join(''):''),
+    '<button class="btn" id="poX">Close</button>'+
+      (A.indexOf('delete')>=0?'<button class="btn" data-pa="delete">Delete draft</button>':'')+(A.indexOf('edit')>=0?'<button class="btn" data-pa="edit">Edit</button>':'')+
+      (A.indexOf('draft')>=0?'<button class="btn" data-pa="draft">Back to draft</button>':'')+(A.indexOf('cancel')>=0?'<button class="btn" data-pa="cancel">Cancel PO</button>':'')+
+      (A.indexOf('close')>=0?'<button class="btn" data-pa="close">Close short</button>':'')+(A.indexOf('reopen')>=0?'<button class="btn" data-pa="reopen">Reopen</button>':'')+
+      (A.indexOf('print')>=0?'<button class="btn" data-pa="print">Print PO</button>':'')+(A.indexOf('issue')>=0?'<button class="btn pri" data-pa="issue">Issue…</button>':'')+
+      (A.indexOf('deliver')>=0?'<button class="btn pri" data-pa="deliver">Record delivery…</button>':''));
+  $('poX').onclick=closeModal;
+  var after=function(x, msg){ toast(msg); closeModal(); mtSet(x); notifLoad(); };
+  $('impBody').onclick=function(e){ var a=e.target.closest('[data-rmd]'); if(!a) return; e.preventDefault(); if(!confirm('Remove this delivery? Its stock receipt is removed too.')) return;
+    api('poDelDelete',{id:a.dataset.rmd}).then(function(x){ after(x,'Delivery removed'); }).catch(fail); };
+  $('impFoot').onclick=function(e){ var a=e.target.closest('[data-pa]'); if(!a) return; var k=a.dataset.pa;
+    if(k==='edit') mtPoEdit(o);
+    else if(k==='deliver') mtDeliverDlg(o);
+    else if(k==='print') mtPoPrint(o);
+    else if(k==='issue') mtIssueDlg(o);
+    else if(k==='delete'){ if(confirm('Delete the draft '+o.po_no+'?')) api('poDelete',{po_no:o.po_no}).then(function(x){ after(x,o.po_no+' deleted'); }).catch(fail); }
+    else if(k==='draft') api('poStatus',{po_no:o.po_no, to:'Draft'}).then(function(x){ after(x,o.po_no+' back to draft'); }).catch(fail);
+    else if(k==='reopen') api('poStatus',{po_no:o.po_no, to:'reopen'}).then(function(x){ after(x,o.po_no+' reopened'); }).catch(fail);
+    else { var why=prompt(k==='cancel'?'Reason for cancelling '+o.po_no+':':'Close '+o.po_no+' short (the outstanding balance will not be delivered). Reason:',''); if(why==null) return;
+      api('poStatus',{po_no:o.po_no, to:k==='cancel'?'Cancelled':'Closed', note:why.trim()}).then(function(x){ after(x,o.po_no+(k==='cancel'?' cancelled':' closed')); }).catch(fail); } };
+}
+function mtIssueDlg(o){
+  var d=MT.d, S=Mat.poSum(o), need=S.total>+d.approval_limit;
+  pmodal('Issue '+o.po_no,'<div class="n">Total B$ '+money(S.total)+(need?' is above the approval limit of B$ '+money(d.approval_limit)+': record who approved it and the approval document.':' — within the approval limit of B$ '+money(d.approval_limit)+'.')+'</div>'+
+    '<div class="form"><div class="f"><label for="piD2">PO date</label><input id="piD2" type="date" value="'+esc(d.today)+'"></div>'+
+    '<div class="f"><label for="piA">Approved by'+(need?'':' <span class="hint">optional</span>')+'</label><input id="piA" maxlength="120"></div>'+
+    '<div class="f full"><label for="piU">Approval document'+(need?'':' <span class="hint">optional</span>')+' <span class="hint">link (https://…) or reference</span></label><input id="piU" maxlength="500"></div></div>',
+    '<button class="btn" id="piX2">Cancel</button><button class="btn pri" id="piGo2">Issue PO</button>');
+  $('piX2').onclick=closeModal;
+  $('piGo2').onclick=function(){ var b=this; busy(b,true); api('poStatus',{po_no:o.po_no, to:'Issued', po_date:$('piD2').value, approved_by:$('piA').value.trim(), approval_doc:$('piU').value.trim()})
+    .then(function(x){ closeModal(); mtSet(x); toast(o.po_no+' issued'); var p=mtPo(o.po_no); if(p&&confirm('Print '+o.po_no+' now?')) mtPoPrint(p); }).catch(function(e){ busy(b,false); fail(e); }); };
+}
+function mtPoEdit(o){
+  var d=MT.d, L=o?o.lines.map(function(l){ return {code:l.code||'', description:l.description, unit:l.unit, qty:l.qty, unit_price:l.unit_price}; }):[{code:'',description:'',unit:'',qty:'',unit_price:''}];
+  var known={}; d.needs.forEach(function(n){ known[n.description+' ('+n.unit+')']=n; }); d.stock.forEach(function(s){ known[s.description+' ('+s.unit+')']=s; });
+  var fromRfq=o&&o.rfq_no, H={supplier_id:o&&o.supplier_id||'', supplier_name:o&&!o.supplier_id?o.supplier_name:'', required_date:o&&o.required_date||'', deliver_to:o&&o.deliver_to||'', notes:o&&o.notes||''};
+  var draw=function(){
+    pmodal((o?'Edit '+o.po_no:'New purchase order — '+mtStoreName(d.store)),'<div class="form">'+
+      (fromRfq?'<div class="f full"><label>Supplier</label><div>'+esc(o.supplier_name)+' <span class="sub2">(from '+esc(o.rfq_no)+')</span></div></div>':
+        '<div class="f"><label for="peS2">Supplier (register)</label><select id="peS2"><option value="">— not in the register —</option>'+d.suppliers.map(function(s){ return '<option value="'+esc(s.id)+'"'+(H.supplier_id===s.id?' selected':'')+'>'+esc(s.name+' ('+s.country+')')+'</option>'; }).join('')+'</select></div>'+
+        '<div class="f"><label for="peSN">or supplier name <span class="hint">one-off local purchase</span></label><input id="peSN" maxlength="120" value="'+esc(H.supplier_name)+'"></div>')+
+      '<div class="f"><label for="peRD">Required on site</label><input id="peRD" type="date" value="'+esc(H.required_date)+'"></div>'+
+      '<div class="f"><label for="peDT">Deliver to</label><input id="peDT" maxlength="200" value="'+esc(H.deliver_to)+'" placeholder="'+esc(d.store==='MAIN'?'Main store':'Site of '+d.store)+'"></div>'+
+      '<div class="f full"><label for="peNo">Notes on the PO <span class="hint">optional</span></label><input id="peNo" maxlength="500" value="'+esc(H.notes)+'"></div></div>'+
+      '<div class="tbl"><table class="mini" id="peLT"><thead><tr><th>ML code</th><th>Description</th><th>Unit</th><th class="r">Qty</th><th class="r">Unit price B$</th><th class="r">Amount</th><th></th></tr></thead><tbody>'+
+      L.map(function(l,i){ return '<tr data-i="'+i+'"><td><input class="peC" value="'+esc(l.code)+'" style="width:64px"></td><td><input class="peD" list="peKL" value="'+esc(l.description)+'" style="min-width:180px"></td>'+
+        '<td><input class="peU" value="'+esc(l.unit)+'" style="width:52px"></td><td class="r"><input class="peQ" inputmode="decimal" value="'+esc(l.qty)+'" style="width:70px;text-align:right"></td>'+
+        '<td class="r"><input class="peP" inputmode="decimal" value="'+esc(l.unit_price)+'" style="width:84px;text-align:right"></td><td class="r num peA"></td><td><a href="#" data-x="'+i+'">✕</a></td></tr>'; }).join('')+
+      '</tbody></table></div><datalist id="peKL">'+Object.keys(known).map(function(k){ return '<option value="'+esc(known[k].description)+'">'+esc((known[k].code?known[k].code+' · ':'')+known[k].unit)+'</option>'; }).join('')+'</datalist>'+
+      '<div class="pact"><button class="btn sm" id="peAdd">+ Line</button><span style="flex:1"></span><b id="peTot"></b></div>',
+      '<button class="btn" id="peX2">Cancel</button><button class="btn pri" id="peGo2">Save draft</button>');
+    var read=function(){ L=[].map.call(document.querySelectorAll('#peLT tr[data-i]'), function(tr){ var g=function(c){ return tr.querySelector(c).value.trim(); };
+      return {code:g('.peC'), description:g('.peD'), unit:g('.peU'), qty:g('.peQ'), unit_price:g('.peP')}; }); return L; };
+    var sum=function(){ var t=0; document.querySelectorAll('#peLT tr[data-i]').forEach(function(tr){ var a=(Mat.num(tr.querySelector('.peQ').value)||0)*(Mat.num(tr.querySelector('.peP').value)||0); t+=a; tr.querySelector('.peA').textContent=a?money(a):''; });
+      $('peTot').textContent='Total B$ '+money(t)+(t>+d.approval_limit?' — needs approval':''); };
+    $('peLT').oninput=function(e){ var tr=e.target.closest('tr'); if(e.target.classList.contains('peD')){ var k=known[e.target.value+' ('+tr.querySelector('.peU').value+')']||Object.keys(known).map(function(x){ return known[x]; }).filter(function(x){ return x.description===e.target.value; })[0];
+      if(k){ if(!tr.querySelector('.peU').value) tr.querySelector('.peU').value=k.unit; if(!tr.querySelector('.peC').value&&k.code) tr.querySelector('.peC').value=k.code; } } sum(); }; sum();
+    $('peLT').onclick=function(e){ var a=e.target.closest('[data-x]'); if(!a) return; e.preventDefault(); read(); L.splice(+a.dataset.x,1); if(!L.length) L.push({code:'',description:'',unit:'',qty:'',unit_price:''}); keep(); draw(); };
+    $('peAdd').onclick=function(){ read(); L.push({code:'',description:'',unit:'',qty:'',unit_price:''}); keep(); draw(); };
+    var keep=function(){ H={supplier_id:$('peS2')?$('peS2').value:H.supplier_id, supplier_name:$('peSN')?$('peSN').value.trim():H.supplier_name, required_date:$('peRD').value, deliver_to:$('peDT').value.trim(), notes:$('peNo').value.trim()}; };
+    $('peX2').onclick=closeModal;
+    $('peGo2').onclick=function(){ var b=this, lines=read().filter(function(l){ return l.description||l.qty||l.unit_price; });
+      busy(b,true); api('poSave',{po_no:o&&o.po_no||'', store:d.store, supplier_id:$('peS2')?$('peS2').value:'', supplier_name:$('peSN')?$('peSN').value.trim():'', required_date:$('peRD').value,
+          deliver_to:$('peDT').value.trim(), notes:$('peNo').value.trim(), lines:lines})
+        .then(function(r){ toast(r.po_no+' saved'+(r.needs_approval?' — above the approval limit':'')); return mtLoad(d.store,true).then(function(x){ closeModal(); mtSet(x); mtPoDlg(r.po_no); }); }).catch(function(e){ busy(b,false); fail(e); }); };
+  };
+  draw();
+}
+function mtDeliverDlg(o){
+  var d=MT.d, S=Mat.poSum(o);
+  pmodal('Delivery — '+o.po_no+' ('+o.supplier_name+')','<div class="form"><div class="f"><label for="dlD">Date received</label><input id="dlD" type="date" max="'+esc(d.today)+'" value="'+esc(d.today)+'"></div>'+
+      '<div class="f"><label for="dlN">DO no.</label><input id="dlN" maxlength="60"></div><div class="f full"><label for="dlU">Photo of the DO / goods <span class="hint">optional, https://…</span></label><input id="dlU"></div>'+
+      '<div class="f full"><label for="dlR">Note <span class="hint">short, damaged, rejected…</span></label><input id="dlR" maxlength="500"></div></div>'+
+    '<div class="tbl"><table class="mini" id="dlT"><thead><tr><th>Item</th><th class="r">Outstanding</th><th class="r">Received now</th></tr></thead><tbody>'+
+      S.open.map(function(l){ return '<tr data-l="'+l.line+'"><td>'+esc(l.description)+'</td><td class="r num">'+qty(l.outstanding)+' '+esc(l.unit)+'</td><td class="r"><input class="dlQ" inputmode="decimal" value="'+l.outstanding+'" style="width:80px;text-align:right"></td></tr>'; }).join('')+
+    '</tbody></table></div><div class="n">Received quantities go into the '+esc(mtStoreName(d.store))+' stock at the PO price. Clear a line that did not come.</div>',
+    '<button class="btn" id="dlX">Cancel</button><button class="btn pri" id="dlGo">Save delivery</button>');
+  $('dlX').onclick=closeModal;
+  $('dlGo').onclick=function(){ var b=this, lines=[].map.call(document.querySelectorAll('#dlT tr[data-l]'), function(tr){ return {line:+tr.dataset.l, qty:tr.querySelector('.dlQ').value.trim()}; });
+    busy(b,true); api('poDeliver',{po_no:o.po_no, date:$('dlD').value, do_no:$('dlN').value.trim(), photo_url:$('dlU').value.trim(), note:$('dlR').value.trim(), lines:lines})
+      .then(function(x){ closeModal(); mtSet(x); toast('Delivery saved'); notifLoad(); }).catch(function(e){ busy(b,false); fail(e); }); };
+}
+function mtPoPrint(o){
+  var d=MT.d, c=company(), S=Mat.poSum(o), store=o.po_no.split('-PO-')[0];
+  printDoc('Purchase order '+o.po_no, letterhead()+'<h1>PURCHASE ORDER</h1>'+
+    '<table class="meta"><tr><td class="k">PO no.</td><td><b>'+esc(o.po_no)+'</b></td><td class="k">Date</td><td>'+esc(fmtDate(o.po_date))+'</td></tr>'+
+      '<tr><td class="k">Supplier</td><td>'+esc(o.supplier_name)+'</td><td class="k">Required on site</td><td>'+esc(fmtDate(o.required_date)||'—')+'</td></tr>'+
+      '<tr><td class="k">Project</td><td>'+esc(store==='MAIN'?'Main store':store+' — '+(d.title||''))+'</td><td class="k">Deliver to</td><td>'+esc(o.deliver_to||(store==='MAIN'?'ARZA main store':'Project site'))+'</td></tr>'+
+      (o.rfq_no?'<tr><td class="k">Our RFQ</td><td colspan="3">'+esc(o.rfq_no)+'</td></tr>':'')+'</table>'+
+    '<table class="it"><thead><tr><th>#</th><th>Description</th><th>Unit</th><th class="r">Qty</th><th class="r">Unit price (B$)</th><th class="r">Amount (B$)</th></tr></thead><tbody>'+
+      o.lines.map(function(l){ return '<tr><td>'+l.line+'</td><td>'+esc(l.description)+(l.code?' <span style="color:#666">('+esc(l.code)+')</span>':'')+'</td><td>'+esc(l.unit)+'</td><td class="r">'+qty(l.qty)+'</td><td class="r">'+money(l.unit_price)+'</td><td class="r">'+money(l.amount)+'</td></tr>'; }).join('')+
+      '<tr><td colspan="5" class="r"><b>TOTAL (B$)</b></td><td class="r"><b>'+money(S.total)+'</b></td></tr></tbody></table>'+
+    (o.notes?'<p style="font-size:10.5px">'+esc(o.notes)+'</p>':'')+
+    '<p style="font-size:10px;color:#444">Please quote the PO no. on your delivery order and invoice. Prices in Brunei Dollars'+(o.rfq_no?', as per your quotation for '+esc(o.rfq_no):'')+'.</p>'+
+    '<table class="sig"><tr><td>Prepared by<br><br><br>____________________<br>'+esc(o.issued_by||o.created_name||'')+'</td><td>Approved by<br><br><br>____________________<br>'+esc(o.approved_by||'')+'</td>'+
+      '<td>Supplier acceptance<br><br><br>____________________<br>Name, signature, company stamp &amp; date</td></tr></table>'+
+    '<div class="ft">'+esc(o.po_no)+' · '+esc(c.name)+' · QS CRM</div>', '.it{font-size:10px}.sig{width:100%;margin-top:28px;font-size:10.5px}.sig td{width:33%;vertical-align:top;padding-right:14px}');
+}
+function mtStock(b){
+  var d=MT.d, C=d.can, M=C.money, q=MT.q.toLowerCase(), S=d.stock.filter(function(s){ return !q||(s.description+' '+(s.code||'')).toLowerCase().indexOf(q)>=0; }), val=0;
+  d.stock.forEach(function(s){ val+=+s.value||0; });
+  b.innerHTML='<div class="card"><div class="bar" style="margin-top:0"><input id="mtQ" type="search" placeholder="Search item, code" value="'+esc(MT.q)+'" style="flex:1 1 180px;min-width:0"><span style="flex:1"></span>'+
+      (C.write?'<button class="btn pri" id="mtIs">Issue to the works…</button><button class="btn" id="mtTr">Transfer…</button>':'')+(C.manage?'<button class="btn" id="mtAd">Adjust (stock count)…</button>':'')+'<button class="btn" id="mtXl">Excel</button></div>'+
+    (M?kpiRow([['Items in stock',d.stock.filter(function(s){ return +s.balance>0; }).length,''],['Stock value','B$ '+money(val),'weighted average landed cost']]):'')+
+    '<div class="tbl" style="margin-top:10px"><table class="mini"><thead><tr><th>Item</th><th>Unit</th><th class="r">In</th><th class="r">Out</th><th class="r">Balance</th>'+(M?'<th class="r">Avg cost B$</th><th class="r">Value B$</th>':'')+'</tr></thead><tbody>'+
+    (S.length?S.map(function(s){ return '<tr><td>'+(s.code?'<b class="no">'+esc(s.code)+'</b> ':'')+esc(s.description)+'</td><td>'+esc(s.unit)+'</td><td class="r num">'+qty(s['in'])+'</td><td class="r num">'+qty(s.out)+'</td><td class="r num"><b>'+qty(s.balance)+'</b></td>'+
+      (M?'<td class="r num">'+money(s.avg_cost)+'</td><td class="r num">'+money(s.value)+'</td>':'')+'</tr>'; }).join(''):'<tr><td colspan="'+(M?7:5)+'" class="sub2">No stock yet — deliveries against issued POs come in here.</td></tr>')+'</tbody></table></div></div>';
+  var t=null; $('mtQ').oninput=function(){ var v=this.value; clearTimeout(t); t=setTimeout(function(){ MT.q=v; mtStock(b); var x=$('mtQ'); if(x){ x.focus(); x.setSelectionRange(v.length,v.length); } },250); };
+  if($('mtIs')) $('mtIs').onclick=function(){ mtMoveDlg('issue'); };
+  if($('mtTr')) $('mtTr').onclick=function(){ mtMoveDlg('transfer'); };
+  if($('mtAd')) $('mtAd').onclick=function(){ mtMoveDlg('adjust'); };
+  $('mtXl').onclick=function(){ if(xlsxReady()) mtExport(); };
+}
+function mtMoveDlg(kind){
+  var d=MT.d, items=d.stock.filter(function(s){ return kind==='adjust'||+s.balance>0; }), acts=d.activities||[];
+  if(kind==='transfer'&&!d.stores.length){ toast('No other store you may move stock into',true); return; }
+  var title={issue:'Issue to the works',transfer:'Transfer to another store',adjust:'Adjust stock (count)'}[kind];
+  var row=function(i){ return '<tr data-i="'+i+'"><td><select class="mvI" style="min-width:190px"><option value=""></option>'+items.map(function(s){ return '<option value="'+esc(s.ikey)+'">'+esc((s.code?s.code+' ':'')+s.description+' — '+qty(s.balance)+' '+s.unit)+'</option>'; }).join('')+'</select></td>'+
+    '<td class="r"><input class="mvQ" inputmode="decimal" style="width:76px;text-align:right" placeholder="'+(kind==='adjust'?'+/−':'')+'"></td>'+
+    (kind==='issue'?(acts.length?'<td><select class="mvA" style="max-width:200px"><option value="">—</option>'+acts.map(function(a){ return '<option value="'+a.id+'">'+esc(a.code+' '+a.name.slice(0,40))+'</option>'; }).join('')+'</select></td>':'')+'<td><input class="mvB" style="width:80px" placeholder="B2.1.A"></td>':'')+
+    '<td><input class="mvN" maxlength="200" style="min-width:110px"></td></tr>'; };
+  pmodal(title+' — '+mtStoreName(d.store),'<div class="form"><div class="f"><label for="mvD">Date</label><input id="mvD" type="date" max="'+esc(d.today)+'" value="'+esc(d.today)+'"></div>'+
+      (kind==='transfer'?'<div class="f"><label for="mvTo">To store</label><select id="mvTo">'+d.stores.map(function(s){ return '<option value="'+esc(s.store)+'">'+esc(s.store==='MAIN'?'Main store':s.store+' — '+(s.title||'').slice(0,40))+'</option>'; }).join('')+'</select></div>':'')+
+      (kind!=='issue'?'<div class="f full"><label for="mvR">'+(kind==='adjust'?'Reason (stock count, damaged, found …)':'Note')+'</label><input id="mvR" maxlength="300"></div>':'')+'</div>'+
+    '<div class="tbl"><table class="mini" id="mvT"><thead><tr><th>Item (balance)</th><th class="r">Qty</th>'+(kind==='issue'?(acts.length?'<th>Activity</th>':'')+'<th>BQ item</th>':'')+'<th>Note</th></tr></thead><tbody>'+[0,1,2].map(row).join('')+'</tbody></table></div>'+
+    '<div class="n">'+(kind==='adjust'?'A negative quantity takes stock out (count lower than the book balance); a positive one adds it at the average cost.':'Valued at the weighted average cost of the store.')+'</div>',
+    '<button class="btn" id="mvX">Cancel</button><button class="btn pri" id="mvGo">Save</button>');
+  $('mvX').onclick=closeModal;
+  $('mvGo').onclick=function(){ var b=this, rows=[].map.call(document.querySelectorAll('#mvT tr[data-i]'), function(tr){ var g=function(c){ var x=tr.querySelector(c); return x?x.value.trim():''; };
+      return {ikey:g('.mvI'), qty:g('.mvQ'), activity_id:g('.mvA'), bq_item:g('.mvB'), note:g('.mvN')}; }).filter(function(r){ return r.ikey&&r.qty; });
+    if(!rows.length){ toast('Pick an item and its quantity',true); return; }
+    busy(b,true); api('stockMove',{store:d.store, kind:kind, date:$('mvD').value, to_store:$('mvTo')?$('mvTo').value:'', note:$('mvR')?$('mvR').value.trim():'', rows:rows})
+      .then(function(x){ closeModal(); mtSet(x); toast(title+': saved'); }).catch(function(e){ busy(b,false); fail(e); }); };
+}
+function mtNeeds(b){
+  var d=MT.d, C=d.can, N=Mat.needRows(d.needs);
+  b.innerHTML='<div class="card"><div class="bar" style="margin-top:0"><span class="n" style="margin:0">Materials the project needs, against what is ordered, received and used.</span><span style="flex:1"></span>'+
+      (C.manage?'<button class="btn" id="mnImp">Import list…</button><button class="btn" id="mnEd">Edit list…</button>':'')+'</div>'+
+    '<div class="tbl"><table class="mini"><thead><tr><th>Item</th><th>Unit</th><th class="r">Need</th><th class="r">Ordered</th><th class="r">To order</th><th class="r">Received</th><th class="r">Issued</th><th class="r">On site</th></tr></thead><tbody>'+
+    (N.length?N.map(function(n){ return '<tr><td>'+(n.code?'<b class="no">'+esc(n.code)+'</b> ':'')+esc(n.description)+(n.note?'<div class="sub2">'+esc(n.note)+'</div>':'')+'</td><td>'+esc(n.unit)+'</td><td class="r num">'+qty(n.qty)+'</td><td class="r num">'+qty(n.ordered)+'</td>'+
+      '<td class="r num'+(n.to_order>0?' neg':'')+'">'+(n.to_order?qty(n.to_order):'—')+'</td><td class="r num">'+qty(n.received)+'</td><td class="r num">'+qty(n.issued)+'</td><td class="r num"><b>'+qty(n.balance)+'</b></td></tr>'; }).join('')
+      :'<tr><td colspan="8" class="sub2">No need list yet.'+(C.manage?' Import it from Excel (columns Code, Description, Unit, Qty) — e.g. the material schedule of the tender workbook — or type it.':'')+'</td></tr>')+'</tbody></table></div></div>';
+  if(!C.manage) return;
+  var save=function(rows, btn){ busy(btn,true); return api('mNeeds',{store:d.store, rows:rows}).then(function(x){ closeModal(); mtSet(x); toast('Need list saved ('+rows.length+' items)'); }).catch(function(e){ busy(btn,false); fail(e); }); };
+  $('mnImp').onclick=function(){
+    pmodal('Import material need list — '+d.store,'<div class="n">An Excel sheet with a header row: <b>Description</b>, <b>Unit</b>, <b>Qty</b> (and optionally <b>Code</b> = masterlist resource code, <b>Remarks</b>). The list replaces the current one; the same item twice is added up.</div>'+
+      '<div class="fl" style="margin:8px 0"><input type="file" id="mnF" accept=".xlsx,.xlsm,.xls,.csv" style="width:auto"><select id="mnS" class="hidden"></select></div><div id="mnP"></div>','<button class="btn" id="mnX">Cancel</button><button class="btn pri hidden" id="mnGo">Replace the list</button>');
+    $('mnX').onclick=closeModal; var R=null, wb=null;
+    var show=function(){ R=Mat.readNeeds(XLSX.utils.sheet_to_json(wb.Sheets[$('mnS').value],{header:1,defval:''}));
+      $('mnP').innerHTML=(R.errors.length?'<div class="note w">'+R.errors.slice(0,12).map(esc).join('<br>')+'</div>':'')+(R.rows.length?'<div class="n">'+R.rows.length+' items read.</div><div class="tbl"><table class="mini"><tbody>'+R.rows.slice(0,40).map(function(r){ return '<tr><td class="no">'+esc(r.code)+'</td><td>'+esc(r.description)+'</td><td>'+esc(r.unit)+'</td><td class="r num">'+qty(r.qty)+'</td></tr>'; }).join('')+'</tbody></table></div>':'');
+      $('mnGo').classList.toggle('hidden', !R.rows.length||R.errors.length>0); };
+    $('mnF').onchange=function(){ var f=this.files[0]; if(!f) return; xlsxBuf(f).then(function(buf){ wb=XLSX.read(new Uint8Array(buf),{type:'array'});
+      $('mnS').innerHTML=wb.SheetNames.map(function(n){ return '<option>'+esc(n)+'</option>'; }).join(''); $('mnS').classList.toggle('hidden', wb.SheetNames.length<2); show(); }).catch(fail); };
+    $('mnS').onchange=show;
+    $('mnGo').onclick=function(){ save(R.rows, this); };
+  };
+  $('mnEd').onclick=function(){
+    var rows=d.needs.map(function(n){ return {code:n.code||'', description:n.description, unit:n.unit, qty:n.qty, note:n.note||''}; }); if(!rows.length) rows.push({code:'',description:'',unit:'',qty:'',note:''});
+    var draw=function(){ pmodal('Material need list — '+d.store,'<div class="tbl"><table class="mini" id="mnT"><thead><tr><th>ML code</th><th>Description</th><th>Unit</th><th class="r">Qty</th><th>Note</th><th></th></tr></thead><tbody>'+rows.map(function(r,i){
+        return '<tr data-i="'+i+'"><td><input class="mnC" value="'+esc(r.code)+'" style="width:64px"></td><td><input class="mnD" value="'+esc(r.description)+'" style="min-width:180px"></td><td><input class="mnU" value="'+esc(r.unit)+'" style="width:52px"></td>'+
+          '<td class="r"><input class="mnQ" inputmode="decimal" value="'+esc(r.qty)+'" style="width:76px;text-align:right"></td><td><input class="mnN" value="'+esc(r.note)+'"></td><td><a href="#" data-x="'+i+'">✕</a></td></tr>'; }).join('')+'</tbody></table></div>'+
+        '<div class="pact"><button class="btn sm" id="mnAdd">+ Item</button></div>','<button class="btn" id="mnX2">Cancel</button><button class="btn pri" id="mnGo2">Save list</button>');
+      var read=function(){ rows=[].map.call(document.querySelectorAll('#mnT tr[data-i]'), function(tr){ var g=function(c){ return tr.querySelector(c).value.trim(); }; return {code:g('.mnC'), description:g('.mnD'), unit:g('.mnU'), qty:g('.mnQ'), note:g('.mnN')}; }); return rows; };
+      $('mnX2').onclick=closeModal;
+      $('mnAdd').onclick=function(){ read(); rows.push({code:'',description:'',unit:'',qty:'',note:''}); draw(); };
+      $('mnT').onclick=function(e){ var a=e.target.closest('[data-x]'); if(!a) return; e.preventDefault(); read(); rows.splice(+a.dataset.x,1); draw(); };
+      $('mnGo2').onclick=function(){ save(read().filter(function(r){ return r.description||r.qty; }), this); }; };
+    draw();
+  };
+}
+function mtMoves(b){
+  var d=MT.d, C=d.can, M=C.money, A={}; (d.activities||[]).forEach(function(a){ A[a.id]=a.code; });
+  b.innerHTML='<div class="card"><div class="bar" style="margin-top:0"><span class="count">'+d.moves.length+' moves</span><span style="flex:1"></span><button class="btn" id="mvXl">Excel</button></div>'+
+    '<div class="tbl"><table class="mini" id="mvH"><thead><tr><th>Date</th><th>Move</th><th>Item</th><th class="r">Qty</th>'+(M?'<th class="r">Unit cost B$</th>':'')+'<th>Ref</th><th>By</th><th></th></tr></thead><tbody>'+
+    (d.moves.length?d.moves.slice(0,300).map(function(m){ return '<tr><td class="nw">'+esc(fmtDate(m.date))+'</td><td>'+esc(m.kind)+(m.other?' <span class="sub2">'+(m.kind==='Transfer out'?'to ':'from ')+esc(mtStoreName(m.other))+'</span>':'')+'</td>'+
+      '<td>'+esc(m.description)+'</td><td class="r num '+(+m.qty<0?'neg':'pos')+'">'+qty(m.qty)+' '+esc(m.unit)+'</td>'+(M?'<td class="r num">'+money(m.unit_cost)+'</td>':'')+
+      '<td class="sub2">'+esc([m.po_no, A[m.activity_id], m.bq_item, m.note].filter(Boolean).join(' · '))+'</td><td class="sub2">'+esc(m.by||'')+'</td>'+
+      '<td>'+(C.write&&m.kind!=='Receipt'&&(m.by_id===d.me||C.manage)?'<a href="#" data-un="'+m.id+'">undo</a>':'')+'</td></tr>'; }).join(''):'<tr><td colspan="8" class="sub2">No movement yet.</td></tr>')+'</tbody></table></div>'+
+    (d.moves.length>300?'<div class="n">Older moves in the Excel export.</div>':'')+'</div>';
+  $('mvXl').onclick=function(){ if(xlsxReady()) mtExport(); };
+  $('mvH').onclick=function(e){ var a=e.target.closest('[data-un]'); if(!a) return; e.preventDefault(); if(!confirm('Undo this stock move?')) return;
+    api('stockUndo',{id:a.dataset.un}).then(function(x){ mtSet(x); toast('Undone'); }).catch(fail); };
+}
+function mtExport(){
+  var d=MT.d, M=d.can.money, A={}; (d.activities||[]).forEach(function(a){ A[a.id]=a.code; });
+  xlsxFrom([{ name:'Stock', cols:[10,44,8,10,10,10].concat(M?[12,14]:[]), aoa:[[mtStoreName(d.store)+' — stock '+d.today],[],['Code','Item','Unit','In','Out','Balance'].concat(M?['Avg cost (B$)','Value (B$)']:[])]
+      .concat(d.stock.map(function(s){ return [s.code||'',s.description,s.unit,+s['in']||0,+s.out||0,+s.balance].concat(M?[+s.avg_cost||0,+s.value||0]:[]); })) },
+    { name:'Movements', cols:[11,14,10,44,8,10].concat(M?[12]:[]).concat([16,12,12,30,16]), aoa:[['Date','Move','Code','Item','Unit','Qty'].concat(M?['Unit cost (B$)']:[]).concat(['PO','Activity','BQ item','Note','By'])]
+      .concat(d.moves.map(function(m){ return [m.date,m.kind,m.code||'',m.description,m.unit,+m.qty].concat(M?[m.unit_cost==null?'':+m.unit_cost]:[]).concat([m.po_no||'',A[m.activity_id]||'',m.bq_item||'',(m.other?(m.kind==='Transfer out'?'to ':'from ')+m.other+' ':'')+(m.note||''),m.by||'']); })) },
+    { name:'Purchase orders', cols:[16,30,11,11,14,6,44,8,10,10].concat(M?[12,12]:[]), aoa:[['PO','Supplier','Date','Required','Status','#','Item','Unit','Ordered','Delivered'].concat(M?['Unit price (B$)','Amount (B$)']:[])]
+      .concat([].concat.apply([], d.pos.map(function(o){ return o.lines.map(function(l){ return [o.po_no,o.supplier_name,o.po_date,o.required_date||'',o.status,l.line,l.description,l.unit,+l.qty,+l.delivered].concat(M?[+l.unit_price,+l.amount]:[]); }); }))) }],
+    mtStoreName(d.store)+' materials '+d.today+'.xlsx');
+}
+/* Main store page (Projects › Main store) */
+function renderStore(){
+  var el=$('vST'); if(needLive(el,'Projects')) return;
+  el.innerHTML='<div class="bar"><div><div class="scope"><a href="#" id="stBack">Projects</a> ›</div><h2>Main store</h2><div class="scope">Company stock: purchase orders for the store, deliveries, transfers to project sites. QS / admin change it; project managers and Management read it.</div></div></div><div id="stBody"></div>';
+  $('stBack').onclick=function(e){ e.preventDefault(); showView('projects'); };
+  mtRender($('stBody'), 'MAIN');
+}
+/* RFQ page: purchase order from the award (QS, Procurement) — landed B$ prices per line from the awarded quote */
+function rdPO(D){
+  var r=D.rfq; if(r.status!=='Awarded') return '';
+  return '<div class="hrow" style="margin-top:10px"><b>Purchase order</b>&nbsp;'+(r.po_ref?'<span>'+esc(r.po_ref)+'</span>':'<span class="n">none yet</span>')+'<span style="flex:1"></span>'+
+    (canWrite('rfq')&&!/-PO-\d+$/.test(r.po_ref||'')?'<button class="btn sm" id="qPO">Create PO…</button>':'')+'</div>';
+}
+function rfqPoDlg(D){
+  var r=D.rfq, q=curQuotes(D).filter(function(x){ return x.supplier_id===r.award_supplier; })[0];
+  if(!q){ toast('The awarded quote was not found',true); return; }
+  var L=Procure.landed(q, D.items, r.fx_snapshot||D.fx), lines=Mat.linesFromAward(D.items, L);
+  if(!lines.length){ toast('No landed prices for the awarded quote — check the quote and the exchange rate',true); return; }
+  var tot=lines.reduce(function(s,l){ return s+l.qty*l.unit_price; },0);
+  pmodal('Create PO from '+r.rfq_no,'<div class="n">Supplier <b>'+esc(supById(r.award_supplier)?supById(r.award_supplier).name:r.award_supplier)+'</b>. Lines at the awarded <b>landed</b> price (freight, duty and local charges spread over the lines). The PO is saved as a draft; QS or the project manager issues it.</div>'+
+    '<div class="form"><div class="f"><label for="rpS">Store (project no. or MAIN)</label><input id="rpS" value="'+esc(r.arza_no||'MAIN')+'"></div><div class="f"><label for="rpR">Required on site</label><input id="rpR" type="date" value="'+esc(r.required_date||'')+'"></div>'+
+    '<div class="f full"><label for="rpT">Deliver to</label><input id="rpT" value="'+esc(r.delivery_place||'')+'"></div></div>'+
+    '<div class="tbl"><table class="mini"><thead><tr><th>Item</th><th>Unit</th><th class="r">Qty</th><th class="r">Landed B$ / unit</th><th class="r">Amount</th></tr></thead><tbody>'+lines.map(function(l){ return '<tr><td>'+esc(l.description)+'</td><td>'+esc(l.unit)+'</td><td class="r num">'+qty(l.qty)+'</td><td class="r num">'+money(l.unit_price)+'</td><td class="r num">'+money(l.qty*l.unit_price)+'</td></tr>'; }).join('')+
+      '<tr class="bt"><td colspan="4">Total</td><td class="r num">'+money(tot)+'</td></tr></tbody></table></div>',
+    '<button class="btn" id="rpX">Cancel</button><button class="btn pri" id="rpGo">Create draft PO</button>');
+  $('rpX').onclick=closeModal;
+  $('rpGo').onclick=function(){ var b=this; busy(b,true); api('poSave',{rfq_no:r.rfq_no, store:$('rpS').value.trim().toUpperCase(), required_date:$('rpR').value, deliver_to:$('rpT').value.trim(), lines:lines})
+    .then(function(x){ closeModal(); toast(x.po_no+' created as a draft'+(x.needs_approval?' — above the approval limit':'')); RF.cur=null; RF.list=null; renderRfq(); }).catch(function(e){ busy(b,false); fail(e); }); };
 }
 
 /* ---------- v3.2.0: monthly KPI report (PDF) ---------- */
