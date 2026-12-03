@@ -37,6 +37,8 @@ jobs:
         run: node test/t_prog.js
       - name: Quantities & manpower - measurement maths, day sheets, monthly man-days (src/qty.js)
         run: node test/t_qty.js
+      - name: POs & stock - landed PO lines, PO sums, need-list reader (src/mat.js)
+        run: node test/t_mat.js
       - name: Database script + crm_* tests on a fresh PostgreSQL
         env:
           PGHOST: localhost

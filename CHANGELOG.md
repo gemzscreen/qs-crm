@@ -2,6 +2,17 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v4.4.1 — 3 Dec 2026
+
+- Projects › Materials (every project and term contract) and Projects › Main store: purchase orders, deliveries, stock and the material need list.
+- Purchase orders numbered per store (T08-PO-001, P04-PO-002, MAIN-PO-001): direct, or from an awarded RFQ (RFQ page › Create PO) with the awarded landed B$ prices per line (freight, duty and local charges spread over the lines). QS and the project manager issue them; Procurement can prepare drafts from an award. Above the approval limit (B$5,000, admin can change it) the boss’s approval document is required. Printed PO on the letterhead with Prepared by / Approved by / Supplier acceptance.
+- Deliveries by the site team: partial deliveries against the PO, DO no., photo link, notes; the PO moves to Part delivered / Delivered; over-delivery is refused. A fully delivered RFQ purchase fills the RFQ delivery date (on time vs the required date).
+- Stock per store: receipts from deliveries, issue to the works (programme activity, BQ item), transfer between stores (main store ↔ sites), adjustments after a stock count (PM / QS, with a reason); undo with checks so the balance never goes below zero.
+- Valuation at the weighted average landed cost per store and item; items keyed by the masterlist resource code (M01 …) when known, else description + unit. Project engineers see quantities only — no prices, totals or costs.
+- Need list per project (import from Excel: Code, Description, Unit, Qty, or type it): need vs ordered vs received vs issued vs on site, and what is still to order.
+- Bell: PO deliveries past the required date; draft POs waiting more than 7 days. Excel export of stock, movements and POs.
+- Database: new tables purchase_orders, po_lines, deliveries, stock_moves, stock_costs, material_needs; settings po.approval_limit. Applied by the Database workflow. No Code.gs change.
+
 ## v4.4.0 — 3 Dec 2026
 
 - Projects › Quantities (lump-sum projects): the contract BQ (latest approved rationalized revision, else the tendered BQ) against the measured quantities, item by item — contract qty, measured, difference, ±10% flags; amounts at contract rates for roles that see project amounts.
