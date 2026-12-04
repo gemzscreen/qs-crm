@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-BBH8gxBnW8+iVHrAJg7xfVh87ZkvjKYESNOEzQWjqVU=' 'sha256-uriYN6ffgivSxJZOZN4SpV4lYHntvr3lYMi25x2TNTo=' 'sha256-LRUW1TyW7aNHEnGB+A4AcIwuUVxusFh0iJiyFo8RKQc=' 'sha256-EIv3+k9DiSqbYb+K1lGiBECnwIDYEj3RVZfjiJsp0l0=' 'sha256-ouGz4T8UVL7o43QSRdpv6feYxUtQTyXoaUSfpRZMFeg=' 'sha256-Ogm8WN9evIZH3c+KlMsrt/eD4j8cIl1dQYhRO/rm6SE=' 'sha256-eKPFcmINUczlQ9U8/2IOk2v7OfWA9N5xcX/6qLbX6r0=' 'sha256-3WfVe3AZhao/1qHPw6PMaOl7wKrnHZT8xHKMcID9ops=' 'sha256-vFQXmb7hdKz2crJ5YWwG+gFRs+txrtX7eP7S4edIOR4=' 'sha256-pyKv4pQluJIapmLknZNUAT/3Gn1w356Q7f0UNzFUqi8=' 'sha256-xYbAnYNeJ4Ljb+RyV4hbkcmw2jZg+NJf+pBLWBZHc2k=' 'sha256-d2OCwzSaZ8F/AqraPg9XnbhYmXbvT86ndT9DQotLTzY=' 'sha256-9/ZIPTcJxvxSrsFXQiaWq26FjkrOLy8A/eMkFjAkEtI=' 'sha256-GxTuwd0HmNI3KCR3MvOnFsr9gi7vUda2P/lU+7pzavs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://script.google.com https://script.googleusercontent.com https://dns.google https://cloudflare-dns.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-BBH8gxBnW8+iVHrAJg7xfVh87ZkvjKYESNOEzQWjqVU=' 'sha256-uriYN6ffgivSxJZOZN4SpV4lYHntvr3lYMi25x2TNTo=' 'sha256-LRUW1TyW7aNHEnGB+A4AcIwuUVxusFh0iJiyFo8RKQc=' 'sha256-EIv3+k9DiSqbYb+K1lGiBECnwIDYEj3RVZfjiJsp0l0=' 'sha256-ouGz4T8UVL7o43QSRdpv6feYxUtQTyXoaUSfpRZMFeg=' 'sha256-Ogm8WN9evIZH3c+KlMsrt/eD4j8cIl1dQYhRO/rm6SE=' 'sha256-eKPFcmINUczlQ9U8/2IOk2v7OfWA9N5xcX/6qLbX6r0=' 'sha256-3WfVe3AZhao/1qHPw6PMaOl7wKrnHZT8xHKMcID9ops=' 'sha256-vFQXmb7hdKz2crJ5YWwG+gFRs+txrtX7eP7S4edIOR4=' 'sha256-pyKv4pQluJIapmLknZNUAT/3Gn1w356Q7f0UNzFUqi8=' 'sha256-xYbAnYNeJ4Ljb+RyV4hbkcmw2jZg+NJf+pBLWBZHc2k=' 'sha256-d2OCwzSaZ8F/AqraPg9XnbhYmXbvT86ndT9DQotLTzY=' 'sha256-R9Pef9JirvV6bGvMkrn3gC/Ul873xX7dOSR1bu6A4PM=' 'sha256-Q5Mr5DNNZNMfXulE66QMcdsk8lDtzBlOuDUP/EIYuKQ=' 'sha256-GxTuwd0HmNI3KCR3MvOnFsr9gi7vUda2P/lU+7pzavs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://script.google.com https://script.googleusercontent.com https://dns.google https://cloudflare-dns.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="description" content="ARZA SDN BHD QS CRM — tenders, contract BQ, pricing, procurement and projects.">
 <meta name="theme-color" content="#1f1f8a">
@@ -466,6 +466,8 @@ tr.pg-late td:first-child{box-shadow:inset 3px 0 var(--bad)}
 /* v4.4.0 quantities & manpower */
 .qt-d{min-width:140px;max-width:420px;white-space:normal}.pv #qtT td.dsc{min-width:0}@media (max-width:520px){.qt-d{min-width:110px;max-width:150px;font-size:12px}}
 tr.qt-x td{background:var(--line2);padding:6px 10px}.qt-l{font-size:12.5px;padding:3px 0;border-bottom:1px dashed var(--line)}.qt-l:last-child{border-bottom:0}
+/* v4.5.0 variations & valuations */
+tr.vl-bill td{background:var(--line2);font-size:12px}.pv #vlT td.dsc,.pv #voT td.dsc{min-width:160px}.vl-d{max-width:340px}.vl-sum{width:100%}.vl-sum td{padding:4px 6px}.vl-sum tr.sub td{font-weight:600;border-top:1px solid var(--line)}.vl-sum tr.total td{font-weight:700;font-size:14px;border-top:2px solid var(--ink3)}.vl-g{align-items:start}
 .qm-dims{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.qm-dims label{font-size:12px;color:var(--ink3);min-width:0}.qm-dims input{width:100%}.qm-res{margin-top:6px;font-size:14px}
 .mp-plan{fill:none;stroke:var(--ink3);stroke-width:1.5}.mp-act{fill:var(--bink)}.mp-k{display:inline-block;width:12px;height:10px;vertical-align:middle;border:1.5px solid var(--ink3)}.mp-k.mp-act{background:var(--bink);border-color:var(--bink)}
 th.mp-cur,td.mp-cur{background:var(--line2)}
@@ -641,7 +643,7 @@ table.pft td:first-child{width:56%}
 <footer class="foot">
   <div class="fl"><span class="conn hidden" id="conn"><i></i><span></span></span><span class="fclock" id="fclock"></span></div>
   <div class="fc"><b>QS CRM ARZA SDN BHD</b> — Powered by <a href="https://darkwizlab.com" target="_blank" rel="noopener">Darkwiz Lab</a> 2026</div>
-  <div class="fr"><button id="btnVer" class="ver" title="What's new">v4.4.1</button></div>
+  <div class="fr"><button id="btnVer" class="ver" title="What's new">v4.5.0</button></div>
 </footer>
 
 <div class="modal hidden" id="verModal" role="dialog" aria-label="Change log"><div class="box">
@@ -3375,11 +3377,175 @@ table.pft td:first-child{width:56%}
 })(this);
 </script>
 <script>
+/*
+ * QS CRM v4.5.0 — Variations, interim valuations & collections: valuation sums, retention, suggestions from site measurements and the
+ * programme, bill summaries, aging of certified amounts. Pure functions: data in, figures out. Works in the browser (global Val) and in
+ * Node (module.exports). The database (crm_val_calc) is the record: preview() only mirrors it so the screen can show the effect of a
+ * change before it is saved.
+ */
+(function (root) {
+  'use strict';
+
+  function num(v) { if (v === '' || v == null) return null; var n = Number(String(v).replace(/,/g, '')); return isFinite(n) ? n : null; }
+  function r2(x) { return Math.round((x + (x >= 0 ? 1e-9 : -1e-9)) * 100) / 100; }
+  function r3(x) { return Math.round(x * 1000) / 1000; }
+  function days(a, b) { return Math.round((Date.parse(String(b).slice(0, 10) + 'T00:00:00Z') - Date.parse(String(a).slice(0, 10) + 'T00:00:00Z')) / 864e5); }
+
+  var VO_STATUS = ['Draft', 'Submitted', 'Approved', 'Rejected', 'Withdrawn'];
+  var VO_SOURCES = ['Site instruction', 'Client instruction', 'Not in the BQ', 'Design change', 'Other'];
+  var VO_BASIS = ['BQ rate', 'Pro-rata', 'Star rate', 'Daywork', 'Quotation', 'Omission'];
+  var VAL_STATUS = ['Draft', 'Submitted', 'Certified', 'Part paid', 'Paid'];
+
+  /* value of a line: contract amount x % done (2 decimals) */
+  function lineValue(amount, pct) { return r2((num(amount) || 0) * (num(pct) || 0) / 100); }
+  /* % from the quantity done (3 decimals, capped at 100) - same as crm_valact */
+  function pctFromQty(done, qty) { var d = num(done), q = num(qty); if (d == null || !q || q <= 0) return null; return Math.min(r3(d / q * 100), 100); }
+  /* VO value: the lump sum, else the sum of the priced lines (null when nothing is priced) */
+  function voValue(lines, lump) {
+    if (num(lump) != null) return r2(num(lump));
+    var any = false, s = 0;
+    (lines || []).forEach(function (l) { var r = num(l.rate); if (r == null) return; any = true; s += r2((num(l.qty) == null ? 1 : num(l.qty)) * r); });
+    return any ? r2(s) : null;
+  }
+  /* retention on a gross value: % capped at limit % of the contract sum (never negative) */
+  function retention(gross, pct, limitPct, contractSum) {
+    var r = Math.max(r2((num(gross) || 0) * (num(pct) || 0) / 100), 0);
+    if (num(limitPct) != null && num(contractSum) != null) r = Math.min(r, r2(num(contractSum) * num(limitPct) / 100));
+    return r;
+  }
+  /* BQ item list of a programme activity ("B2.1.A, B2.1.B; B2.2.A") */
+  function parseList(s) { return String(s || '').split(/[\s,;]+/).map(function (x) { return x.trim(); }).filter(Boolean); }
+
+  /* suggestions per BQ item: site = measured qty (set "Site") as % of the contract qty; prog = mean % of the activities listing the item */
+  function suggest(items, site, acts) {
+    var by = {}, out = {};
+    (acts || []).forEach(function (a) { parseList(a.bq_items).forEach(function (id) { (by[id] = by[id] || []).push(num(a.pct) || 0); }); });
+    (items || []).forEach(function (i) {
+      var o = {}, m = site ? num(site[i.item_id]) : null, q = num(i.qty);
+      if (m != null && q && q > 0) o.site = Math.max(0, Math.min(r3(m / q * 100), 100));
+      if (m != null) o.site_qty = m;
+      if (by[i.item_id]) o.prog = r3(by[i.item_id].reduce(function (a, b) { return a + b; }, 0) / by[i.item_id].length);
+      if (o.site != null || o.prog != null) out[i.item_id] = o;
+    });
+    return out;
+  }
+
+  /* key of a valuation line: BQ:<item> | VO:<id> | MOS:<id> */
+  function key(l) { return l.kind === 'BQ' ? 'BQ:' + l.item_id : l.kind === 'VO' ? 'VO:' + l.vo_id : 'MOS:' + l.id; }
+  function index(lines) { var o = {}; (lines || []).forEach(function (l) { o[key(l)] = l; }); return o; }
+
+  /* the draft's figures before saving: v = valuation (retention_set, retention, released, lad, other, previous), lines with value,
+     p = project {retention_pct, retention_limit_pct, contract_sum} - mirrors crm_val_calc */
+  function preview(v, lines, p) {
+    var t = { work: 0, vos: 0, mos: 0 };
+    (lines || []).forEach(function (l) {
+      var x = l.kind === 'MOS' ? (num(l.value) || 0) : lineValue(l.amount, l.pct);
+      if (l.kind === 'BQ') t.work += x; else if (l.kind === 'VO') t.vos += x; else t.mos += x;
+    });
+    t.work = r2(t.work); t.vos = r2(t.vos); t.mos = r2(t.mos); t.gross = r2(t.work + t.vos + t.mos);
+    p = p || {};
+    t.retention = v && v.retention_set ? num(v.retention) || 0 : retention(t.gross, p.retention_pct, p.retention_limit_pct, p.contract_sum);
+    t.released = Math.min(num(v && v.released) || 0, t.retention);
+    t.lad = num(v && v.lad) || 0; t.other = num(v && v.other) || 0;
+    t.held = r2(t.retention - t.released);
+    t.net = r2(t.gross - t.held - t.lad - t.other);
+    t.previous = num(v && v.previous) || 0;
+    t.amount = r2(t.net - t.previous);
+    return t;
+  }
+
+  /* bill summary: contract amount, value to date and % per bill (BQ lines only), in the order of the contract BQ */
+  function bills(items, lines) {
+    var order = [], o = {}, L = index(lines);
+    (items || []).forEach(function (i) {
+      var b = i.bill || '(no bill)';
+      if (!o[b]) { o[b] = { bill: b, contract: 0, done: 0, items: 0, valued: 0 }; order.push(b); }
+      var l = L['BQ:' + i.item_id];
+      o[b].contract += num(i.amount) || 0; o[b].items++;
+      if (l) { o[b].done += lineValue(i.amount, l.pct); o[b].valued++; }
+    });
+    return order.map(function (b) { var x = o[b]; x.contract = r2(x.contract); x.done = r2(x.done); x.pct = x.contract ? r3(x.done / x.contract * 100) : 0; return x; });
+  }
+
+  /* change of % per line since the previous valuation (negative = gone back: needs a reason on the claim) */
+  function movement(lines, prev) {
+    var P = index(prev), out = {};
+    (lines || []).forEach(function (l) { var k = key(l), b = P[k]; out[k] = { pct: num(l.pct), prev: b ? num(b.pct) : 0, change: r3((num(l.pct) || 0) - (b ? num(b.pct) || 0 : 0)) }; });
+    (prev || []).forEach(function (b) { var k = key(b); if (!out[k] && b.kind !== 'MOS') out[k] = { pct: 0, prev: num(b.pct), change: -(num(b.pct) || 0) }; });
+    return out;
+  }
+
+  /* collections across the valuations of a project */
+  function collections(vals, today) {
+    var s = { claimed: 0, certified: 0, paid: 0, outstanding: 0, held: 0, last: null, aging: { a30: 0, a60: 0, a90: 0, over: 0 }, waiting: 0 };
+    (vals || []).forEach(function (v) {
+      if (v.status === 'Draft') return;
+      s.claimed += num(v.amount) || 0;
+      s.last = v;
+      if (v.status === 'Submitted') { s.waiting += num(v.amount) || 0; return; }
+      var c = num(v.certified) != null ? num(v.certified) : num(v.amount) || 0, paid = num(v.paid) || 0, out = r2(c - paid);
+      s.certified += c; s.paid += paid;
+      if (out > 0.004) {
+        s.outstanding += out;
+        var d = days(v.cert_date || v.submitted_on, today);
+        if (d <= 30) s.aging.a30 += out; else if (d <= 60) s.aging.a60 += out; else if (d <= 90) s.aging.a90 += out; else s.aging.over += out;
+      }
+    });
+    if (s.last) s.held = r2((num(s.last.retention) || 0) - (num(s.last.released) || 0));
+    ['claimed', 'certified', 'paid', 'outstanding', 'waiting'].forEach(function (k) { s[k] = r2(s[k]); });
+    Object.keys(s.aging).forEach(function (k) { s.aging[k] = r2(s.aging[k]); });
+    return s;
+  }
+
+  /* VO register totals: count and value by status (approved value for approved VOs, else the claimed value) */
+  function voTotals(vos) {
+    var o = {};
+    VO_STATUS.forEach(function (s) { o[s] = { n: 0, value: 0 }; });
+    (vos || []).forEach(function (v) {
+      var x = o[v.status] || (o[v.status] = { n: 0, value: 0 }), val = v.status === 'Approved' ? num(v.approved_value) : num(v.claimed);
+      x.n++; x.value = r2(x.value + (val || 0));
+    });
+    return o;
+  }
+
+  /* summary rows of a valuation (the printed certificate request, JKR style); v = saved valuation row */
+  function summary(v) {
+    var g = function (k) { return num(v[k]) || 0; }, m = function (k) { var x = g(k); return x ? -x : 0; };
+    return [
+      ['A', 'Value of work done (contract BQ)', g('work')],
+      ['B', 'Variations (approved)', g('vos')],
+      ['C', 'Materials on site', g('mos')],
+      ['D', 'Gross value of work done (A + B + C)', g('gross'), 'sub'],
+      ['E', 'Less retention', m('retention')],
+      ['F', 'Add retention released', g('released')],
+      ['G', 'Less liquidated damages', m('lad')],
+      ['H', 'Less other deductions' + (v.other_note ? ' (' + v.other_note + ')' : ''), m('other')],
+      ['I', 'Net value (D − E + F − G − H)', g('net'), 'sub'],
+      ['J', 'Less previous valuations (certified)', m('previous')],
+      ['K', 'Amount of this valuation (I − J)', g('amount'), 'total']
+    ];
+  }
+
+  var api = { VO_STATUS: VO_STATUS, VO_SOURCES: VO_SOURCES, VO_BASIS: VO_BASIS, VAL_STATUS: VAL_STATUS, num: num, lineValue: lineValue, pctFromQty: pctFromQty,
+    voValue: voValue, retention: retention, parseList: parseList, suggest: suggest, key: key, index: index, preview: preview, bills: bills, movement: movement,
+    collections: collections, voTotals: voTotals, summary: summary, days: days };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.Val = api;
+})(this);
+</script>
+<script>
 (function(){
 'use strict';
 /* ---------- version & user ---------- */
-var APP = { name:'ARZA QS CRM SYSTEM', version:'4.4.1', user:'Gemz' };
+var APP = { name:'ARZA QS CRM SYSTEM', version:'4.5.0', user:'Gemz' };
 var CHANGELOG = [
+  { v:'4.5.0', date:'4 Dec 2026', items:[
+    'Projects \u203a Variations (lump-sum projects): the VO register, numbered per project (T08-VO-001). Engineers raise variations from a site / client instruction, a design change or a measurement \u201cnot in the BQ\u201d (no amounts); the project manager or QS prices them (BQ rate, pro-rata, star rate, daywork, quotation or a lump sum, negative for an omission) and submits them; QS records the client\u2019s approval with the approved value and ref, a rejection or a withdrawal. Excel export.',
+    'Projects \u203a Valuations (amounts only): cumulative interim valuations (T08-V01, V02 \u2026) on the contract BQ (approved rationalized revision, else the tendered BQ). Per item the % done or the quantity done, with suggestions from the site measurements and the programme; approved variations at %; materials on site. Each valuation starts from the last one\u2019s figures.',
+    'Retention from the project settings (% of the gross value, capped at the limit % of the contract sum, or the client\u2019s figure by hand); half released from practical completion, the rest at the end of the DLP. Liquidated damages and other deductions; less the previous valuations (certified amount, else the amount claimed) = amount of this valuation.',
+    'Steps: Draft \u2192 Submitted (frozen) \u2192 Certified (client certificate no., amount certified) \u2192 Part paid / Paid with each payment recorded; outstanding and aging. QS and admin prepare and certify; the project manager and Management read; engineers never see amounts.',
+    'Printed interim valuation (JKR style) on the letterhead: summary A\u2013K, summary by bill, approved variations, materials on site, signatures, annex of the BQ items valued; Excel export of the valuation and the valuation history.',
+    'Bell: measurements not in the BQ without a variation, draft variations to price, variations waiting 30+ days for the client, certified valuations unpaid 60+ days, no valuation for 35+ days on an Ongoing project. The Quantities tab links its \u201cnot in the BQ\u201d lines to the Variations tab.']},
   { v:'4.4.1', date:'3 Dec 2026', items:[
     'Projects \u203a Materials (every project and term contract) and Projects \u203a Main store: purchase orders, deliveries, stock and the material need list.',
     'Purchase orders numbered per store (T08-PO-001, P04-PO-002, MAIN-PO-001): direct, or from an awarded RFQ (RFQ page \u203a Create PO) with the awarded landed B$ prices per line (freight, duty and local charges spread over the lines). QS and the project manager issue them; Procurement can prepare drafts from an award. Above the approval limit (B$5,000, admin can change it) the boss\u2019s approval document is required. Printed PO on the letterhead with Prepared by / Approved by / Supplier acceptance.',
@@ -5228,7 +5394,7 @@ function notifLoad(){
   var q=function(p){ return p.catch(function(){ return null; }); };
   var no=Promise.resolve(null), cr=can('rfq');   // v4.0.0: each source only for the roles that may read it
   return Promise.all([q(can('dash')?dashGet():no), q(cr?rfGet():no), q(!cr?no:PR.data?Promise.resolve(PR.data):prLoad()), q(PR.set?Promise.resolve(PR.set):setsLoad()), q(can('rates')?api('rateProps',{status:'Proposed'}):no),
-      q(can('project')?pjGet():no), q(can('project')?api('tcAlerts'):no), q(can('project')?api('progAlerts'):no), q(can('project')?api('mpAlerts'):no), q(can('project')?api('poAlerts'):no)]).then(function(x){
+      q(can('project')?pjGet():no), q(can('project')?api('tcAlerts'):no), q(can('project')?api('progAlerts'):no), q(can('project')?api('mpAlerts'):no), q(can('project')?api('poAlerts'):no), q(can('project')?api('valAlerts'):no)]).then(function(x){
     var D=x[0]||{}, k=D.kpi||{}, L=x[1], pd=x[2], st=x[3]||{}, rp=x[4], PJL=x[5], it=[], w=canWrite('tender'), pl=function(n,a,b){ return n+' '+(n===1?a:b); };
     var add=function(lv,t,sub,go){ it.push({lv:lv,t:t,sub:sub,go:go}); };
     // v4.1.0: projects past the revised completion date; on hold for more than 30 days
@@ -5252,6 +5418,13 @@ function notifLoad(){
     var poA=x[9]||{}, poGo=function(st){ return st==='MAIN'?'store':'tc:'+st+':materials'; };
     (poA.overdue||[]).forEach(function(a){ add('warn', a.po_no+': delivery '+pl(+a.days,'day','days')+' late', a.supplier+' — required '+fmtDate(a.required)+' ('+a.status.toLowerCase()+')', poGo(a.store)); });
     (poA.drafts||[]).forEach(function(a){ add('info', a.po_no+' has been a draft for '+a.days+' days', a.supplier+' — issue it or delete it', poGo(a.store)); });
+    // v4.5.0: variations waiting, drafts to price, "not in the BQ" measurements without a VO; valuations unpaid 60+ days, a valuation due
+    (x[10]||[]).forEach(function(a){ var no=a.arza_no;
+      if(+a.loose) add('info', no+': '+pl(+a.loose,'measurement is','measurements are')+' not in the BQ and without a variation', 'Raise a variation for each — '+(a.title||''), 'tc:'+no+':variations');
+      if(+a.vo_drafts) add('info', no+': '+pl(+a.vo_drafts,'draft variation','draft variations')+' to price and submit', a.title||'', 'tc:'+no+':variations');
+      if(+a.vo_waiting) add('info', no+': '+pl(+a.vo_waiting,'variation has','variations have')+' waited 30+ days for the client', 'Follow up the approval', 'tc:'+no+':variations');
+      if(+a.unpaid60) add('warn', no+': '+pl(+a.unpaid60,'certified valuation','certified valuations')+' unpaid 60+ days', 'Outstanding B$ '+money(a.outstanding)+' — follow up the payment', 'tc:'+no+':valuations');
+      if(+a.due_days>=35) add('info', no+': no valuation for '+a.due_days+' days', 'Prepare the next interim valuation', 'tc:'+no+':valuations'); });
     // tenders
     if(+k.overdue) add('warn', pl(+k.overdue,'open tender is','open tenders are')+' past the closing date', w?'Set the status: Submitted, No bid, Cancelled …':'Status not updated yet', 'tenders');
     (D.closing||[]).forEach(function(t){ var d=Procure.daysBetween(today(), String(t.closing_date||'').slice(0,10)); if(t.status!=='Submitted'&&d>=0&&d<=7)
@@ -6997,7 +7170,7 @@ function pjPage(){
   if(tc){ if(TC.tab==='overview') tcSummaryCard($('tcSum')); tcDraw(); }   // v4.2.0
   else { if(TC.tab==='overview') pgSummaryCard($('pgSum')); pgDraw(); }   // v4.3.0
 }
-function pjSaved(p){ PJ.p.project=p; PJ.list=null; TC.d=null; PG.d=null; QT.d=null; MP.d=null; MT.d=null; closeModal(); pjPage(); notifLoad(); }
+function pjSaved(p){ PJ.p.project=p; PJ.list=null; TC.d=null; PG.d=null; QT.d=null; MP.d=null; MT.d=null; VO.d=null; VL.d=null; closeModal(); pjPage(); notifLoad(); }
 function pjEditDlg(){
   var p=PJ.p.project, M=p.money, tc=p.ptype==='Term contract', hand=p.arza_no.charAt(0)==='P', v=function(x){ return esc(x==null?'':x); };
   pmodal('Edit '+p.arza_no,'<div class="form">'+
@@ -7477,8 +7650,8 @@ function tcSetupTab(el){
    Tabs on a (lump-sum) project page: Overview · Programme · Daily progress. The programme comes from the ARZA tender workbook
    (TASK + TASKPRED + Programme sheets) and is scheduled here with Prog (src/prog.js); budgets only reach roles with project amounts. */
 var PG={ d:null, no:null, f:{flt:'', q:''}, all:false };
-var PG_TABS=[['overview','Overview'],['programme','Programme'],['progress','Daily progress'],['quantities','Quantities'],['manpower','Manpower'],['materials','Materials']];   // v4.4.0: + Quantities, Manpower; v4.4.1: + Materials
-function pgTabs(){ return '<div class="tabs" id="tcTabs">'+PG_TABS.map(function(t){ return '<a href="#" data-tct="'+t[0]+'"'+(TC.tab===t[0]?' class="on"':'')+'>'+esc(t[1])+'</a>'; }).join('')+'</div>'; }
+var PG_TABS=[['overview','Overview'],['programme','Programme'],['progress','Daily progress'],['quantities','Quantities'],['manpower','Manpower'],['materials','Materials'],['variations','Variations'],['valuations','Valuations','money']];   // v4.4.0: + Quantities, Manpower; v4.4.1: + Materials; v4.5.0: + Variations, Valuations (amounts only)
+function pgTabs(){ var M=!!(PJ.p&&PJ.p.can_money); return '<div class="tabs" id="tcTabs">'+PG_TABS.filter(function(t){ return !t[2]||M; }).map(function(t){ return '<a href="#" data-tct="'+t[0]+'"'+(TC.tab===t[0]?' class="on"':'')+'>'+esc(t[1])+'</a>'; }).join('')+'</div>'; }
 function pgLoad(force){ var no=PJ.no; if(!force&&PG.d&&PG.no===no) return Promise.resolve(PG.d); return api('prog',{arza_no:no}).then(function(d){ PG.d=d; PG.no=no; return d; }); }
 function pgPct(x){ return x==null?'—':Math.round(x*1000)/10+'%'; }
 function pgCal(d, st){ st=st||d.settings||{}; return Prog.calendar(st.weekend||'0000101', st.use_holidays?d.holidays:[]); }
@@ -7490,6 +7663,7 @@ function pgDraw(){
   var el=$('tcBody'); if(!el||TC.tab==='overview') return;
   if(TC.tab==='quantities'){ qtRender(el); return; } if(TC.tab==='manpower'){ mpRender(el); return; }   // v4.4.0
   if(TC.tab==='materials'){ mtRender(el, PJ.no); return; }   // v4.4.1
+  if(TC.tab==='variations'){ voRender(el); return; } if(TC.tab==='valuations'){ if(PJ.p&&PJ.p.can_money) vlRender(el); else el.innerHTML='<div class="note w">Valuations show amounts — not available to your account.</div>'; return; }   // v4.5.0
   el.innerHTML='<div class="empty"><span class="spin"></span> Loading…</div>';
   pgLoad().then(function(){ if(!$('tcBody')) return; (TC.tab==='progress'?pgProgressTab:pgProgTab)($('tcBody')); })
     .catch(function(e){ el.innerHTML='<div class="note w">'+esc(e.message)+(/crm_prog|does not exist|schema cache/i.test(e.message)?' — the v4.3 database update has not run yet.':'')+'</div>'; });
@@ -7732,14 +7906,14 @@ function qtTab(el){
           (o?'<tr class="qt-x"><td colspan="'+nc+'">'+(L.length?L.map(line).join(''):'<div class="sub2">No measurement in this set.</div>')+
             (site&&C.write?'<a href="#" data-qa="'+esc(i.item_id)+'">+ add a measurement for '+esc(i.item_id)+'</a>':'')+'</td></tr>':''); }).join('')
         :'<tr><td colspan="'+nc+'" class="sub2">No item matches.</td></tr>')+'</tbody></table></div></div>'+
-    (loose.length?'<div class="card"><h3>Not in the BQ / unmatched ('+loose.length+')</h3><div class="n">Work measured outside the contract BQ — candidates for a variation order (VO register in v4.5).</div>'+loose.map(line).join('')+'</div>':'');
+    (loose.length?'<div class="card"><h3>Not in the BQ / unmatched ('+loose.length+')</h3><div class="n">Work measured outside the contract BQ — candidates for a variation order: raise them on the <a href="#" data-qvo="1">Variations</a> tab.</div>'+loose.map(line).join('')+'</div>':'');
   $('qtS').onchange=function(){ QT.set=this.value; QT.open={}; qtTab(el); };
   $('qtF').onchange=function(){ QT.f=this.value; qtTab(el); };
   var qt=null; $('qtQ').oninput=function(){ var v=this.value; clearTimeout(qt); qt=setTimeout(function(){ QT.q=v; qtTab(el); var q=$('qtQ'); if(q){ q.focus(); q.setSelectionRange(v.length,v.length); } },250); };
   if($('qtAdd')) $('qtAdd').onclick=function(){ if(!site){ QT.set='Site'; } qtDlg(null, ''); };
   if($('qtImp')) $('qtImp').onclick=qtImport;
   $('qtX').onclick=function(){ if(xlsxReady()) qtExport(Cmp, rows, M); };
-  el.onclick=function(e){ var a=e.target.closest('[data-qe],[data-qr],[data-qa]');
+  el.onclick=function(e){ if(e.target.closest('[data-qvo]')){ e.preventDefault(); TC.tab='variations'; pjPage(); return; } var a=e.target.closest('[data-qe],[data-qr],[data-qa]');
     if(a){ e.preventDefault(); var r=d.rows.filter(function(x){ return String(x.id)===(a.dataset.qe||a.dataset.qr); })[0];
       if(a.dataset.qa) qtDlg(null, a.dataset.qa);
       else if(a.dataset.qe) qtDlg(r, '');
@@ -8195,6 +8369,343 @@ function renderStore(){
   el.innerHTML='<div class="bar"><div><div class="scope"><a href="#" id="stBack">Projects</a> ›</div><h2>Main store</h2><div class="scope">Company stock: purchase orders for the store, deliveries, transfers to project sites. QS / admin change it; project managers and Management read it.</div></div></div><div id="stBody"></div>';
   $('stBack').onclick=function(e){ e.preventDefault(); showView('projects'); };
   mtRender($('stBody'), 'MAIN');
+}
+/* ---------- v4.5.0: Variations & interim valuations (crm_vos, crm_vosave, crm_vostatus, crm_vodelete, crm_val, crm_valact, crm_valalerts) ----------
+   Lump-sum project tabs Variations (the team; amounts only for roles with project amounts) and Valuations (amounts only). VOs <no>-VO-001:
+   engineers raise drafts (often from a "not in the BQ" measurement), PM / QS price and submit, QS records the client's decision. Valuations
+   are cumulative: % (or qty) done per contract BQ item, approved VOs at %, materials on site, retention (released half at CPC, the rest at the
+   end of the DLP), LADs / other deductions, less previous = this valuation; certificate and payments. Val (src/val.js) does the client sums. */
+var VO={ d:null, no:null, f:'open' };
+var VL={ d:null, no:null, f:'all', q:'', ed:{} };
+function voLoad(force){ var no=PJ.no; if(!force&&VO.d&&VO.no===no) return Promise.resolve(VO.d); return api('vos',{arza_no:no}).then(function(d){ VO.d=d; VO.no=no; return d; }); }
+function vlLoad(force, id){ var no=PJ.no; if(!force&&VL.d&&VL.no===no&&id==null) return Promise.resolve(VL.d);
+  return api('val',{arza_no:no, id:id==null?(VL.no===no&&VL.d?VL.d.sel:''):id}).then(function(d){ if(VL.no!==no||(VL.d&&VL.d.sel!==d.sel)) VL.ed={}; VL.d=d; VL.no=no; return d; }); }
+function voChip(s){ return '<span class="chip '+({Draft:'st-Prospect',Submitted:'st-Pending',Approved:'st-Won',Rejected:'st-Lost',Withdrawn:'st-Cancelled'}[s]||'st-none')+'">'+esc(s||'')+'</span>'; }
+function vlChip(s){ return '<span class="chip '+({Draft:'st-Prospect',Submitted:'st-Pending',Certified:'st-Submitted','Part paid':'st-Pricing',Paid:'st-Won'}[s]||'st-none')+'">'+esc(s||'')+'</span>'; }
+function v45Fail(el, e, fn){ el.innerHTML='<div class="note w">'+esc(e.message)+(new RegExp(fn+'|does not exist|schema cache','i').test(e.message)?' — the v4.5 database update has not run yet.':'')+'</div>'; }
+function voRender(el){ el.innerHTML='<div class="empty"><span class="spin"></span> Loading…</div>'; voLoad().then(function(){ if($('tcBody')) voTab($('tcBody')); }).catch(function(e){ v45Fail(el, e, 'crm_vos'); }); }
+function vlRender(el){ el.innerHTML='<div class="empty"><span class="spin"></span> Loading…</div>'; vlLoad().then(function(){ if($('tcBody')) vlTab($('tcBody')); }).catch(function(e){ v45Fail(el, e, 'crm_val'); }); }
+function voSet(d){ VO.d=d; VL.d=null; var el=$('tcBody'); if(el&&TC.tab==='variations') voTab(el); notifLoad(); }
+
+/* ----- Variations ----- */
+function voTab(el){
+  var d=VO.d, C=d.can, M=C.money, T=Val.voTotals(d.vos), f=VO.f;
+  var list=d.vos.filter(function(v){ return f==='all'||(f==='open'?(v.status==='Draft'||v.status==='Submitted'):v.status===f); });
+  el.innerHTML=(d.loose.length?'<div class="card"><h3>Measured, not in the BQ — no variation yet ('+d.loose.length+')</h3><div class="n">Work the team measured outside the contract BQ (Quantities › set "Site"). Raise a variation for each, or remove the measurement if it is in the BQ after all.</div>'+
+      d.loose.map(function(a){ return '<div class="qt-l"><span class="nw">'+esc(fmtDate(a.date)||'')+'</span> <b>'+qty(a.qty)+'</b> '+esc(a.unit||'')+' · '+esc(a.description||'')+(a.location||a.level?' · '+esc([a.level,a.location].filter(Boolean).join(' / ')):'')+
+        ' <span class="sub2">'+esc(a.by||'')+'</span>'+(C.write?' <a href="#" data-vm="'+a.id+'">raise a variation</a>':'')+'</div>'; }).join('')+'</div>':'')+
+    '<div class="card"><div class="bar" style="margin-top:0"><select id="voF">'+[['open','Open (draft, submitted)'],['all','All']].concat(Val.VO_STATUS.map(function(s){ return [s,s]; })).map(function(o){ return '<option value="'+esc(o[0])+'"'+(f===o[0]?' selected':'')+'>'+esc(o[1])+'</option>'; }).join('')+'</select>'+
+      '<span style="flex:1"></span>'+(C.write?'<button class="btn pri" id="voAdd">+ Variation</button>':'')+(M?'<button class="btn" id="voX">Excel</button>':'')+'</div>'+
+    kpiRow([['Drafts',T.Draft.n,M?'to price and submit':'being prepared'],['Submitted',T.Submitted.n,M?'B$ '+money(T.Submitted.value)+' waiting for the client':'waiting for the client'],
+      ['Approved',T.Approved.n,M?'B$ '+money(T.Approved.value)+' approved value':'can be claimed'],['Rejected / withdrawn',T.Rejected.n+T.Withdrawn.n,'']])+
+    '<div class="tbl" style="margin-top:10px"><table class="mini" id="voT"><thead><tr><th>VO</th><th>Title</th><th>Source</th><th>Status</th><th>Date</th>'+(M?'<th class="r">Claimed B$</th><th class="r">Approved B$</th>':'')+'<th>Valued</th></tr></thead><tbody>'+
+    (list.length?list.map(function(v){ return '<tr data-vo="'+v.id+'" style="cursor:pointer"><td class="no nw">'+esc(v.vo_no)+'</td><td class="dsc"><b>'+esc(v.title)+'</b>'+(v.description?'<div class="sub2">'+esc(String(v.description).slice(0,120))+'</div>':'')+'</td>'+
+      '<td>'+esc(v.source)+(v.instr_ref?'<div class="sub2">'+esc(v.instr_ref)+'</div>':'')+'</td><td>'+voChip(v.status)+'</td><td class="nw">'+esc(fmtDate(v.decided_on||v.submitted_on||String(v.created_at).slice(0,10)))+'</td>'+
+      (M?'<td class="r num">'+(v.claimed==null?'<span class="sub2">not priced</span>':money(v.claimed))+'</td><td class="r num">'+(v.approved_value==null?'':money(v.approved_value))+'</td>':'')+
+      '<td class="nw">'+(v.valued?'V'+String(v.valued).padStart(2,'0'):'')+'</td></tr>'; }).join('')
+      :'<tr><td colspan="'+(M?8:6)+'" class="sub2">No variation here.'+(C.write?' Raise one with + Variation (site instruction, client instruction, design change) or from a "not in the BQ" measurement.':'')+'</td></tr>')+'</tbody></table></div>'+
+    '<div class="n">Engineers raise variations (no amounts); the project manager or QS prices and submits them; QS records the client\'s approval with the approved value. Only approved variations are valued on the interim valuations.</div></div>';
+  $('voF').onchange=function(){ VO.f=this.value; voTab(el); };
+  if($('voAdd')) $('voAdd').onclick=function(){ voEdit(null, null); };
+  if($('voX')) $('voX').onclick=function(){ if(xlsxReady()) voExport(); };
+  $('voT').onclick=function(e){ var tr=e.target.closest('tr[data-vo]'); if(tr) voDlg(+tr.dataset.vo); };
+  el.onclick=function(e){ var a=e.target.closest('[data-vm]'); if(!a) return; e.preventDefault(); voEdit(null, d.loose.filter(function(x){ return String(x.id)===a.dataset.vm; })[0]); };
+}
+function voGet(id){ return VO.d.vos.filter(function(v){ return v.id===id; })[0]; }
+function voDlg(id){
+  var d=VO.d, C=d.can, M=C.money, v=voGet(id); if(!v) return;
+  var mine=v.by_id===d.me, A=[];
+  if(v.status==='Draft'&&C.write&&(C.manage||!v.priced)) A.push(['edit','Edit']);
+  if(v.status==='Draft'&&C.write&&(mine||C.manage)) A.push(['delete','Delete draft']);
+  if((v.status==='Draft'||v.status==='Submitted')&&C.manage) A.push(['Withdrawn','Withdraw…']);
+  if(v.status==='Submitted'&&C.manage) A.push(['Draft','Back to draft']);
+  if(v.status==='Submitted'&&C.claim){ A.push(['Rejected','Rejected…']); A.push(['Approved','Approved…','pri']); }
+  if(['Approved','Rejected','Withdrawn'].indexOf(v.status)>=0&&C.claim) A.push(['reopen','Reopen']);
+  if(v.status==='Draft'&&C.manage) A.push(['Submitted','Submit…','pri']);
+  pmodal(v.vo_no+' — '+v.title, '<div class="scope">'+voChip(v.status)+' · '+esc(v.source)+(v.instr_ref?' · '+esc(v.instr_ref):'')+(v.instr_date?' of '+esc(fmtDate(v.instr_date)):'')+
+      ' · raised by '+esc(v.by_name||'')+' '+esc(fmtDate(String(v.created_at).slice(0,10)))+(v.submitted_on?' · submitted '+esc(fmtDate(v.submitted_on)):'')+(v.decided_on?' · '+esc(v.status.toLowerCase())+' '+esc(fmtDate(v.decided_on)):'')+'</div>'+
+    (v.description?'<p>'+esc(v.description)+'</p>':'')+
+    (v.measure?'<div class="n">From the site measurement '+esc(fmtDate(v.measure.date)||'')+': '+qty(v.measure.qty)+' '+esc(v.measure.unit||'')+' · '+esc(v.measure.description||'')+(v.measure.location?' · '+esc(v.measure.location):'')+'</div>':'')+
+    (v.status==='Approved'&&M?'<div class="note">Approved by the client: <b>B$ '+money(v.approved_value)+'</b>'+(v.client_ref?' — '+esc(v.client_ref):'')+(v.decision_note?' · '+esc(v.decision_note):'')+'</div>':'')+
+    (v.status!=='Approved'&&v.decision_note?'<div class="note w">'+esc(v.decision_note)+(v.client_ref?' ('+esc(v.client_ref)+')':'')+'</div>':'')+
+    '<div class="tbl"><table class="mini"><thead><tr><th>#</th><th>Description</th><th>Unit</th><th class="r">Qty</th><th>Basis</th>'+(M?'<th class="r">Rate B$</th><th class="r">Amount B$</th>':'')+'</tr></thead><tbody>'+
+      (v.lines.length?v.lines.map(function(l,i){ return '<tr><td>'+(i+1)+'</td><td>'+esc(l.description)+(l.item_ref?' <span class="sub2">('+esc(l.item_ref)+')</span>':'')+'</td><td>'+esc(l.unit||'')+'</td><td class="r num">'+qty(l.qty)+'</td><td>'+esc(l.basis||'')+'</td>'+
+        (M?'<td class="r num">'+money(l.rate)+'</td><td class="r num">'+money(l.amount)+'</td>':'')+'</tr>'; }).join(''):'<tr><td colspan="'+(M?7:5)+'" class="sub2">No lines.</td></tr>')+
+      (M?'<tr class="bt"><td colspan="6">'+(v.lump!=null?'Lump sum (overrides the lines)':'Value claimed')+'</td><td class="r num">'+(v.claimed==null?'not priced':money(v.claimed))+'</td></tr>':'')+'</tbody></table></div>'+
+    (v.valued?'<div class="n">Valued on valuation V'+String(v.valued).padStart(2,'0')+'.</div>':''),
+    '<button class="btn" id="vdX">Close</button>'+A.map(function(a){ return '<button class="btn'+(a[2]?' pri':'')+'" data-va="'+a[0]+'">'+esc(a[1])+'</button>'; }).join(''));
+  $('vdX').onclick=closeModal;
+  $('impFoot').onclick=function(e){ var a=e.target.closest('[data-va]'); if(!a) return; var k=a.dataset.va;
+    if(k==='edit') voEdit(v, null);
+    else if(k==='delete'){ if(confirm('Delete the draft '+v.vo_no+'?')) api('voDelete',{id:v.id}).then(function(x){ closeModal(); voSet(x); toast(v.vo_no+' deleted'); }).catch(fail); }
+    else if(k==='Draft'||k==='reopen') api('voStatus',{id:v.id, to:k}).then(function(x){ closeModal(); voSet(x); toast(v.vo_no+(k==='reopen'?' reopened (submitted)':' back to draft')); }).catch(fail);
+    else voDecide(v, k); };
+}
+function voDecide(v, to){
+  var d=VO.d, ap=to==='Approved', sb=to==='Submitted';
+  pmodal((sb?'Submit ':ap?'Approval of ':to==='Rejected'?'Rejection of ':'Withdraw ')+v.vo_no, '<div class="form">'+
+      '<div class="f"><label for="vxD">'+(sb?'Date submitted':'Date')+'</label><input id="vxD" type="date" max="'+esc(d.today)+'" value="'+esc(d.today)+'"></div>'+
+      (sb?'':'<div class="f"><label for="vxR">Client ref '+(ap?'':'<span class="hint">optional</span>')+'</label><input id="vxR" maxlength="120" placeholder="letter / client VO no."></div>')+
+      (ap?'<div class="f"><label for="vxV">Approved value (B$)</label><input id="vxV" inputmode="decimal" value="'+esc(v.claimed==null?'':v.claimed)+'"><div class="hint">claimed B$ '+money(v.claimed)+'; negative for an omission</div></div>':'')+
+      (sb?'':'<div class="f full"><label for="vxN">'+(ap?'Note <span class="hint">optional</span>':'Reason')+'</label><input id="vxN" maxlength="500"></div>')+'</div>'+
+      (sb?'<div class="n">Value claimed B$ '+money(v.claimed)+'. Once submitted the VO is frozen until QS records the client\'s decision (or it is put back to draft).</div>':''),
+    '<button class="btn" id="vxX">Cancel</button><button class="btn pri" id="vxGo">'+esc(sb?'Submit':ap?'Record approval':'Save')+'</button>');
+  $('vxX').onclick=closeModal;
+  $('vxGo').onclick=function(){ var b=this, g=function(i){ return $(i)?$(i).value.trim():''; }; busy(b,true);
+    api('voStatus',{id:v.id, to:to, date:g('vxD'), client_ref:g('vxR'), value:g('vxV'), note:g('vxN')}).then(function(x){ closeModal(); voSet(x); toast(v.vo_no+' '+to.toLowerCase()); }).catch(function(e){ busy(b,false); fail(e); }); };
+}
+function voEdit(v, meas){
+  var d=VO.d, C=d.can, M=C.money, locked=v&&v.priced&&!M;
+  var L=v?v.lines.map(function(l){ return {description:l.description, unit:l.unit||'', qty:l.qty==null?'':l.qty, basis:l.basis||'', item_ref:l.item_ref||'', rate:l.rate==null?'':l.rate}; })
+    :[{description:meas?meas.description||'':'', unit:meas?meas.unit||'':'', qty:meas?meas.qty:'', basis:'', item_ref:'', rate:''}];
+  if(!L.length&&!locked) L.push({description:'', unit:'', qty:'', basis:'', item_ref:'', rate:''});
+  var H={title:v?v.title:(meas?String(meas.description||'').slice(0,120):''), source:v?v.source:(meas?'Not in the BQ':'Site instruction'), instr_ref:v?v.instr_ref||'':'', instr_date:v?v.instr_date||'':'',
+    description:v?v.description||'':(meas?'Measured on site '+(meas.date||'')+(meas.location?' at '+meas.location:'')+'.':''), lump:v&&v.lump!=null?v.lump:''};
+  var IT={}; d.items.forEach(function(i){ IT[i.item_id]=i; });
+  var draw=function(){
+    pmodal(v?'Edit '+v.vo_no:'New variation — '+PJ.no, '<div class="form">'+
+      '<div class="f full"><label for="veT">Title</label><input id="veT" maxlength="200" value="'+esc(H.title)+'"></div>'+
+      '<div class="f"><label for="veS">Source</label><select id="veS">'+Val.VO_SOURCES.map(function(s){ return '<option'+(H.source===s?' selected':'')+'>'+esc(s)+'</option>'; }).join('')+'</select></div>'+
+      '<div class="f"><label for="veR">Instruction ref <span class="hint">SI / letter no.</span></label><input id="veR" maxlength="120" value="'+esc(H.instr_ref)+'"></div>'+
+      '<div class="f"><label for="veD">Instruction date</label><input id="veD" type="date" value="'+esc(H.instr_date)+'"></div>'+
+      '<div class="f full"><label for="veDs">Description / reason</label><input id="veDs" maxlength="2000" value="'+esc(H.description)+'"></div></div>'+
+      (locked?'<div class="note">The lines are priced — only the project manager or QS changes them.</div>':'')+
+      '<div class="tbl"><table class="mini" id="veLT"><thead><tr><th>Description</th><th>Unit</th><th class="r">Qty</th><th>Basis</th><th>BQ item</th>'+(M?'<th class="r">Rate B$</th><th class="r">Amount</th>':'')+'<th></th></tr></thead><tbody>'+
+      L.map(function(l,i){ var dis=locked?' disabled':''; return '<tr data-i="'+i+'"><td><input class="veLd" value="'+esc(l.description)+'" style="min-width:200px"'+dis+'></td><td><input class="veLu" value="'+esc(l.unit)+'" list="qmUL" style="width:52px"'+dis+'></td>'+
+        '<td class="r"><input class="veLq" inputmode="decimal" value="'+esc(l.qty)+'" style="width:70px;text-align:right"'+dis+'></td>'+
+        '<td><select class="veLb"'+dis+'><option value=""></option>'+Val.VO_BASIS.map(function(b){ return '<option'+(l.basis===b?' selected':'')+'>'+b+'</option>'; }).join('')+'</select></td>'+
+        '<td><input class="veLi" list="veIL" value="'+esc(l.item_ref)+'" style="width:84px"'+dis+'></td>'+
+        (M?'<td class="r"><input class="veLr" inputmode="decimal" value="'+esc(l.rate)+'" style="width:84px;text-align:right"></td><td class="r num veLa"></td>':'')+'<td>'+(locked?'':'<a href="#" data-x="'+i+'">✕</a>')+'</td></tr>'; }).join('')+
+      '</tbody></table></div><datalist id="veIL">'+d.items.map(function(i){ return '<option value="'+esc(i.item_id)+'">'+esc((i.unit||'')+' · '+i.description+(M&&i.rate!=null?' · B$ '+money(i.rate):''))+'</option>'; }).join('')+'</datalist>'+
+      '<datalist id="qmUL">'+QT_UNITS.map(function(u){ return '<option value="'+u+'">'; }).join('')+'</datalist>'+
+      '<div class="pact">'+(locked?'':'<button class="btn sm" id="veAdd">+ Line</button>')+'<span style="flex:1"></span>'+
+        (M?'<label for="veLs" class="sub2" style="margin-right:6px">or lump sum B$</label><input id="veLs" inputmode="decimal" value="'+esc(H.lump)+'" style="width:110px;text-align:right"> <b id="veTot" style="margin-left:10px"></b>':'')+'</div>'+
+      (M?'':'<div class="n">Give the work and the quantities; the project manager or QS adds the rates.</div>'),
+      '<button class="btn" id="veX">Cancel</button><button class="btn pri" id="veGo">'+(v?'Save':'Save draft')+'</button>');
+    var read=function(){ L=[].map.call(document.querySelectorAll('#veLT tr[data-i]'), function(tr){ var g=function(c){ var x=tr.querySelector(c); return x?x.value.trim():''; };
+      return {description:g('.veLd'), unit:g('.veLu'), qty:g('.veLq'), basis:g('.veLb'), item_ref:g('.veLi'), rate:g('.veLr')}; }); return L; };
+    var keep=function(){ H={title:$('veT').value, source:$('veS').value, instr_ref:$('veR').value, instr_date:$('veD').value, description:$('veDs').value, lump:$('veLs')?$('veLs').value:H.lump}; };
+    var sum=function(){ if(!M) return; document.querySelectorAll('#veLT tr[data-i]').forEach(function(tr){ var r=Val.num(tr.querySelector('.veLr').value), q=Val.num(tr.querySelector('.veLq').value);
+      tr.querySelector('.veLa').textContent=r==null?'':money((q==null?1:q)*r); }); var t=Val.voValue(read(), $('veLs').value); $('veTot').textContent=t==null?'not priced':'B$ '+money(t); };
+    $('veLT').oninput=function(e){ if(e.target.classList.contains('veLi')){ var i=IT[e.target.value], tr=e.target.closest('tr'); if(i){ if(!tr.querySelector('.veLu').value) tr.querySelector('.veLu').value=i.unit||'';
+        if(M&&!tr.querySelector('.veLr').value&&i.rate!=null) tr.querySelector('.veLr').value=i.rate; if(!tr.querySelector('.veLb').value) tr.querySelector('.veLb').value='BQ rate'; } } sum(); };
+    if($('veLs')) $('veLs').oninput=sum; sum();
+    $('veLT').onclick=function(e){ var a=e.target.closest('[data-x]'); if(!a) return; e.preventDefault(); read(); keep(); L.splice(+a.dataset.x,1); if(!L.length) L.push({description:'',unit:'',qty:'',basis:'',item_ref:'',rate:''}); draw(); };
+    if($('veAdd')) $('veAdd').onclick=function(){ read(); keep(); L.push({description:'',unit:'',qty:'',basis:'',item_ref:'',rate:''}); draw(); };
+    $('veX').onclick=closeModal;
+    $('veGo').onclick=function(){ var b=this, body={arza_no:PJ.no, id:v?v.id:'', title:$('veT').value.trim(), source:$('veS').value, instr_ref:$('veR').value.trim(), instr_date:$('veD').value, description:$('veDs').value.trim()};
+      if(!locked) body.lines=read().filter(function(l){ return l.description||l.qty||l.rate; }).map(function(l){ var o={description:l.description, unit:l.unit, qty:l.qty, basis:l.basis, item_ref:l.item_ref}; if(M) o.rate=l.rate; return o; });
+      if(M) body.lump=$('veLs').value.trim();
+      if(meas) body.asbuilt_id=meas.id; else if(v&&v.asbuilt_id) body.asbuilt_id=v.asbuilt_id;
+      busy(b,true); api('voSave',body).then(function(x){ closeModal(); voSet(x); toast('Variation saved'); QT.d=null; voDlg(x.id); }).catch(function(e){ busy(b,false); fail(e); }); };
+  };
+  draw();
+}
+function voExport(){
+  var d=VO.d;
+  xlsxFrom([{ name:'Variations', cols:[14,40,16,14,12,12,12,14,14,14,10], aoa:[[PJ.no+' — variation register '+d.today],[],['VO','Title','Source','Instruction','Status','Submitted','Decided','Client ref','Claimed (B$)','Approved (B$)','Valued']]
+      .concat(d.vos.map(function(v){ return [v.vo_no,v.title,v.source,v.instr_ref||'',v.status,v.submitted_on||'',v.decided_on||'',v.client_ref||'',v.claimed==null?'':+v.claimed,v.approved_value==null?'':+v.approved_value,v.valued?'V'+v.valued:'']; })) },
+    { name:'Lines', cols:[14,44,8,10,12,12,12,14], aoa:[['VO','Description','Unit','Qty','Basis','BQ item','Rate (B$)','Amount (B$)']]
+      .concat([].concat.apply([], d.vos.map(function(v){ return v.lines.map(function(l){ return [v.vo_no,l.description,l.unit||'',l.qty==null?'':+l.qty,l.basis||'',l.item_ref||'',l.rate==null?'':+l.rate,l.amount==null?'':+l.amount]; }); }))) }],
+    PJ.no+' variations '+d.today+'.xlsx');
+}
+
+/* ----- Valuations ----- */
+function vlSet(d){ VL.ed={}; VL.d=d; var el=$('tcBody'); if(el&&TC.tab==='valuations') vlTab(el); notifLoad(); }
+function vlCur(){ var d=VL.d; return d.valuations.filter(function(v){ return v.id===d.sel; })[0]||null; }
+/* lines of the selected valuation with the unsaved edits applied (for the preview) */
+function vlLines(){ var d=VL.d, I={}, out=[];
+  d.items.forEach(function(i){ I[i.item_id]=i; });
+  d.lines.forEach(function(l){ var k=Val.key(l), e=VL.ed[k]; if(e&&e.pct==null) return; out.push(e?Object.assign({}, l, {pct:e.pct, done_qty:e.done_qty}):l); });
+  Object.keys(VL.ed).forEach(function(k){ var e=VL.ed[k]; if(e.pct==null||d.lines.some(function(l){ return Val.key(l)===k; })) return;
+    if(e.kind==='BQ'){ var i=I[e.item_id]; if(i) out.push({kind:'BQ', item_id:i.item_id, amount:i.amount, pct:e.pct, done_qty:e.done_qty}); }
+    else if(e.kind==='VO'){ var x=d.vos.filter(function(o){ return o.id===e.vo_id; })[0]; if(x) out.push({kind:'VO', vo_id:x.id, amount:x.approved_value, pct:e.pct}); } });
+  return out; }
+function vlTab(el){
+  var d=VL.d, C=d.can, v=vlCur(), P=d.project, K=Val.collections(d.valuations, d.today), draft=d.valuations.some(function(x){ return x.status==='Draft'; });
+  if(!d.items.length){ el.innerHTML='<div class="card"><h3>Valuations</h3><div class="n">No contract BQ with amounts for '+esc(PJ.no)+' yet. Import the tender workbook (Tenders) or approve a rationalized BQ (Contract › Rationalized BQ) first.</div></div>'; return; }
+  var pick='<select id="vlSel">'+d.valuations.slice().reverse().map(function(x){ return '<option value="'+x.id+'"'+(x.id===d.sel?' selected':'')+'>'+esc(x.ref+' — to '+fmtDate(x.period_to)+' — '+x.status)+'</option>'; }).join('')+'</select>';
+  el.innerHTML='<div class="card"><div class="bar" style="margin-top:0">'+(d.valuations.length?pick:'<b>No valuation yet</b>')+'<span style="flex:1"></span>'+
+      (C.claim&&!draft?'<button class="btn pri" id="vlNew">+ New valuation</button>':'')+(v?'<button class="btn" id="vlPr">Print</button><button class="btn" id="vlXl">Excel</button>':'')+'</div>'+
+    kpiRow([['Contract sum','B$ '+money(P.contract_sum),d.revision?'contract BQ '+d.revision.rev:'tendered BQ'],['Certified to date','B$ '+money(K.certified),K.waiting?'B$ '+money(K.waiting)+' awaiting a certificate':'all submitted are certified'],
+      ['Received','B$ '+money(K.paid),''],['Outstanding','B$ '+money(K.outstanding),K.aging.over+K.aging.a90?'B$ '+money(K.aging.a90+K.aging.over)+' over 60 days':K.aging.a60?'B$ '+money(K.aging.a60)+' 31–60 days':'within 30 days'],
+      ['Retention held','B$ '+money(K.held),P.retention_pct!=null?(+P.retention_pct)+'%'+(P.retention_limit_pct!=null?', limit '+(+P.retention_limit_pct)+'% of the contract sum':''):'retention % not set']])+
+    (P.retention_pct==null?'<div class="note w">The retention % is not set on this project (Edit details › Retention). Valuations work it out as 0 until it is.</div>':'')+
+    (v?'':'<div class="n">'+(C.claim?'Start the first interim valuation with + New valuation: value the work done to date per BQ item (% or quantity), the approved variations and the materials on site.':'QS prepares the interim valuations.')+'</div>')+'</div>'+
+    (v?'<div id="vlBody"></div>':'');
+  if($('vlSel')) $('vlSel').onchange=function(){ var id=+this.value; if(Object.keys(VL.ed).length&&!confirm('Discard the unsaved changes?')){ this.value=d.sel; return; }
+    vlLoad(true, id).then(function(x){ VL.ed={}; VL.d=x; vlTab(el); }).catch(fail); };
+  if($('vlNew')) $('vlNew').onclick=vlNewDlg;
+  if($('vlPr')) $('vlPr').onclick=function(){ vlPrint(v); };
+  if($('vlXl')) $('vlXl').onclick=function(){ if(xlsxReady()) vlExport(v); };
+  if(v) vlBody($('vlBody'), v);
+}
+function vlNewDlg(){
+  var d=VL.d, last=d.valuations[d.valuations.length-1];
+  pmodal('New interim valuation — '+PJ.no, '<div class="form"><div class="f"><label for="vnD">Valuation date (work done up to)</label><input id="vnD" type="date" value="'+esc(d.today)+'"></div>'+
+      '<div class="f"><label for="vnR">Reference <span class="hint">optional</span></label><input id="vnR" maxlength="60" placeholder="'+esc(PJ.no+'-V'+String((last?last.val_no:0)+1).padStart(2,'0'))+'"></div></div>'+
+    '<div class="n">'+(last?'Starts from '+esc(last.ref)+'\'s figures (cumulative): change only what moved since.':'The first valuation starts empty.')+' Suggestions from the site measurements and the programme are shown next to each item.</div>',
+    '<button class="btn" id="vnX">Cancel</button><button class="btn pri" id="vnGo">Start valuation</button>');
+  $('vnX').onclick=closeModal;
+  $('vnGo').onclick=function(){ var b=this; busy(b,true); api('valAct',{arza_no:PJ.no, action:'create', period_to:$('vnD').value, ref:$('vnR').value.trim()})
+    .then(function(x){ closeModal(); vlSet(x); toast('Valuation started'); }).catch(function(e){ busy(b,false); fail(e); }); };
+}
+function vlBody(b, v){
+  var d=VL.d, C=d.can, ed=v.status==='Draft'&&C.claim, P=d.project, L=vlLines(), T=ed?Val.preview(v, L, P):v, S=Val.summary(Object.assign({}, v, T)), dirty=Object.keys(VL.ed).length;
+  var sg=Val.suggest(d.items, d.site, d.acts), Li=Val.index(L), Pv=Val.index(d.prev), f=VL.f, q=VL.q.toLowerCase();
+  var items=d.items.filter(function(i){ var l=Li['BQ:'+i.item_id], s=sg[i.item_id];
+    if(f==='valued'&&!l) return false; if(f==='not'&&l) return false;
+    if(f==='sugg'&&!(s&&((s.site!=null&&Math.abs(s.site-(l?+l.pct:0))>=1)||(s.prog!=null&&Math.abs(s.prog-(l?+l.pct:0))>=1)))) return false;
+    if(f==='moved'&&!(l&&Math.abs((+l.pct||0)-(Pv['BQ:'+i.item_id]?+Pv['BQ:'+i.item_id].pct||0:0))>0.0005)) return false;
+    return !q||(i.item_id+' '+(i.description||'')).toLowerCase().indexOf(q)>=0; });
+  var A=[];
+  if(ed){ A.push(['save','Save changes'+(dirty?' ('+dirty+')':''),dirty?'pri':'']); A.push(['adjust','Retention & deductions…']); A.push(['delete','Delete draft']); A.push(['submit','Submit…','pri']); }
+  if(C.claim&&v.status==='Submitted'){ A.push(['unsubmit','Back to draft']); A.push(['certify','Record certificate…','pri']); }
+  if(C.claim&&v.status==='Certified') A.push(['uncertify','Take back the certificate']);
+  if(C.claim&&(v.status==='Certified'||v.status==='Part paid')) A.push(['pay','Record payment…','pri']);
+  var bill=null, rows='';
+  items.forEach(function(i){
+    if(i.bill!==bill){ bill=i.bill; rows+='<tr class="vl-bill"><td colspan="'+(ed?10:9)+'"><b>'+esc(bill||'(no bill)')+'</b></td></tr>'; }
+    var l=Li['BQ:'+i.item_id], pv=Pv['BQ:'+i.item_id], s=sg[i.item_id]||{}, pc=l?+l.pct:0, mv=pc-(pv?+pv.pct||0:0);
+    rows+='<tr data-it="'+esc(i.item_id)+'"><td class="no nw">'+esc(i.item_id)+(i.provisional==='Y'?' <span class="chip st-Pricing" title="Provisional / PC sum">PS</span>':'')+'</td><td class="dsc vl-d" title="'+esc(i.description||'')+'">'+esc(String(i.description||'').slice(0,110))+'</td><td>'+esc(i.unit||'')+'</td>'+
+      '<td class="r num">'+qty(i.qty)+'</td><td class="r num">'+money(i.amount)+'</td><td class="r num sub2">'+(pv?qty(pv.pct)+'%':'')+'</td>'+
+      (ed?'<td class="r"><input class="vlP" inputmode="decimal" value="'+esc(l?qty(l.pct):'')+'" style="width:62px;text-align:right" aria-label="% done '+esc(i.item_id)+'"></td>'+
+          '<td class="r"><input class="vlQ" inputmode="decimal" value="'+esc(l&&l.done_qty!=null?l.done_qty:'')+'" style="width:70px;text-align:right"'+(+i.qty>0?'':' disabled')+' aria-label="qty done '+esc(i.item_id)+'"></td>'
+         :'<td class="r num">'+(l?qty(l.pct)+'%':'')+'</td>')+
+      '<td class="r num'+(mv<-0.0005?' neg':'')+'">'+(l?money(Val.lineValue(i.amount, l.pct)):'')+'</td>'+
+      '<td class="nw sub2">'+(s.site!=null?'<a href="#" data-sg="'+s.site+'" title="Site measured '+esc(qty(s.site_qty))+' '+esc(i.unit||'')+'">site '+qty(s.site)+'%</a> ':'')+(s.prog!=null?'<a href="#" data-sg="'+s.prog+'" title="Programme % of the activities listing this item">prog. '+qty(s.prog)+'%</a>':'')+'</td></tr>';
+  });
+  var vos=d.vos.filter(function(x){ return x.status==='Approved'; }), mos=L.filter(function(l){ return l.kind==='MOS'; });
+  b.innerHTML='<div class="card"><div class="bar" style="margin-top:0"><h3 style="margin:0">'+esc(v.ref)+' — work done to '+esc(fmtDate(v.period_to))+'</h3> '+vlChip(v.status)+'<span style="flex:1"></span>'+
+      A.map(function(a){ return '<button class="btn'+(a[2]?' '+a[2]:'')+'" data-vl="'+a[0]+'">'+esc(a[1])+'</button>'; }).join('')+'</div>'+
+    '<div class="scope">'+(v.submitted_on?'Submitted '+esc(fmtDate(v.submitted_on))+' · ':'')+(v.cert_no?'Certificate '+esc(v.cert_no)+' of '+esc(fmtDate(v.cert_date))+' — B$ '+money(v.certified)+(+v.certified!==+v.amount?' (claimed B$ '+money(v.amount)+')':'')+' · ':'')+
+      (v.status==='Part paid'||v.status==='Paid'?'Received B$ '+money(v.paid)+' · ':'')+'prepared by '+esc(v.created_by||'')+'</div>'+
+    (dirty?'<div class="note">Unsaved changes — the figures below are a preview. Press <b>Save changes</b>.</div>':'')+
+    '<div class="grid2 vl-g"><div><table class="mini vl-sum">'+S.map(function(r){ return '<tr class="'+(r[3]||'')+'"><td>'+r[0]+'</td><td>'+esc(r[1])+'</td><td class="r num">'+money(r[2])+'</td></tr>'; }).join('')+'</table></div>'+
+      '<div>'+(v.payments.length?'<h3>Payments</h3>'+v.payments.map(function(y){ return '<div class="qt-l"><b>'+esc(fmtDate(y.paid_on))+'</b> B$ '+money(y.amount)+(y.ref?' · '+esc(y.ref):'')+' <span class="sub2">'+esc(y.by||'')+'</span>'+
+          (C.claim?' <a href="#" data-up="'+y.id+'">remove</a>':'')+'</div>'; }).join('')+'<div class="n">Outstanding B$ '+money(v.outstanding)+'</div>':'')+
+        '<h3>By bill</h3><table class="mini">'+Val.bills(d.items, L).map(function(x){ return '<tr><td>'+esc(x.bill)+'</td><td class="r num">'+money(x.done)+'</td><td class="r num sub2">of '+money(x.contract)+'</td><td class="r num">'+qty(x.pct)+'%</td></tr>'; }).join('')+'</table>'+
+        (v.notes?'<div class="n">'+esc(v.notes)+'</div>':'')+'</div></div></div>'+
+    '<div class="card"><h3>Contract BQ — cumulative % done</h3><div class="bar" style="margin-top:0"><select id="vlF">'+[['all','All items'],['valued','Valued'],['not','Not valued'],['moved','Moved since the last valuation'],['sugg','Differs from a suggestion']]
+        .map(function(o){ return '<option value="'+o[0]+'"'+(f===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select><input id="vlQs" type="search" placeholder="Search item, description" value="'+esc(VL.q)+'" style="flex:1 1 160px;min-width:0">'+
+      (ed?'<button class="btn" id="vlSg" title="Fill items not valued yet from the site measurements, else the programme">Use suggestions for blank items</button>':'')+'</div>'+
+      '<div class="tbl"><table class="mini" id="vlT"><thead><tr><th>Item</th><th>Description</th><th>Unit</th><th class="r">Qty</th><th class="r">Amount B$</th><th class="r">Prev.</th>'+(ed?'<th class="r">% done</th><th class="r">Qty done</th>':'<th class="r">% done</th>')+
+        '<th class="r">Value B$</th><th>Suggestion</th></tr></thead><tbody>'+(rows||'<tr><td colspan="10" class="sub2">No item matches.</td></tr>')+'</tbody></table></div>'+
+      (ed?'<div class="n">Type the cumulative % done, or the quantity done (the % follows). Blank = not valued. A figure below the previous valuation shows in red — note the reason on the claim.</div>':'')+'</div>'+
+    '<div class="card"><h3>Variations (approved)</h3>'+(vos.length?'<div class="tbl"><table class="mini" id="vlVT"><thead><tr><th>VO</th><th class="r">Approved B$</th><th class="r">Prev.</th><th class="r">% done</th><th class="r">Value B$</th></tr></thead><tbody>'+
+        vos.map(function(x){ var l=Li['VO:'+x.id], pv=Pv['VO:'+x.id]; return '<tr data-vo="'+x.id+'"><td><b class="no">'+esc(x.vo_no)+'</b> '+esc(x.title)+'</td><td class="r num">'+money(x.approved_value)+'</td><td class="r num sub2">'+(pv?qty(pv.pct)+'%':'')+'</td>'+
+          '<td class="r">'+(ed?'<input class="vlV" inputmode="decimal" value="'+esc(l?qty(l.pct):'')+'" style="width:62px;text-align:right">':(l?qty(l.pct)+'%':''))+'</td><td class="r num">'+(l?money(Val.lineValue(x.approved_value, l.pct)):'')+'</td></tr>'; }).join('')+'</tbody></table></div>'
+        :'<div class="n">No approved variation yet (Variations tab).</div>')+
+      (d.vos.some(function(x){ return x.status==='Submitted'; })?'<div class="n">Submitted, not approved yet: '+d.vos.filter(function(x){ return x.status==='Submitted'; }).map(function(x){ return esc(x.vo_no)+' (B$ '+money(x.claimed)+')'; }).join(', ')+'.</div>':'')+'</div>'+
+    '<div class="card"><h3>Materials on site</h3>'+(mos.length?mos.map(function(m){ return '<div class="qt-l">'+esc(m.description)+(m.qty!=null?' · '+qty(m.qty)+' '+esc(m.unit||''):'')+' — <b>B$ '+money(m.value)+'</b>'+(m.note?' · <i>'+esc(m.note)+'</i>':'')+
+        (ed?' <a href="#" data-mr="'+m.id+'">remove</a>':'')+'</div>'; }).join(''):'<div class="n">None on this valuation.</div>')+
+      (ed?'<div class="hrow" style="margin-top:6px"><input id="vlMd" placeholder="Materials (e.g. rebar Y12 delivered, not fixed)" maxlength="200" style="flex:2 1 200px;min-width:0"><input id="vlMq" placeholder="qty" inputmode="decimal" style="width:70px"><input id="vlMu" placeholder="unit" style="width:56px">'+
+        '<input id="vlMv" placeholder="value B$" inputmode="decimal" style="width:100px"><button class="btn sm" id="vlMa">+ Add</button></div><div class="n">Value at the PO / invoice price of materials delivered and not yet built in; the client may allow only part of it.</div>':'')+'</div>';
+  var tb=$('vlT'), mark=function(k, e){ VL.ed[k]=e; vlBody(b, v); };
+  $('vlF').onchange=function(){ VL.f=this.value; vlBody(b, v); };
+  var qt=null; $('vlQs').oninput=function(){ var x=this.value; clearTimeout(qt); qt=setTimeout(function(){ VL.q=x; vlBody(b, v); var e=$('vlQs'); if(e){ e.focus(); e.setSelectionRange(x.length,x.length); } },250); };
+  if(ed){
+    tb.onchange=function(e){ var tr=e.target.closest('tr[data-it]'); if(!tr) return; var id=tr.dataset.it, i=d.items.filter(function(x){ return x.item_id===id; })[0];
+      if(e.target.classList.contains('vlQ')){ var dq=Val.num(e.target.value); if(e.target.value.trim()===''){ mark('BQ:'+id, {kind:'BQ', item_id:id, pct:null, done_qty:null}); return; }
+        if(dq==null||dq<0){ toast('Give a quantity',true); return; } if(dq>+i.qty){ toast(id+': more than the contract quantity ('+qty(i.qty)+') — value the extra as a variation',true); return; }
+        mark('BQ:'+id, {kind:'BQ', item_id:id, pct:Val.pctFromQty(dq, i.qty), done_qty:dq}); }
+      else if(e.target.classList.contains('vlP')){ var p=Val.num(e.target.value); if(e.target.value.trim()===''||p===0){ mark('BQ:'+id, {kind:'BQ', item_id:id, pct:null, done_qty:null}); return; }
+        if(p==null||p<0||p>100){ toast('% done must be 0 to 100',true); return; } mark('BQ:'+id, {kind:'BQ', item_id:id, pct:p, done_qty:null}); } };
+    tb.onclick=function(e){ var a=e.target.closest('[data-sg]'); if(!a) return; e.preventDefault(); var id=a.closest('tr').dataset.it; mark('BQ:'+id, {kind:'BQ', item_id:id, pct:+a.dataset.sg||null, done_qty:null}); };
+    if($('vlVT')) $('vlVT').onchange=function(e){ var tr=e.target.closest('tr[data-vo]'); if(!tr) return; var p=Val.num(e.target.value), id=+tr.dataset.vo;
+      if(e.target.value.trim()===''||p===0){ mark('VO:'+id, {kind:'VO', vo_id:id, pct:null}); return; } if(p==null||p<0||p>100){ toast('% done must be 0 to 100',true); return; } mark('VO:'+id, {kind:'VO', vo_id:id, pct:p}); };
+    $('vlSg').onclick=function(){ var n=0; d.items.forEach(function(i){ var s=sg[i.item_id], k='BQ:'+i.item_id; if(!s||Li[k]) return; var p=s.site!=null?s.site:s.prog; if(p) { VL.ed[k]={kind:'BQ', item_id:i.item_id, pct:p, done_qty:null}; n++; } });
+      toast(n?n+' item'+(n===1?'':'s')+' filled — check them, then Save changes':'No blank item has a suggestion'); vlBody(b, v); };
+    $('vlMa').onclick=function(){ var x=this; busy(x,true); api('valAct',{arza_no:PJ.no, action:'lines', id:v.id, lines:[{kind:'MOS', description:$('vlMd').value.trim(), qty:$('vlMq').value.trim(), unit:$('vlMu').value.trim(), value:$('vlMv').value.trim()}]})
+      .then(function(r){ vlKeep(r); toast('Materials added'); }).catch(function(e){ busy(x,false); fail(e); }); };
+  }
+  b.onclick=function(e){ var a=e.target.closest('[data-vl],[data-up],[data-mr]'); if(!a) return; e.preventDefault();
+    if(a.dataset.mr){ api('valAct',{arza_no:PJ.no, action:'lines', id:v.id, lines:[{kind:'MOS', id:a.dataset.mr, remove:true}]}).then(function(r){ vlKeep(r); toast('Removed'); }).catch(fail); return; }
+    if(a.dataset.up){ if(confirm('Remove this payment?')) api('valAct',{arza_no:PJ.no, action:'unpay', id:v.id, payment_id:a.dataset.up}).then(function(r){ vlSet(r); toast('Payment removed'); }).catch(fail); return; }
+    vlAction(a.dataset.vl, v, a); };
+}
+/* after saving lines: keep the other unsaved edits */
+function vlKeep(r){ var keep=VL.ed; VL.d=r; VL.ed=keep; var el=$('tcBody'); if(el) vlTab(el); }
+function vlAction(k, v, btn){
+  var d=VL.d, done=function(r, msg){ closeModal(); vlSet(r); toast(msg); };
+  if(k==='save'){ var lines=Object.keys(VL.ed).map(function(x){ var e=VL.ed[x]; return e.kind==='BQ'?{kind:'BQ', item_id:e.item_id, pct:e.pct==null?'':e.pct, done_qty:e.done_qty==null?'':e.done_qty}:{kind:'VO', vo_id:e.vo_id, pct:e.pct==null?'':e.pct}; });
+    if(!lines.length){ toast('Nothing changed'); return; }
+    lines=lines.map(function(l){ if(l.kind==='BQ'&&l.done_qty!=='') delete l.pct; return l; });
+    busy(btn,true); api('valAct',{arza_no:PJ.no, action:'lines', id:v.id, lines:lines}).then(function(r){ done(r, lines.length+' line'+(lines.length===1?'':'s')+' saved'); }).catch(function(e){ busy(btn,false); fail(e); }); return; }
+  if(Object.keys(VL.ed).length&&k!=='adjust'&&!confirm('There are unsaved changes. Continue without them?')) return;
+  if(k==='delete'){ if(confirm('Delete the draft '+v.ref+'?')) api('valAct',{arza_no:PJ.no, action:'delete', id:v.id}).then(function(r){ done(r, v.ref+' deleted'); }).catch(fail); return; }
+  if(k==='unsubmit'||k==='uncertify'){ api('valAct',{arza_no:PJ.no, action:k, id:v.id}).then(function(r){ done(r, k==='unsubmit'?v.ref+' back to draft':'Certificate taken back'); }).catch(fail); return; }
+  if(k==='adjust'){ var P=d.project, half=Math.round(v.retention*50)/100;
+    pmodal('Retention & deductions — '+v.ref, '<div class="form">'+
+        '<div class="f"><label for="vaD">Valuation date</label><input id="vaD" type="date" value="'+esc(v.period_to)+'"></div><div class="f"><label for="vaR">Reference</label><input id="vaR" maxlength="60" value="'+esc(v.ref)+'"></div>'+
+        '<div class="f"><label for="vaRt">Retention (B$) <span class="hint">blank = worked out</span></label><input id="vaRt" inputmode="decimal" value="'+esc(v.retention_set?v.retention:'')+'" placeholder="'+esc(money(v.retention))+'"><div class="hint">'+(P.retention_pct!=null?(+P.retention_pct)+'% of the gross'+(P.retention_limit_pct!=null?', up to '+(+P.retention_limit_pct)+'% of the contract sum':''):'retention % not set')+'</div></div>'+
+        '<div class="f"><label for="vaRl">Retention released (B$, to date)</label><input id="vaRl" inputmode="decimal" value="'+esc(v.released||'')+'"><div class="hint">'+(P.actual_completion?'<a href="#" data-rel="half">half (CPC '+esc(fmtDate(P.actual_completion))+'): '+money(half)+'</a>'+
+          (P.dlp_end?' · <a href="#" data-rel="all">all (DLP ends '+esc(fmtDate(P.dlp_end))+'): '+money(v.retention)+'</a>':' · DLP end not set'):'released from practical completion (CPC) — not completed yet')+'</div></div>'+
+        '<div class="f"><label for="vaL">Liquidated damages (B$, to date)</label><input id="vaL" inputmode="decimal" value="'+esc(v.lad||'')+'"><div class="hint">'+(P.lad_rate!=null?'LAD rate B$ '+money(P.lad_rate)+' / day':'LAD rate not set')+'</div></div>'+
+        '<div class="f"><label for="vaO">Other deductions (B$, to date)</label><input id="vaO" inputmode="decimal" value="'+esc(v.other||'')+'"></div>'+
+        '<div class="f full"><label for="vaOn">What the other deductions are</label><input id="vaOn" maxlength="300" value="'+esc(v.other_note||'')+'"></div>'+
+        '<div class="f full"><label for="vaN">Notes on the valuation <span class="hint">optional — e.g. reasons for items below the last valuation</span></label><input id="vaN" maxlength="1000" value="'+esc(v.notes||'')+'"></div></div>',
+      '<button class="btn" id="vaX">Cancel</button><button class="btn pri" id="vaGo">Save</button>');
+    $('vaX').onclick=closeModal;
+    $('impBody').onclick=function(e){ var a=e.target.closest('[data-rel]'); if(!a) return; e.preventDefault(); $('vaRl').value=a.dataset.rel==='half'?half:v.retention; };
+    $('vaGo').onclick=function(){ var b=this; busy(b,true); api('valAct',{arza_no:PJ.no, action:'adjust', id:v.id, period_to:$('vaD').value, ref:$('vaR').value.trim(), retention:$('vaRt').value.trim(),
+        released:$('vaRl').value.trim()||'0', lad:$('vaL').value.trim()||'0', other:$('vaO').value.trim()||'0', other_note:$('vaOn').value.trim(), notes:$('vaN').value.trim()})
+      .then(function(r){ var keep=VL.ed; closeModal(); VL.d=r; VL.ed=keep; var el=$('tcBody'); if(el) vlTab(el); toast('Saved'); }).catch(function(e){ busy(b,false); fail(e); }); };
+    return; }
+  var F={submit:['Submit '+v.ref,'<div class="f"><label for="vsD">Date submitted to the client</label><input id="vsD" type="date" max="'+esc(d.today)+'" value="'+esc(d.today)+'"></div>'+
+      '<div class="f"><label for="vsR">Reference</label><input id="vsR" maxlength="60" value="'+esc(v.ref)+'"></div>','Submit','This valuation: B$ '+money(v.amount)+'. Once submitted it is frozen; print it for the client.'],
+    certify:['Certificate for '+v.ref,'<div class="f"><label for="vsN">Client\'s certificate no.</label><input id="vsN" maxlength="80"></div><div class="f"><label for="vsD">Certificate date</label><input id="vsD" type="date" max="'+esc(d.today)+'" value="'+esc(d.today)+'"></div>'+
+      '<div class="f"><label for="vsA">Amount certified (B$)</label><input id="vsA" inputmode="decimal" value="'+esc(v.amount)+'"><div class="hint">claimed B$ '+money(v.amount)+' — type the client\'s figure if it differs</div></div>','Record certificate','The next valuation\'s "previous" follows the certified amount.'],
+    pay:['Payment for '+v.ref,'<div class="f"><label for="vsD">Date received</label><input id="vsD" type="date" max="'+esc(d.today)+'" value="'+esc(d.today)+'"></div><div class="f"><label for="vsA">Amount (B$)</label><input id="vsA" inputmode="decimal" value="'+esc(v.outstanding)+'"></div>'+
+      '<div class="f full"><label for="vsR">Ref <span class="hint">TAFIS / cheque / transfer</span></label><input id="vsR" maxlength="120"></div>','Record payment','Outstanding B$ '+money(v.outstanding)+'.']}[k];
+  if(!F) return;
+  pmodal(F[0], '<div class="form">'+F[1]+'</div><div class="n">'+esc(F[3])+'</div>', '<button class="btn" id="vsX">Cancel</button><button class="btn pri" id="vsGo">'+esc(F[2])+'</button>');
+  $('vsX').onclick=closeModal;
+  $('vsGo').onclick=function(){ var b=this, g=function(i){ return $(i)?$(i).value.trim():''; }, body={arza_no:PJ.no, action:k, id:v.id};
+    if(k==='submit'){ body.date=g('vsD'); body.ref=g('vsR'); } else if(k==='certify'){ body.cert_no=g('vsN'); body.cert_date=g('vsD'); body.amount=g('vsA'); } else { body.date=g('vsD'); body.amount=g('vsA'); body.ref=g('vsR'); }
+    busy(b,true); api('valAct',body).then(function(r){ done(r, {submit:v.ref+' submitted',certify:'Certificate recorded',pay:'Payment recorded'}[k]); if(k==='submit'&&confirm('Print '+v.ref+' for the client now?')){ var x=vlCur(); if(x) vlPrint(x); } })
+      .catch(function(e){ busy(b,false); fail(e); }); };
+}
+function vlPrint(v){
+  var d=VL.d, P=d.project, c=company(), L=d.lines, S=Val.summary(v), I={}; d.items.forEach(function(i){ I[i.item_id]=i; });
+  var bq=L.filter(function(l){ return l.kind==='BQ'; }), vo=L.filter(function(l){ return l.kind==='VO'; }), mos=L.filter(function(l){ return l.kind==='MOS'; }), Pv=Val.index(d.prev);
+  var draft=v.status==='Draft';
+  printDoc('Interim valuation '+v.ref, letterhead()+(draft?'<div style="text-align:center;color:#b00;font-weight:bold">DRAFT — NOT SUBMITTED</div>':'')+
+    '<h1>INTERIM VALUATION NO. '+v.val_no+'<br><span style="font-size:11px;letter-spacing:0">Application for interim payment</span></h1>'+
+    '<table class="meta"><tr><td class="k">Project</td><td colspan="3"><b>'+esc(PJ.no+' — '+(P.title||''))+'</b></td></tr>'+
+      '<tr><td class="k">Contract no.</td><td>'+esc(P.contract_no||'')+'</td><td class="k">Employer</td><td>'+esc(P.client||'')+'</td></tr>'+
+      '<tr><td class="k">Our ref</td><td>'+esc(v.ref)+'</td><td class="k">Work done up to</td><td>'+esc(fmtDate(v.period_to))+'</td></tr>'+
+      '<tr><td class="k">Contract sum</td><td>B$ '+money(P.contract_sum)+(d.revision?' ('+esc(d.revision.rev)+')':'')+'</td><td class="k">Retention</td><td>'+(P.retention_pct!=null?(+P.retention_pct)+'%'+(P.retention_limit_pct!=null?', limit '+(+P.retention_limit_pct)+'% of the contract sum':''):'—')+'</td></tr>'+
+      (v.submitted_on?'<tr><td class="k">Submitted</td><td>'+esc(fmtDate(v.submitted_on))+'</td><td class="k">Commencement</td><td>'+esc(fmtDate(P.commencement_date)||'')+'</td></tr>':'')+'</table>'+
+    '<h3>Summary</h3><table class="it sm"><tbody>'+S.map(function(r){ return '<tr'+(r[3]?' class="'+r[3]+'"':'')+'><td style="width:24px">'+r[0]+'</td><td>'+esc(r[1])+'</td><td class="r" style="width:120px">'+money(r[2])+'</td></tr>'; }).join('')+'</tbody></table>'+
+    '<p style="font-size:10.5px">We request payment of <b>B$ '+money(v.amount)+'</b> for this valuation.</p>'+
+    '<h3>Summary by bill</h3><table class="it"><thead><tr><th>Bill</th><th class="r">Contract (B$)</th><th class="r">Work done to date (B$)</th><th class="r">%</th></tr></thead><tbody>'+
+      Val.bills(d.items, L).map(function(x){ return '<tr><td>'+esc(x.bill)+'</td><td class="r">'+money(x.contract)+'</td><td class="r">'+money(x.done)+'</td><td class="r">'+qty(x.pct)+'</td></tr>'; }).join('')+
+      '<tr class="sub"><td>Total</td><td class="r">'+money(d.items.reduce(function(a,i){ return a+(+i.amount||0); },0))+'</td><td class="r">'+money(v.work)+'</td><td></td></tr></tbody></table>'+
+    (vo.length?'<h3>Variations (approved)</h3><table class="it"><thead><tr><th>VO</th><th class="r">Approved (B$)</th><th class="r">% done</th><th class="r">Value (B$)</th></tr></thead><tbody>'+
+      vo.map(function(l){ return '<tr><td>'+esc(l.description)+'</td><td class="r">'+money(l.amount)+'</td><td class="r">'+qty(l.pct)+'</td><td class="r">'+money(l.value)+'</td></tr>'; }).join('')+'<tr class="sub"><td colspan="3">Total</td><td class="r">'+money(v.vos)+'</td></tr></tbody></table>':'')+
+    (mos.length?'<h3>Materials on site</h3><table class="it"><thead><tr><th>Materials</th><th class="r">Qty</th><th class="r">Value (B$)</th></tr></thead><tbody>'+
+      mos.map(function(l){ return '<tr><td>'+esc(l.description)+(l.note?' — '+esc(l.note):'')+'</td><td class="r">'+(l.qty!=null?qty(l.qty)+' '+esc(l.unit||''):'')+'</td><td class="r">'+money(l.value)+'</td></tr>'; }).join('')+'<tr class="sub"><td colspan="2">Total</td><td class="r">'+money(v.mos)+'</td></tr></tbody></table>':'')+
+    (v.notes?'<p style="font-size:10.5px"><b>Notes:</b> '+esc(v.notes)+'</p>':'')+
+    '<table class="sig"><tr><td>Prepared by (ARZA)<br><br><br>____________________<br>'+esc(v.created_by||'')+'<br>Quantity Surveyor</td><td>Checked by (ARZA)<br><br><br>____________________<br>Project Manager</td>'+
+      '<td>Received / certified for the Employer<br><br><br>____________________<br>Name, signature, stamp &amp; date</td></tr></table>'+
+    '<div style="page-break-before:always"></div><h3>Annex A — Contract BQ, work done to date</h3><table class="it ax"><thead><tr><th>Item</th><th>Description</th><th>Unit</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th><th class="r">Prev. %</th><th class="r">% to date</th><th class="r">Value to date</th></tr></thead><tbody>'+
+      bq.map(function(l){ var i=I[l.item_id]||l, pv=Pv['BQ:'+l.item_id]; return '<tr><td>'+esc(l.item_id)+'</td><td>'+esc(String(i.description||'').slice(0,160))+'</td><td>'+esc(i.unit||'')+'</td><td class="r">'+qty(i.qty)+'</td><td class="r">'+money(i.rate)+'</td><td class="r">'+money(l.amount)+'</td>'+
+        '<td class="r">'+(pv?qty(pv.pct):'')+'</td><td class="r">'+qty(l.pct)+'</td><td class="r">'+money(l.value)+'</td></tr>'; }).join('')+
+      '<tr class="sub"><td colspan="8">Total work done (A)</td><td class="r">'+money(v.work)+'</td></tr></tbody></table>'+
+    '<div class="ft">'+esc(v.ref)+' · '+esc(c.name)+' · QS CRM</div>',
+    '.sm td{border:1px solid #9aa0b4;padding:4px 6px}.sub td{font-weight:bold;background:#f3f4fa}.total td{font-weight:bold;background:#e3e7fb;font-size:12px}.ax{font-size:9px}.sig{width:100%;margin-top:26px;font-size:10.5px}.sig td{width:33%;vertical-align:top;padding-right:14px}');
+}
+function vlExport(v){
+  var d=VL.d, Li=Val.index(d.lines), Pv=Val.index(d.prev);
+  xlsxFrom([{ name:'Summary', cols:[4,52,16], aoa:[[PJ.no+' — '+v.ref+' (work done to '+v.period_to+') — '+v.status],[]].concat(Val.summary(v).map(function(r){ return [r[0], r[1], r[2]]; })) },
+    { name:'BQ', cols:[12,14,52,8,10,12,14,9,9,14], aoa:[['Item','Bill','Description','Unit','Qty','Rate (B$)','Amount (B$)','Prev. %','% to date','Value (B$)']]
+      .concat(d.items.map(function(i){ var l=Li['BQ:'+i.item_id], pv=Pv['BQ:'+i.item_id]; return [i.item_id,i.bill||'',i.description||'',i.unit||'',i.qty==null?'':+i.qty,i.rate==null?'':+i.rate,+i.amount||0,pv?+pv.pct:'',l?+l.pct:'',l?+l.value:'']; })) },
+    { name:'VOs & materials', cols:[8,52,14,9,14], aoa:[['Kind','Description','Amount (B$)','% to date','Value (B$)']]
+      .concat(d.lines.filter(function(l){ return l.kind!=='BQ'; }).map(function(l){ return [l.kind,l.description,l.kind==='MOS'?'':+l.amount,l.kind==='MOS'?'':+l.pct,+l.value]; })) },
+    { name:'Valuations', cols:[14,11,12,14,14,14,14,14,14,16,14,14], aoa:[['Ref','To','Status','Gross','Retention','Released','Net','Previous','This valuation','Certificate','Certified','Received']]
+      .concat(d.valuations.map(function(x){ return [x.ref,x.period_to,x.status,+x.gross,+x.retention,+x.released,+x.net,+x.previous,+x.amount,x.cert_no||'',x.certified==null?'':+x.certified,+x.paid]; })) }],
+    PJ.no+' '+v.ref+' valuation.xlsx');
 }
 /* RFQ page: purchase order from the award (QS, Procurement) — landed B$ prices per line from the awarded quote */
 function rdPO(D){
