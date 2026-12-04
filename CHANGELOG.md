@@ -2,6 +2,16 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v4.5.1 — 4 Dec 2026
+
+- Projects › Cost (lump-sum projects, amounts only; project managers see their own projects): the cost budget, the actual cost and the cost report.
+- Cost budget (QS): import the ARZA tender workbook — the Rate Analysis and Prelims build-ups give the net cost of each BQ item by Labour, Material, Plant, Subcontract, Allowance and Preliminaries (quotation items at the quoted cost); items outside the build-up at amount ÷ (1 + the workbook’s own mark-up), provisional sums at face value. For jobs without a workbook: the contract BQ less one overhead & profit %.
+- Actual cost: labour from the manpower day sheets (labour rate in force), materials issued from the project store at average cost, and cost lines for subcontract invoices, plant hire and other costs — typed (PM / QS) or imported from Excel (template or a ledger export; lines already recorded are skipped). POs not yet delivered show as committed.
+- Cost report: budget vs earned (each item’s budget × its % done in the latest valuation) vs actual, cost variance and CPI, by cost head, by bill and by month; forecast final cost and margin. Print and Excel.
+- Projects › Final account (QS): JKR-style statement — contract sum, less provisional & PC sums, add sums expended, remeasurement (final quantities typed or filled from a measure set), approved variations, other adjustments = final contract sum; less LADs and amounts certified = balance. Draft → Submitted → Agreed (client ref, agreed sum); printed with its schedules. Open variations must be decided before it is submitted.
+- When the final account is agreed and the valuation payments reach the agreed sum, the project’s final payment is recorded by itself; the project is archived once the DLP has ended.
+- Bell: cost overrun (actual above 110% of the budget earned, or above the whole budget), no cost budget on an Ongoing project, final account not agreed 30 days after completion.
+
 ## v4.5.0 — 4 Dec 2026
 
 - Projects › Variations (lump-sum projects): the VO register, numbered per project (T08-VO-001). Engineers raise variations from a site / client instruction, a design change or a measurement “not in the BQ” (no amounts); the project manager or QS prices them (BQ rate, pro-rata, star rate, daywork, quotation or a lump sum, negative for an omission) and submits them; QS records the client’s approval with the approved value and ref, a rejection or a withdrawal. Excel export.
