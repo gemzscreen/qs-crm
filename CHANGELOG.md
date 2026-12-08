@@ -2,6 +2,11 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v4.5.2 — 7 Dec 2026
+
+- Pricing masterlist v4: the QS CRM now reads “ARZA Tender Pricing Masterlist – Dec 2026 v4”. Its tabs were renamed: Rates → ARZA SOR, Res → Resources, LP → Labour & Plant (RA → Build-ups, Prod → Outputs). The masterlist page shows the new columns (availability, lead time, stock, best quote, ABCi status, SSOR check).
+- Code.gs changed (v4.5.2): paste it in Apps Script, run setMasterlist() once and deploy a new version. It reads the new tab names and still falls back to the old ones, so the v3 sheet keeps working until then.
+
 ## v4.5.1 — 4 Dec 2026
 
 - Projects › Cost (lump-sum projects, amounts only; project managers see their own projects): the cost budget, the actual cost and the cost report.
@@ -150,7 +155,7 @@ Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs change
 - Must-pass checks per RFQ (all lines priced, to spec, still valid, arrives in time): a quote that fails cannot be proposed; defaults in RFQ settings. Shown in the comparison, the approval pack and the Excel.
 - Quote validity alerts on the RFQ page and the Dashboard (default: quotes running out within 7 days).
 - Supplier quote link: each supplier gets a private link (in the email, WhatsApp and reminder texts, and a 🔗 Link button) to type prices on a simple page without a login; the quote lands in the comparison marked "online". Can be switched off.
-- Award: total, saving and scores are kept; items with an ML code become masterlist rate proposals (landed B$ per unit). Pricing › Rate proposals: Accept writes the price into the masterlist Res tab (confidence A, source) and logs the old price.
+- Award: total, saving and scores are kept; items with an ML code become masterlist rate proposals (landed B$ per unit). Pricing › Rate proposals: Accept writes the price into the masterlist Resources tab (confidence A, source) and logs the old price.
 - Delivery rating after the award (date, on time, quality 1-5) feeds the supplier scorecard and the reliability score.
 - Pricing › Quote prices: price history per material from every quote (B$ per unit, awarded ones marked, vs lowest); "price history" link on each RFQ item.
 - Monthly KPI report (PDF, on the letterhead) in Reports › RFQ reports, compared with the manual baseline set in RFQ settings; supplier scorecard on every supplier card.

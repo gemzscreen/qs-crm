@@ -1,5 +1,5 @@
 /**
- * QS CRM — Google Drive file service (Apps Script), v4.3.1
+ * QS CRM — Google Drive file service (Apps Script), v4.5.2
  * From v2.1.0 the data lives in Supabase. This script only:
  *   - stores tender files in Google Drive (one sub-folder per tender) and returns the links;
  *   - optionally creates sign-in accounts for the Users page (needs the Supabase service key);
@@ -15,6 +15,8 @@
  *     a new version is enough to switch sheets (running setMasterlist() is only needed once, to allow Sheets access). Now the
  *     "ARZA Tender Pricing Masterlist - Dec 2026 v3". ping reports which sheet is read. mlUpdate refuses codes whose price is a
  *     formula (labour L.. and build-up plant P.. come from the LP tab) instead of overwriting the formula.
+ *   - v4.5.2: masterlist v4 ("ARZA Tender Pricing Masterlist - Dec 2026 v4"): tabs renamed Rates -> "ARZA SOR", Res -> "Resources",
+ *     LP -> "Labour & Plant". The script looks for the new name first and falls back to the old one, so it reads v3 and v4 alike.
  *   - v4.0.0: follows the role matrix that crm_me returns (me.perms): tender files = Tenders writers; Procurement files
  *     (quotes, the boss's award approval, value-log evidence, logo) = RFQ / QS Performance writers incl. Procurement;
  *     masterlist reading = BQ Library or RFQ readers (not Project engineers); masterlist changes = rate-proposal writers.
@@ -27,7 +29,7 @@
  *     PASTE-SERVICE-KEY back and save. The key stays in Script Properties; running it again later keeps it.
  *  2. setDriveFolder(): the ARZA tender-files folder link is filled in. Run it.
  *     "An unknown error has occurred" = several Google accounts signed in -> use an Incognito window with one account.
- *  2b. setMasterlist(): MASTERLIST_LINK is filled in. Run it once (allow Sheets access); it checks the Rates / Res tabs.
+ *  2b. setMasterlist(): MASTERLIST_LINK is filled in. Run it once (allow Sheets access); it checks the ARZA SOR / Resources tabs.
  *  3. Deploy › New deployment › Web app › Execute as: Me › Who has access: Anyone › Deploy.
  *     Copy the /exec URL into QS CRM › Admin Settings › Connections (saved in the database for every user).
  *  After editing this file: Deploy › Manage deployments › Edit › Version: New version.
@@ -70,7 +72,15 @@ function authorizeDrive() { setDriveFolder(); }
 
 /* v2.2.0: which Google Sheet is the pricing masterlist. v4.3.1: one link, used directly (no stale Script Property).
    To change sheets: paste the new link here, save, Deploy › Manage deployments › Edit › New version. */
-var MASTERLIST_LINK = 'https://docs.google.com/spreadsheets/d/1jTaGvd-3UuAZLNggWSliwg0YzVoxhy9dskecBlujh6o/edit';
+var MASTERLIST_LINK = 'https://docs.google.com/spreadsheets/d/1na4xZhFtYjtcQY2WKh-0R4V-ZE1mwJxm8DmkuI5DXKo/edit';   // v4.5.2: masterlist v4
+
+/* v4.5.2: tab names, new first, old (v3) as fallback */
+var ML_TABS = { rates: ['ARZA SOR', 'Rates'], res: ['Resources', 'Res'] };
+function mlTab_(ss, key) {
+  var names = ML_TABS[key];
+  for (var i = 0; i < names.length; i++) { var sh = ss.getSheetByName(names[i]); if (sh) return sh; }
+  return null;
+}
 function mlId_() {
   var m = String(MASTERLIST_LINK || '').match(/\/d\/([\w-]{20,})/) || String(MASTERLIST_LINK || '').match(/^([\w-]{20,})$/);
   if (m) return m[1];
@@ -80,7 +90,7 @@ function mlId_() {
 }
 function setMasterlist() {
   var id = mlId_(), ss = SpreadsheetApp.openById(id);
-  ['Rates', 'Res'].forEach(function (n) { if (!ss.getSheetByName(n)) throw new Error('Tab "' + n + '" not found in ' + ss.getName()); });
+  ['rates', 'res'].forEach(function (k) { if (!mlTab_(ss, k)) throw new Error('Tab "' + ML_TABS[k][0] + '" (or "' + ML_TABS[k][1] + '") not found in ' + ss.getName()); });
   PropertiesService.getScriptProperties().setProperty('MASTERLIST_ID', id);
   Logger.log('Masterlist set: "' + ss.getName() + '". Now Deploy › Manage deployments › Edit › New version.');
 }
@@ -95,7 +105,7 @@ function setJobKey() {
 
 function doGet() {
   var p = PropertiesService.getScriptProperties();
-  return json_({ ok: true, app: 'QS CRM file service', version: '4.3.1', supabase: !!p.getProperty('SUPABASE_URL'), drive: !!p.getProperty('DRIVE_ROOT_ID'),
+  return json_({ ok: true, app: 'QS CRM file service', version: '4.5.2', supabase: !!p.getProperty('SUPABASE_URL'), drive: !!p.getProperty('DRIVE_ROOT_ID'),
     users: !!p.getProperty('SUPABASE_SERVICE'), masterlist: !!mlIdSafe_() });
 }
 
@@ -122,16 +132,16 @@ var ACTIONS = {
   ping: function (req, me) {
     var p = PropertiesService.getScriptProperties(), ml = '', mlid = mlIdSafe_();
     if (mlid) { try { ml = SpreadsheetApp.openById(mlid).getName(); } catch (e) { ml = 'cannot open (' + String(e.message || e).slice(0, 80) + ')'; } }
-    return { email: me.email, role: me.role, drive: !!p.getProperty('DRIVE_ROOT_ID'), masterlist: !!mlid, ml_name: ml, users: !!p.getProperty('SUPABASE_SERVICE'), version: '4.3.1' };
+    return { email: me.email, role: me.role, drive: !!p.getProperty('DRIVE_ROOT_ID'), masterlist: !!mlid, ml_name: ml, users: !!p.getProperty('SUPABASE_SERVICE'), version: '4.5.2' };
   },
 
-  /* v2.2.0: pricing masterlist, read only (any active signed-in user). Tabs Rates + Res, header row = the row starting with "Code" */
+  /* v2.2.0: pricing masterlist, read only (any active signed-in user). Tabs ARZA SOR + Resources (v3: Rates + Res), header row = the row starting with "Code" */
   masterlist: function (req, me) {
     if (!can_(me, 'library', 'read') && !can_(me, 'rfq', 'read')) throw new Error('No access - this account cannot open the masterlist');
     var id = mlId_();
     var ss = SpreadsheetApp.openById(id), tz = Session.getScriptTimeZone();
-    function tab(name) {
-      var sh = ss.getSheetByName(name); if (!sh) return { head: [], rows: [] };
+    function tab(key) {
+      var sh = mlTab_(ss, key); if (!sh) return { head: [], rows: [] };
       var v = sh.getDataRange().getValues(), h = -1;
       for (var i = 0; i < Math.min(v.length, 15); i++) if (String(v[i][0]).trim() === 'Code') { h = i; break; }
       if (h < 0) return { head: [], rows: [] };
@@ -145,7 +155,7 @@ var ACTIONS = {
       return { head: head.slice(0, n), rows: rows };
     }
     return { name: ss.getName(), url: ss.getUrl(), updated: Utilities.formatDate(DriveApp.getFileById(id).getLastUpdated(), tz, 'yyyy-MM-dd HH:mm'),
-      rates: tab('Rates'), res: tab('Res') };
+      rates: tab('rates'), res: tab('res') };
   },
 
   /* store one file in the tender's folder: req.arza_no, req.tender_ref, req.folder_link (existing), req.file {name, type, data(base64)} */
@@ -204,17 +214,17 @@ var ACTIONS = {
     if (!(price > 0) || price > 1e7) throw new Error('Bad price ' + req.price);
     var lock = LockService.getScriptLock(); lock.waitLock(20000);
     try {
-      var ss = SpreadsheetApp.openById(id), sh = ss.getSheetByName('Res'); if (!sh) throw new Error('Tab "Res" not found in the masterlist');
+      var ss = SpreadsheetApp.openById(id), sh = mlTab_(ss, 'res'); if (!sh) throw new Error('Tab "Resources" not found in the masterlist');
       var v = sh.getDataRange().getValues(), h = -1;
       for (var i = 0; i < Math.min(v.length, 15); i++) if (String(v[i][0]).trim() === 'Code') { h = i; break; }
-      if (h < 0) throw new Error('Header row starting with "Code" not found in the Res tab');
+      if (h < 0) throw new Error('Header row starting with "Code" not found in the Resources tab');
       var head = v[h].map(function (x) { return String(x).trim().toLowerCase(); }), col = function (re) { for (var j = 0; j < head.length; j++) if (re.test(head[j])) return j; return -1; };
       var cP = col(/^price/), cN = col(/^resource/), cU = col(/^unit/), cF = col(/^conf/), cS = col(/^(source|remarks?|basis)/), cD = col(/(date|updated)/);
-      if (cP < 0) throw new Error('No "Price" column in the Res tab');
+      if (cP < 0) throw new Error('No "Price" column in the Resources tab');
       var r = -1; for (var k = h + 1; k < v.length; k++) if (String(v[k][0]).trim() === code) { r = k; break; }
-      if (r < 0) throw new Error(code + ' not found in the Res tab');
+      if (r < 0) throw new Error(code + ' not found in the Resources tab');
       if (sh.getRange(r + 1, cP + 1).getFormula())   // v4.3.1: labour / build-up plant prices are formulas from the LP tab
-        throw new Error(code + ' is calculated in the masterlist (LP tab: wages, hire, fuel). Change it there - the QS CRM does not overwrite formulas.');
+        throw new Error(code + ' is calculated in the masterlist (Labour & Plant tab: wages, hire, fuel). Change it there - the QS CRM does not overwrite formulas.');
       var old = v[r][cP], when = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
       sh.getRange(r + 1, cP + 1).setValue(Math.round(price * 100) / 100);
       if (cF >= 0) sh.getRange(r + 1, cF + 1).setValue('A');
