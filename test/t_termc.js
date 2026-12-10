@@ -17,7 +17,7 @@ eq(T.isoDate(''), '', 'blank');
 
 // templates
 const st = T.template('sor'), wt = T.template('wo');
-eq(st.head, ['Item', 'Section', 'Description', 'Unit', 'Rate (B$)', 'Remarks'], 'SOR template header');
+eq(st.head, ['Item', 'Section', 'Page', 'Description', 'Unit', 'Rate (B$)', 'Remarks'], 'SOR template header');
 eq(wt.head.length, 16, 'WO template: 16 columns');
 eq(wt.rows.every(r => r.length === 16 && /^SAMPLE/.test(r[0])), true, 'WO sample rows are complete and marked SAMPLE');
 eq(st.rows.every(r => /^SAMPLE/.test(r[0])), true, 'SOR sample rows marked SAMPLE');
