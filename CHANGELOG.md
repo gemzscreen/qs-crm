@@ -2,6 +2,27 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v4.6.5 — 10 Dec 2026
+
+- FM › Claims prints in MOE’s layout. Summary Bill: one row per building with its items (C1, C2: A, B, E per building) or one row per floor for long trade lists (C7: 2.1.1 … 2.4.6), with Total work rate, Total deduction, Gross, LADs imposed and Work done; months shown separately when a claim covers several.
+- Cover letter = MOE’s INVOICE: To, Project title, Contract no., Progress Claim No., work done per bill A1 to C7, APPROVED AMOUNT, claim period, total in words, bank details and signatory. It shows the gross (before LADs) until the LADs are agreed, then the work done net of the agreed LADs (or the certified amount).
+- LADs per building: on the LADs tab pick the building / floor of each work request; the trade letter is matched from the request type (Plumbing → J). The Summary Bill then shows the LADs on that floor, as Claim 12 does (e.g. Block A fifth floor 8.12); LADs not tied stay on a line of their own.
+- AttachmentA (Excel): every BQ item with the tender rate, quantity and amount, and the work done previous (claims with a lower number), current and to date, in quantity (months for monthly items) and B$, with %, bill collections and the Summary of Payment Claim. Past claims kept as totals only are listed under it.
+- Database update (runs on merge): functions crm_fmladset and crm_fmatt. No Code.gs change.
+
+## v4.6.4 — 10 Dec 2026
+
+- FM › Claims measured as MOE does, checked by rebuilding Claims 11 and 12 bill by bill (Claim 11 B$ 37,434.64 net; Claim 12 B$ 43,334.11 gross, LADs 79.91 / 92.63).
+- C1 attendance % is rounded to 2 decimals before it is applied (70.21%), as on MOE’s appendix, so the claim matches to the cent; other bills (A1 absence, C7 days) are not rounded. The rounded bills are a set-up field (C1 by default).
+- Required 0 now means nothing was done (0%) — e.g. a store with no visits — instead of 100%. Blank still means 100%.
+- Vacant / under renovation / not performed: a new Vacant tick keeps the item’s work rate and deducts it in full, as MOE shows it (C7 2.4.6, bungalows C7 to C10). Untick In only for an item that is not part of the claim.
+- Set… on a building or floor sets all its items at once: full month, vacant, not in this claim, or the days under FM from / to (each trade letter prorated, e.g. 2.4.5 = 24 of 31 days = B$ 596.91).
+- A claim covers chosen bills (C1, C2, C7 or C5 alone) and can be for a past month; + Add a month puts more months of some bills on the same claim (Claim 19: C2 for June, July and September). An item already claimed for the same month on another claim starts left out, is flagged, and a claim with a double cannot be submitted.
+- Amount typed: the amount claimed can be typed over the calculation on any line (e.g. the first Performance-bond instalment).
+- Instalment basis for A1 lump sums paid monthly (help desk, bond, insurances): the instalment (blank = amount ÷ contract months, e.g. 2,000 ÷ 60 = 33.33) a month; the last one takes the balance (33.53). Set the basis, instalment and what was claimed before the app in FM BQ & set-up › Items.
+- WR list import: a second block with other columns under the list (Claim 11) is skipped instead of being read into the wrong fields.
+- Database update (runs on merge): claim lines per item and month (vacant, amount typed), contract months, rounded bills, instalments; functions crm_fmline, crm_fmdups, crm_fmbills, crm_fmaddmonth and the claim functions updated. No Code.gs change.
+
 ## v4.6.3 — 10 Dec 2026
 
 - FM › Inventory (new): the FM store of each FM contract — the same store as the contract’s Materials tab (one engine), for consumables and small parts bought for FM.
