@@ -2,6 +2,14 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v4.6.3 — 10 Dec 2026
+
+- FM › Inventory (new): the FM store of each FM contract — the same store as the contract’s Materials tab (one engine), for consumables and small parts bought for FM.
+- + Purchase (receipt): shop / supplier, receipt no., date, paid by (petty cash, company card, cash, credit, reimbursement), link to the receipt photo, and the items with quantity and the price paid. The stock goes in at that price; an item already in the store is matched by name and unit. The same receipt cannot be entered twice; a receipt typed by mistake can be removed while its stock is unused.
+- Issue to a work order (or with a note on where / what for), valued at the weighted average cost; undo an issue. Stock list with balance, average cost, value, last in and last issued.
+- Month view: bought (by how paid, petty cash shown on its own for replenishing), issued (per work order), stock value. Print the month (petty-cash and reimbursement receipts first) and Excel (stock, purchases, issues).
+- Database update (runs on merge): table fm_purchases, stock moves carry their purchase and work order, functions crm_fmstore, crm_fmbuy, crm_fmbuydelete, crm_fmissue. No Code.gs change.
+
 ## v4.6.2 — 10 Dec 2026
 
 - FM › Valuation & reports (new): the weekly QS FM report per FM contract, Monday to Sunday. Pick any week (arrows, date or a saved report). Figures come from the app: OCCM steps that week, new OCCMs, open OCCMs with days waiting; FM claim steps and the latest claims; payments received that week and month; outstanding by age (0–30, 31–60, 61–90, over 90 days) and per claim.
