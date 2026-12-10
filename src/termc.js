@@ -27,6 +27,7 @@
   var SOR_COLS = [
     ['item_id', 'Item', 10, true, 'SOR item no. as in the contract (unique)', ['item no', 'item no.', 'no', 'no.', 'ref', 'code', 'sor item']],
     ['section', 'Section', 22, false, 'Trade / section heading', ['trade', 'heading', 'bill', 'element']],
+    ['page', 'Page', 9, false, 'Page ref in the SOR booklet, e.g. SI/26 (optional)', ['page no', 'page no.', 'pg', 'ref/pg no.', 'page ref']],
     ['description', 'Description', 60, true, 'Description of the work item', ['desc', 'item description', 'work description']],
     ['unit', 'Unit', 8, false, 'm2, m, no, sum, hr …', ['uom']],
     ['rate', 'Rate (B$)', 12, false, 'Contract rate in B$ (before the contract ± %)', ['rate', 'rate b$', 'rate (bnd)', 'unit rate', 'price']],
@@ -54,13 +55,13 @@
 
   // sample rows (synthetic - to try the import on a trial contract; replace with the real lists)
   var SAMPLE_SOR = [
-    ['SAMPLE-A.1', 'A Building works', 'Hack off loose plaster and re-plaster wall, 15 mm', 'm2', 18.5, 'sample'],
-    ['SAMPLE-A.2', 'A Building works', 'Supply and fix 12 mm gypsum ceiling board incl. framing', 'm2', 32, 'sample'],
-    ['SAMPLE-B.1', 'B Painting', 'Prepare and apply 2 coats emulsion paint to walls', 'm2', 6, 'sample'],
-    ['SAMPLE-C.1', 'C Plumbing', 'Replace WC flush valve complete', 'no', 85, 'sample'],
-    ['SAMPLE-C.2', 'C Plumbing', 'Clear blocked floor trap / drain', 'no', 110, 'sample'],
-    ['SAMPLE-D.1', 'D Electrical', 'Replace 2 x 18 W LED batten fitting', 'no', 95, 'sample'],
-    ['SAMPLE-E.1', 'E Daywork', 'General worker, normal hours', 'hr', 4.5, 'sample']
+    ['SAMPLE-A.1', 'A Building works', 'SA/1', 'Hack off loose plaster and re-plaster wall, 15 mm', 'm2', 18.5, 'sample'],
+    ['SAMPLE-A.2', 'A Building works', 'SA/1', 'Supply and fix 12 mm gypsum ceiling board incl. framing', 'm2', 32, 'sample'],
+    ['SAMPLE-B.1', 'B Painting', 'SB/1', 'Prepare and apply 2 coats emulsion paint to walls', 'm2', 6, 'sample'],
+    ['SAMPLE-C.1', 'C Plumbing', 'SC/1', 'Replace WC flush valve complete', 'no', 85, 'sample'],
+    ['SAMPLE-C.2', 'C Plumbing', 'SC/1', 'Clear blocked floor trap / drain', 'no', 110, 'sample'],
+    ['SAMPLE-D.1', 'D Electrical', 'SD/1', 'Replace 2 x 18 W LED batten fitting', 'no', 95, 'sample'],
+    ['SAMPLE-E.1', 'E Daywork', 'SE/1', 'General worker, normal hours', 'hr', 4.5, 'sample']
   ];
   var SAMPLE_WO = [
     ['SAMPLE/WO/001', '2026-06-03', 'Estate A, house 12', 'Corrective', 'P3 Normal', 'Blocked kitchen drain', 220, 'Paid', '2026-06-06', '2026-06-10', 'JCC-001', 'SAMPLE/C01', '2026-07-01', '2026-07-08', '2026-09-15', 'sample'],

@@ -2,6 +2,16 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v4.7.0 — 11 Dec 2026
+
+- FM › OCCM tenders › an OCCM › Price this OCCM: price the OCCM inside the CRM, line by line, from the contract’s schedule of rates (the MOE SSOR 2024, imported once with its page refs, e.g. SI/26). + SSOR item searches it by item no. or words; + Daywork (AB) searches section AB only.
+- Three kinds of line: SOR (SSOR rate, less the client deduction), Non-SOR (not in the SSOR: up to 20 quotations per item and a star-rate build-up = SOR daywork labour hours + quoted materials, no extra OHP, divided by (1 − deduction), with “Use” buttons for the rate) and Daywork (section AB, no deduction).
+- Qty Calc per item: rows of Nos × L × W × H (or a typed result); the quantity is the sum rounded to 2 d.p., as in the OCCM template. Optional ARZA net cost per unit and general costs not claimable (van trips …) give the net cost and margin (the SSOR check).
+- Saving the pricing fills the register: measured total, daywork and net cost, with the same locks as before (approved = locked) and the work-order value following an admin correction. A Non-SOR item with fewer than 3 quotes only warns: on the list, on Submit and in the bell.
+- Revisions: New revision… freezes the pricing as it is (rev n) and carries on as rev n+1; submitting freezes the revision as sent. Compare with now lists the items added, removed or changed (quantity, rate, amount) and the change in the OCCM total.
+- Export Excel in the OCCM template layout, with live formulas: For JPPE (Attachment A: TOTAL, LESS 21%, measured after deduction, daywork, TOTAL AMOUNT OF OCCM, signatures), FMOCCM_<no>, Qty Calc, SSOR Check (claimable rate, net cost, margin), Notes & Queries and Quotes (with the star-rate build-ups).
+- Schedule of rates import takes a Page column and loads 7 000 items in well under a second (set-based); the SOR list shows the page under the item no. Database update: run supabase/schema.sql (no Code.gs change).
+
 ## v4.6.5 — 10 Dec 2026
 
 - FM › Claims prints in MOE’s layout. Summary Bill: one row per building with its items (C1, C2: A, B, E per building) or one row per floor for long trade lists (C7: 2.1.1 … 2.4.6), with Total work rate, Total deduction, Gross, LADs imposed and Work done; months shown separately when a claim covers several.
