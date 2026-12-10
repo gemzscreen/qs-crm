@@ -2,6 +2,16 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v4.6.0 — 10 Dec 2026
+
+- New FM menu (Facility Management), separate from the tender side, for QS, admin, Management and project managers (amounts only; Project engineers do not see it). One page per FM term contract with four tabs: OCCM tenders, Claims, Inventory, Valuation & reports.
+- OCCM tenders: the register of cost proposals for additional works — ref no. (FM-OCCM-0030), our revision, label (TENDER FM 2), MOE building, category, scope, prepared by, target and actual submission, the client’s approved OCCM no., start, practical completion, JPPE inspection, CPC, DLP end, LADs, links to the cost proposal and its folder.
+- Money per OCCM: measured total, client deduction (21% by default), daywork (SSOR section AB, no deduction), value = measured total less the deduction + daywork, ARZA net cost and margin; the final measured (on-site / VO) total once measured. Amounts lock when the OCCM is approved (admin can still correct them).
+- Steps: Draft → Submitted → Approved → In progress → Practical completion → CPC → Closed, or Rejected / Superseded / Cancelled, each with its date, note and history. Approving creates the work order (Additional works, at the value after the deduction) on the same contract so it goes on the monthly claim; practical completion completes that WO and the CPC certifies it.
+- Bell: OCCMs past their target submission date, submitted 30+ days without approval, and 30+ days past practical completion without a CPC. Excel export of the register.
+- Claims, Inventory and Valuation & reports tabs show what is coming (v4.6.1 FM claims, v4.6.2 weekly QS FM report, v4.6.3 FM store) with links to the contract’s current claims and materials.
+- Database update (v4.6.0): new tables occm and occm_log and the crm_fm* / crm_occm* functions. Applied by the Database workflow when merged. No Code.gs change.
+
 ## v4.5.3 — 10 Dec 2026
 
 - Dashboard tidied for the move to FM work: the RFQ tiles Waiting for approval, Awarded this month and Quotes expiring and the Revisions tile are removed. Expiring quotes and draft revisions still show in the bell.
