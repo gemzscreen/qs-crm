@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-BBH8gxBnW8+iVHrAJg7xfVh87ZkvjKYESNOEzQWjqVU=' 'sha256-uriYN6ffgivSxJZOZN4SpV4lYHntvr3lYMi25x2TNTo=' 'sha256-LRUW1TyW7aNHEnGB+A4AcIwuUVxusFh0iJiyFo8RKQc=' 'sha256-EIv3+k9DiSqbYb+K1lGiBECnwIDYEj3RVZfjiJsp0l0=' 'sha256-ouGz4T8UVL7o43QSRdpv6feYxUtQTyXoaUSfpRZMFeg=' 'sha256-Ogm8WN9evIZH3c+KlMsrt/eD4j8cIl1dQYhRO/rm6SE=' 'sha256-eKPFcmINUczlQ9U8/2IOk2v7OfWA9N5xcX/6qLbX6r0=' 'sha256-3WfVe3AZhao/1qHPw6PMaOl7wKrnHZT8xHKMcID9ops=' 'sha256-vFQXmb7hdKz2crJ5YWwG+gFRs+txrtX7eP7S4edIOR4=' 'sha256-pyKv4pQluJIapmLknZNUAT/3Gn1w356Q7f0UNzFUqi8=' 'sha256-xYbAnYNeJ4Ljb+RyV4hbkcmw2jZg+NJf+pBLWBZHc2k=' 'sha256-d2OCwzSaZ8F/AqraPg9XnbhYmXbvT86ndT9DQotLTzY=' 'sha256-R9Pef9JirvV6bGvMkrn3gC/Ul873xX7dOSR1bu6A4PM=' 'sha256-uaWIfRNDEliG8cjyZ3B98ZWxS+aN/b5kuSRu22V4Qh4=' 'sha256-gkhXlZWHDPFbPqVkdcXd8FrvMR1FpTSyO2pYw8ElHlw=' 'sha256-GxTuwd0HmNI3KCR3MvOnFsr9gi7vUda2P/lU+7pzavs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://script.google.com https://script.googleusercontent.com https://dns.google https://cloudflare-dns.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-BBH8gxBnW8+iVHrAJg7xfVh87ZkvjKYESNOEzQWjqVU=' 'sha256-uriYN6ffgivSxJZOZN4SpV4lYHntvr3lYMi25x2TNTo=' 'sha256-LRUW1TyW7aNHEnGB+A4AcIwuUVxusFh0iJiyFo8RKQc=' 'sha256-EIv3+k9DiSqbYb+K1lGiBECnwIDYEj3RVZfjiJsp0l0=' 'sha256-ouGz4T8UVL7o43QSRdpv6feYxUtQTyXoaUSfpRZMFeg=' 'sha256-Ogm8WN9evIZH3c+KlMsrt/eD4j8cIl1dQYhRO/rm6SE=' 'sha256-eKPFcmINUczlQ9U8/2IOk2v7OfWA9N5xcX/6qLbX6r0=' 'sha256-3WfVe3AZhao/1qHPw6PMaOl7wKrnHZT8xHKMcID9ops=' 'sha256-vFQXmb7hdKz2crJ5YWwG+gFRs+txrtX7eP7S4edIOR4=' 'sha256-pyKv4pQluJIapmLknZNUAT/3Gn1w356Q7f0UNzFUqi8=' 'sha256-xYbAnYNeJ4Ljb+RyV4hbkcmw2jZg+NJf+pBLWBZHc2k=' 'sha256-d2OCwzSaZ8F/AqraPg9XnbhYmXbvT86ndT9DQotLTzY=' 'sha256-R9Pef9JirvV6bGvMkrn3gC/Ul873xX7dOSR1bu6A4PM=' 'sha256-uaWIfRNDEliG8cjyZ3B98ZWxS+aN/b5kuSRu22V4Qh4=' 'sha256-Nxmp/m/+nXYhZn29N0FNf3b+106BGZ49YIJry9YbutU=' 'sha256-GxTuwd0HmNI3KCR3MvOnFsr9gi7vUda2P/lU+7pzavs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://script.google.com https://script.googleusercontent.com https://dns.google https://cloudflare-dns.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="description" content="ARZA SDN BHD QS CRM — tenders, contract BQ, pricing, procurement and projects.">
 <meta name="theme-color" content="#1f1f8a">
@@ -447,6 +447,8 @@ tr.later td{opacity:.62}
 
 /* v3.2.1 */
 .dbrfq .kpis{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-bottom:0}
+.dbk .kpis{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+.fmres .empty{padding:22px;border:1px dashed var(--line,#cbd5e1);border-radius:8px}
 .card.todo{border-left:4px solid var(--warn,#d98a00)}
 .todo-i{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:13.5px}
 .todo-i:first-of-type{border-top:0}
@@ -644,7 +646,7 @@ table.pft td:first-child{width:56%}
 <footer class="foot">
   <div class="fl"><span class="conn hidden" id="conn"><i></i><span></span></span><span class="fclock" id="fclock"></span></div>
   <div class="fc"><b>QS CRM ARZA SDN BHD</b> — Powered by <a href="https://darkwizlab.com" target="_blank" rel="noopener">Darkwiz Lab</a> 2026</div>
-  <div class="fr"><button id="btnVer" class="ver" title="What's new">v4.5.2</button></div>
+  <div class="fr"><button id="btnVer" class="ver" title="What's new">v4.5.3</button></div>
 </footer>
 
 <div class="modal hidden" id="verModal" role="dialog" aria-label="Change log"><div class="box">
@@ -3792,8 +3794,12 @@ table.pft td:first-child{width:56%}
 (function(){
 'use strict';
 /* ---------- version & user ---------- */
-var APP = { name:'ARZA QS CRM SYSTEM', version:'4.5.2', user:'Gemz' };
+var APP = { name:'ARZA QS CRM SYSTEM', version:'4.5.3', user:'Gemz' };
 var CHANGELOG = [
+  { v:'4.5.3', date:'10 Dec 2026', items:[
+    'Dashboard tidied for the move to FM work: the RFQ tiles Waiting for approval, Awarded this month and Quotes expiring and the Revisions tile are removed. Expiring quotes and draft revisions still show in the bell.',
+    'The Revisions awaiting approval and Rationalization by client panels are now placeholders reserved for the FM reports (coming with the FM module). Rationalized revisions are still on Contract \u203a Rationalized BQ.'
+  ]},
   { v:'4.5.2', date:'7 Dec 2026', items:[
     'Pricing masterlist v4: the QS CRM now reads \u201cARZA Tender Pricing Masterlist \u2013 Dec 2026 v4\u201d. Its tabs were renamed: Rates \u2192 ARZA SOR, Res \u2192 Resources, LP \u2192 Labour & Plant (RA \u2192 Build-ups, Prod \u2192 Outputs). The masterlist page shows the new columns (availability, lead time, stock, best quote, ABCi status, SSOR check).',
     'Code.gs changed (v4.5.2): paste it in Apps Script, run setMasterlist() once and deploy a new version. It reads the new tab names and still falls back to the old ones, so the v3 sheet keeps working until then.'
@@ -5756,16 +5762,14 @@ function renderDash(){
   if(!can('tender')){   // Project engineers: no tender figures - their projects only (v4.1.0)
     el.innerHTML='<div class="bar"><div><h2>Dashboard</h2><div class="scope">Welcome, '+esc(dispName())+' ('+esc(roleName(S.me&&S.me.role))+'). Your projects; amounts are not shown to Project engineers.</div></div></div><div id="dbProj"><div class="empty"><span class="spin"></span></div></div>';
     pjDashCard($('dbProj'), true); notifLoad(); return; }
-  el.innerHTML='<div class="bar"><div><h2>Dashboard</h2><div class="scope">The RFQs in progress and the money view of all tenders (the bell at the top lists what needs attention): pipeline, contract value, revisions waiting, won projects and their as-built position.</div></div><span style="flex:1"></span><button class="btn" id="dbRef">Refresh</button></div><div id="dbBody"><div class="empty"><span class="spin"></span> Loading…</div></div>';
+  el.innerHTML='<div class="bar"><div><h2>Dashboard</h2><div class="scope">The RFQs in progress and the money view of all tenders (the bell at the top lists what needs attention): pipeline, contract value, won projects and their as-built position. Two panels are reserved for the FM reports.</div></div><span style="flex:1"></span><button class="btn" id="dbRef">Refresh</button></div><div id="dbBody"><div class="empty"><span class="spin"></span> Loading…</div></div>';
   $('dbRef').onclick=function(){ NT.dash=null; RF.p=null; PJ.list=null; renderDash(); };
   var rq=document.createElement('div'); rq.id='dbRfq'; var bb=$('dbBody'); if(bb) bb.parentNode.insertBefore(rq,bb);
   var pq=document.createElement('div'); pq.id='dbProj'; if(bb) bb.parentNode.insertBefore(pq,rq); pjDashCard(pq, false);   // v4.1.0
-  (can('rfq')?rfGet():Promise.reject()).then(function(L){ var el2=$('dbRfq'); if(!el2) return; var all=L.rfqs||[], ch=chaseList(), m0=new Date().toISOString().slice(0,7);
-    var open=all.filter(function(r){ return RFQ_OPEN.indexOf(r.status)>=0; }), cmp=open.filter(function(r){ return r.quotes_n>0 && ['Approval sent'].indexOf(r.status)<0; }), apv=all.filter(function(r){ return r.status==='Approval sent'; }), aw=all.filter(function(r){ return r.status==='Awarded' && String(r.award_date||'').slice(0,7)===m0; });
-    var expD=((PR.set||{}).rfq_opts||{}).expiry_days||7, ex=Procure.validityAlerts(all, today(), expD);
-    el2.innerHTML='<div class="card dbrfq"><h3>RFQs</h3>'+kpiRow([['Open RFQs',open.length,all.length+' in total','rfqs'],['Chase today',ch.length,ch.length?'reminders due':'nothing due','rfqs'],['Quotes to compare',cmp.length,'RFQs with quotes in','rfqs'],['Waiting for approval',apv.length,'approval pack sent','rfqs'],['Awarded this month',aw.length,'RFQs awarded','rfqs'],
-        ['Quotes expiring',ex.length,ex.length?'within '+expD+' days: '+ex.slice(0,3).map(function(x){ return x.rfq_no; }).join(', '):'none within '+expD+' days','rfqs']].concat(can('rates')?[['Rate proposals','<span id="dbProps">…</span>','awarded prices for the masterlist','rateprops']]:[]))+
-      (ex.length?'<div class="note w" style="margin-top:8px">'+ex.map(function(x){ return '<a href="#" class="dbEx" data-rfq="'+esc(x.rfq_no)+'">'+esc(x.rfq_no)+'</a> '+esc(x.title.slice(0,40))+': '+(x.expired?'a quote <b>expired</b> on '+esc(fmtDate(x.valid_until)):'a quote runs out '+esc(fmtDate(x.valid_until))+' ('+x.days_left+' day'+(x.days_left===1?'':'s')+')'); }).join('<br>')+'</div>':'')+'</div>';
+  (can('rfq')?rfGet():Promise.reject()).then(function(L){ var el2=$('dbRfq'); if(!el2) return; var all=L.rfqs||[], ch=chaseList();
+    var open=all.filter(function(r){ return RFQ_OPEN.indexOf(r.status)>=0; }), cmp=open.filter(function(r){ return r.quotes_n>0 && ['Approval sent'].indexOf(r.status)<0; });
+    el2.innerHTML='<div class="card dbrfq"><h3>RFQs</h3>'+kpiRow([['Open RFQs',open.length,all.length+' in total','rfqs'],['Chase today',ch.length,ch.length?'reminders due':'nothing due','rfqs'],['Quotes to compare',cmp.length,'RFQs with quotes in','rfqs']].concat(can('rates')?[['Rate proposals','<span id="dbProps">…</span>','awarded prices for the masterlist','rateprops']]:[]))+
+'</div>';   // v4.5.3: Waiting for approval, Awarded this month and Quotes expiring removed (expiring quotes stay in the bell)
     if(NT.props!=null&&$('dbProps')) $('dbProps').textContent=NT.props;
     el2.onclick=function(e){ var a=e.target.closest('.dbEx'); if(a){ e.preventDefault(); RF.no=a.dataset.rfq; showView('rfq'); return; } var k=e.target.closest('[data-go]'); if(k) showView(k.dataset.go); };
   }).catch(function(){});
@@ -5773,22 +5777,17 @@ function renderDash(){
   dashGet().then(function(D){
     var k=D.kpi||{}, m0=function(v){return money0(v);};
     var wonDiff=(Number(k.won_contract)||0)-(Number(k.won_tendered)||0);
-    var html=kpiRow([
+    var html='<div class="dbk">'+kpiRow([
       ['Open / pricing', (k.open||0)+' · B$'+m0(k.open_value), 'prospect + pricing + pending'+(k.pending?' ('+k.pending+' pending)':''), 'tenders'],
       ['Submitted, waiting', (k.submitted||0)+' · B$'+m0(k.submitted_value), 'awaiting the result', 'tenders'],
       ['Won (contract B$)', (k.won||0)+' · B$'+m0(k.won_contract), 'tendered B$'+m0(k.won_tendered)+(wonDiff?' · '+signed(wonDiff)+' after rationalization':''), 'tenders'],
-      ['Win rate', k.win_rate==null?'–':(Number(k.win_rate)*100).toFixed(0)+'%', (k.won||0)+' won · '+(k.lost||0)+' lost'+(k.avg_gap_lost!=null?' · lost by avg '+pct(k.avg_gap_lost):''), 'reports'],
-      ['Revisions', (k.approved_revs||0)+' approved', (k.drafts||0)+' draft'+(k.drafts==1?'':'s')+' awaiting approval', 'rev']]);
+      ['Win rate', k.win_rate==null?'–':(Number(k.win_rate)*100).toFixed(0)+'%', (k.won||0)+' won · '+(k.lost||0)+' lost'+(k.avg_gap_lost!=null?' · lost by avg '+pct(k.avg_gap_lost):''), 'reports']])+'</div>';   // v4.5.3: Revisions tile removed (drafts stay in the bell)
+    var fmRes=function(t){ return '<div class="card fmres"><h3>'+esc(t)+'</h3><div class="empty">Reserved for FM reports. Built with the FM module.</div></div>'; };
     var tbl=function(head, rows, empty){ return rows.length ? '<div class="tbl"><table><thead><tr>'+head.map(function(h){ return '<th'+(h[1]?' class="r"':'')+'>'+esc(h[0])+'</th>'; }).join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>' : '<div class="empty" style="padding:18px">'+esc(empty)+'</div>'; };
     html+='<div class="grid2"><div class="card"><h3>Closing next <span class="n">all in the next 30 days, at least the next 5</span></h3>'+tbl([['No.'],['Title'],['Client'],['Closing'],['Status'],['Our sum (B$)',1]],
         (D.closing||[]).map(function(t){ return '<tr data-no="'+esc(t.arza_no)+'" data-to="tender"'+(t.later?' class="later" title="closes after the next 30 days"':'')+'><td class="no">'+esc(t.arza_no)+'</td><td class="clip" title="'+esc(t.title||'')+'">'+esc(t.title||'')+'</td><td class="nw">'+esc(t.client_group||'')+'</td><td class="dt">'+esc(fmtDate(t.closing_date))+'</td><td>'+chip(t.status)+'</td><td class="r num">'+money(t.our_sum)+'</td></tr>'; }),'No open tender with a closing date ahead.')+'</div>'+
-      '<div class="card"><h3>Revisions awaiting approval</h3>'+tbl([['No.'],['Rev'],['Description'],['Sum (B$)',1],['vs base',1]],
-        (D.drafts||[]).map(function(r){ return '<tr data-no="'+esc(r.arza_no)+'" data-rev="'+esc(r.rev)+'" data-to="rev"><td class="no">'+esc(r.arza_no)+'</td><td>'+esc(r.rev)+'</td><td class="clip" title="'+esc(r.description||'')+'">'+esc(r.description||'')+'</td><td class="r num">'+money(r.rev_sum)+'</td><td class="r num">'+signed((Number(r.rev_sum)||0)-(Number(r.base_sum)||0))+'</td></tr>'; }),'No draft revisions.')+'</div></div>';
-    var ra=D.rationalization||[];
-    html+='<div class="card"><h3>Rationalization: tendered vs contract, by client</h3>'+tbl([['Client'],['Tenders',1],['Tendered (B$)',1],['Contract (B$)',1],['Difference (B$)',1],['%',1]],
-        ra.map(function(x){ return '<tr><td>'+esc(x.client_group)+'</td><td class="r num">'+x.n+'</td><td class="r num">'+money(x.tendered)+'</td><td class="r num">'+money(x.contract)+'</td><td class="r num '+(x.diff<0?'neg':x.diff>0?'pos':'')+'">'+signed(x.diff)+'</td><td class="r num">'+(Number(x.tendered)?pct(x.diff/x.tendered):'–')+'</td></tr>'; }),'No approved rationalized revision yet.')+
-      ((D.revised||[]).length?'<details style="margin-top:8px"><summary style="cursor:pointer;font-size:12.5px;color:var(--ink2)">Per tender ('+D.revised.length+')</summary>'+tbl([['No.'],['Title'],['Contract BQ'],['Tendered (B$)',1],['Contract (B$)',1],['Difference',1]],
-        D.revised.map(function(t){ var d=(Number(t.contract)||0)-(Number(t.tendered)||0); return '<tr data-no="'+esc(t.arza_no)+'" data-to="rev"><td class="no">'+esc(t.arza_no)+'</td><td class="clip" title="'+esc(t.title||'')+'">'+esc(t.title||'')+'</td><td class="nw">'+esc(t.rev)+'</td><td class="r num">'+money(t.tendered)+'</td><td class="r num">'+money(t.contract)+'</td><td class="r num">'+signed(d)+' ('+(Number(t.tendered)?pct(d/t.tendered):'–')+')</td></tr>'; }),'')+'</details>':'')+'</div>';
+      fmRes('FM reports')+'</div>';   // v4.5.3: was Revisions awaiting approval
+    html+=fmRes('FM reports');   // v4.5.3: was Rationalization: tendered vs contract, by client (still on the Rationalized BQ page)
     html+='<div class="card"><h3>Won projects: contract vs as-built</h3>'+tbl([['No.'],['Title'],['Contract BQ'],['Contract (B$)',1],['As-built (B$)',1],['Difference (B$)',1],['Measured',1],['Latest measure set']],
         (D.won_projects||[]).map(function(w){ var d=w.asbuilt==null?null:(Number(w.asbuilt)||0)-(Number(w.contract)||0);
           return '<tr data-no="'+esc(w.arza_no)+'" data-to="asbuilt"><td class="no">'+esc(w.arza_no)+'</td><td class="clip" title="'+esc(w.title||'')+'">'+esc(w.title||'')+'</td><td class="nw">'+esc(w.rev)+'</td><td class="r num">'+money(w.contract)+'</td><td class="r num">'+(w.asbuilt==null?'–':money(w.asbuilt))+'</td><td class="r num '+(d<0?'neg':d>0?'pos':'')+'">'+(d==null?'–':signed(d))+'</td><td class="r num">'+(w.measure_set?(w.measured||0)+' / '+(w.items||0):'–')+'</td><td>'+esc(w.measure_set?w.measure_set+' · '+fmtDate(w.measured_on):'not measured yet')+'</td></tr>'; }),

@@ -2,6 +2,11 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v4.5.3 — 10 Dec 2026
+
+- Dashboard tidied for the move to FM work: the RFQ tiles Waiting for approval, Awarded this month and Quotes expiring and the Revisions tile are removed. Expiring quotes and draft revisions still show in the bell.
+- The Revisions awaiting approval and Rationalization by client panels are now placeholders reserved for the FM reports (coming with the FM module). Rationalized revisions are still on Contract › Rationalized BQ.
+
 ## v4.5.2 — 7 Dec 2026
 
 - Pricing masterlist v4: the QS CRM now reads “ARZA Tender Pricing Masterlist – Dec 2026 v4”. Its tabs were renamed: Rates → ARZA SOR, Res → Resources, LP → Labour & Plant (RA → Build-ups, Prod → Outputs). The masterlist page shows the new columns (availability, lead time, stock, best quote, ABCi status, SSOR check).
