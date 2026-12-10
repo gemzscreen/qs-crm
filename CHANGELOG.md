@@ -2,6 +2,13 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v4.6.2 — 10 Dec 2026
+
+- FM › Valuation & reports (new): the weekly QS FM report per FM contract, Monday to Sunday. Pick any week (arrows, date or a saved report). Figures come from the app: OCCM steps that week, new OCCMs, open OCCMs with days waiting; FM claim steps and the latest claims; payments received that week and month; outstanding by age (0–30, 31–60, 61–90, over 90 days) and per claim.
+- Your text per week: activities, issues / help needed, plan for next week; one click adds the week’s activity log to the activities. Save draft, Issue (locks it), Reopen. Print / PDF on the letterhead and Excel.
+- Dashboard: the two “Reserved for FM reports” panels now show FM: OCCM tenders (submitted and waiting, approved this month, in progress, waiting for CPC, drafts) and FM: claims & collections (latest claim, with the client, collected this month, outstanding, this week’s report). Click a line to open that FM tab. Accounts without amounts see a note instead.
+- Database update (runs on merge): table fm_weekly and functions crm_fmweek, crm_fmweeksave, crm_fmdash. No Code.gs change.
+
 ## v4.6.1 — 10 Dec 2026
 
 - FM › Claims (new): monthly progress claims of an FM term contract on its approved BQ. Import the BQ once from the claim workbook (sheet AttachmentA, columns A to I): bills A1 to C7, page REF, building no. and name, item, unit, rate, quantity and amount; Mth items are monthly, LS lump sums, Lot / No / Nos quantities. Bill titles are kept for the prints. The BQ cannot be replaced once a monthly claim uses it.
