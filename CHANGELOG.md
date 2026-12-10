@@ -2,6 +2,16 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v4.6.1 — 10 Dec 2026
+
+- FM › Claims (new): monthly progress claims of an FM term contract on its approved BQ. Import the BQ once from the claim workbook (sheet AttachmentA, columns A to I): bills A1 to C7, page REF, building no. and name, item, unit, rate, quantity and amount; Mth items are monthly, LS lump sums, Lot / No / Nos quantities. Bill titles are kept for the prints. The BQ cannot be replaced once a monthly claim uses it.
+- Set-up: LAD % (15% by default), when LADs start (one month after submission as in Claims 11 and 12, or after the priority days), who the claim is addressed to, bank details, signatory, and which BQ items are in the claims (services not started, vacant buildings).
+- A claim per month: each line claims the monthly rate × done ÷ required (attendance, cutting cycles, units serviced, working days), a % of a lump sum or the quantity done; items left out claim nothing. Totals per bill: total work rate, deduction, gross, LADs, work done. A new claim starts from the last one.
+- LADs: import the month’s work-request list (the "CCM - LAD Calculation" sheet or any sheet with Work Request No and Date WR Submitted): LAD a day = CCM rate (or the BQ item rate) × LAD % ÷ days in the month the WR was submitted, × days late; open WRs show their days late without a LAD until completed; "Is LAD imposed? No" waives one. Checked on Claim 12: B$ 92.63.
+- Steps: Draft → Submitted (the gross claim) → LADs agreed (the client’s figure) → Certified (amount and certificate ref.); back to draft opens a new revision while nothing is paid. The certificate becomes contract claim FM-nn on the term contract, so TAFIS, payments, retention and aging work as before (that claim is changed from FM › Claims only).
+- Prints and Excel: cover letter with the gross claim in words, Summary of Claim, Summary Bill per bill, LAD calculation; Excel of the claim (summary, lines, LADs) and of the claims list. Past claims can be recorded as totals (gross, deductions, LADs, certified) so the history and payments carry on.
+- Database update (runs on merge): new FM claim tables and functions. No Code.gs change.
+
 ## v4.6.0 — 10 Dec 2026
 
 - New FM menu (Facility Management), separate from the tender side, for QS, admin, Management and project managers (amounts only; Project engineers do not see it). One page per FM term contract with four tabs: OCCM tenders, Claims, Inventory, Valuation & reports.
