@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v4.6.1
+-- QS CRM (ARZA SDN BHD) — Supabase database, v4.6.2
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -6176,6 +6176,146 @@ begin
   return crm_out(jsonb_build_object('deleted', c.claim_no));
 end $$;
 
+-- =====================================================================================================
+-- v4.6.2: weekly QS FM report - one report per FM term contract per week (Monday to Sunday, Brunei time)
+--   * figures from the app: OCCM steps this week and the pipeline (drafts, submitted waiting, approved / in progress, waiting CPC),
+--     FM claims (status, gross, certified, payment), collections this week / this month and the outstanding with its age,
+--     the activity log of the contract that week
+--   * written by QS: activities, issues, next week's plan; saved per week, Issued locks it (reopen to change)
+--   * dashboard: the two FM panels (OCCM pipeline; claims & collections) over every FM contract the account may see
+-- =====================================================================================================
+create table if not exists public.fm_weekly (
+  arza_no text not null references public.projects (arza_no) on update cascade on delete cascade,
+  week_start date not null check (extract(isodow from week_start) = 1),
+  activities text, issues text, next_week text,
+  status text not null default 'Draft' check (status in ('Draft', 'Issued')), issued_on date,
+  updated_at timestamptz default now(), updated_by uuid, updated_name text,
+  primary key (arza_no, week_start)
+);
+
+/* outstanding (certified, not yet paid) of a contract's claims with the age from TAFIS / submission */
+create or replace function public.crm_fmowed(p_no text) returns table (claim_id bigint, claim_no text, net numeric, paid numeric, owed numeric, age int)
+language sql stable security definer set search_path = public as $$
+  select k.id, k.claim_no, k.net, coalesce(pp.paid, 0), greatest(k.net - coalesce(pp.paid, 0), 0), crm_today() - coalesce(k.tafis_on, k.submitted_on)
+  from claims k left join lateral (select sum(amount) paid from payments p where p.claim_id = k.id and p.kind = 'Payment') pp on true
+  where k.arza_no = p_no and k.status in ('Submitted', 'Uploaded to TAFIS', 'Part paid') and k.net - coalesce(pp.paid, 0) > 0.005
+$$;
+
+/* the weekly report of one FM contract */
+create or replace function public.crm_fmweek(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public set timezone to 'Asia/Brunei' as $$
+declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles; d date; ws date; we date; w fm_weekly; ms date;
+begin
+  me := crm_fmneed(v_no, 'read');
+  if coalesce(p ->> 'week', '') <> '' and (p ->> 'week') !~ '^\d{4}-\d{2}-\d{2}$' then raise exception 'The week must be a date YYYY-MM-DD'; end if;
+  d := coalesce(nullif(p ->> 'week', '')::date, crm_today());
+  ws := date_trunc('week', d)::date; we := ws + 6; ms := date_trunc('month', least(we, crm_today()))::date;
+  select * into w from fm_weekly where arza_no = v_no and week_start = ws;
+  return jsonb_build_object('arza_no', v_no, 'week_start', crm_fd(ws), 'week_end', crm_fd(we), 'today', crm_fd(crm_today()),
+    'week_no', extract(week from ws)::int, 'year', extract(isoyear from ws)::int,
+    'project', (select jsonb_build_object('title', t.title, 'client', t.client, 'contract_no', coalesce(pr.contract_no, t.tender_ref)) from projects pr join tenders t on t.arza_no = pr.arza_no where pr.arza_no = v_no),
+    'notes', jsonb_build_object('activities', w.activities, 'issues', w.issues, 'next_week', w.next_week, 'status', coalesce(w.status, 'Draft'),
+      'issued_on', crm_fd(w.issued_on), 'updated_at', crm_ftz(w.updated_at), 'by', w.updated_name, 'saved', w.arza_no is not null),
+    -- OCCMs: steps this week, then the pipeline as at the end of the week (today for the current week)
+    'occm_steps', coalesce((select jsonb_agg(jsonb_build_object('ref_no', o.ref_no, 'label', o.label, 'building', o.building, 'scope', o.scope, 'from', l.from_status, 'to', l.to_status,
+        'date', crm_fd(l.eff_date), 'note', l.note, 'value', crm_occm_value(o), 'client_occm_no', o.client_occm_no) order by l.eff_date, l.id)
+      from occm_log l join occm o on o.id = l.occm_id where o.arza_no = v_no and l.eff_date between ws and we), '[]'),
+    'occm_new', coalesce((select jsonb_agg(jsonb_build_object('ref_no', o.ref_no, 'building', o.building, 'scope', o.scope, 'total', o.total) order by o.ref_no)
+      from occm o where o.arza_no = v_no and (o.created_at at time zone 'Asia/Brunei')::date between ws and we), '[]'),
+    'occm', (select jsonb_build_object(
+        'draft', count(*) filter (where status = 'Draft'), 'draft_value', coalesce(sum(crm_occm_value(o)) filter (where status = 'Draft'), 0),
+        'draft_late', count(*) filter (where status = 'Draft' and target_submit < crm_today()),
+        'submitted', count(*) filter (where status = 'Submitted'), 'submitted_value', coalesce(sum(crm_occm_value(o)) filter (where status = 'Submitted'), 0),
+        'waiting30', count(*) filter (where status = 'Submitted' and crm_today() - submitted_on >= 30),
+        'approved', count(*) filter (where status in ('Approved', 'In progress')), 'approved_value', coalesce(sum(crm_occm_value(o)) filter (where status in ('Approved', 'In progress')), 0),
+        'pc', count(*) filter (where status = 'Practical completion'), 'cpc30', count(*) filter (where status = 'Practical completion' and crm_today() - pc_on >= 30),
+        'rejected_week', count(*) filter (where status = 'Rejected' and exists (select 1 from occm_log l where l.occm_id = o.id and l.to_status = 'Rejected' and l.eff_date between ws and we)))
+      from occm o where o.arza_no = v_no),
+    'pending', coalesce((select jsonb_agg(jsonb_build_object('ref_no', o.ref_no, 'building', o.building, 'scope', o.scope, 'status', o.status, 'value', crm_occm_value(o),
+        'since', crm_fd(case o.status when 'Submitted' then o.submitted_on when 'Practical completion' then o.pc_on else o.target_submit end),
+        'days', crm_today() - case o.status when 'Submitted' then o.submitted_on when 'Practical completion' then o.pc_on else null end) order by crm_occm_rank(o.status), o.ref_no)
+      from occm o where o.arza_no = v_no and o.status in ('Draft', 'Submitted', 'Approved', 'In progress', 'Practical completion')), '[]'),
+    -- claims and money
+    'claims', coalesce((select jsonb_agg(z.j order by z.n desc) from (select c.claim_no n, crm_fmclaimj(c) j from fm_claims c where c.arza_no = v_no order by c.claim_no desc limit 6) z), '[]'),
+    'claim_steps', coalesce((select jsonb_agg(x order by x ->> 'date') from (
+        select jsonb_build_object('claim_no', c.claim_no, 'step', 'Submitted', 'date', crm_fd(c.submitted_on), 'amount', (crm_fmclaim_tot(c.id) ->> 'gross')::numeric) x from fm_claims c where c.arza_no = v_no and c.submitted_on between ws and we
+        union all select jsonb_build_object('claim_no', c.claim_no, 'step', 'LADs agreed', 'date', crm_fd(c.lad_agreed_on), 'amount', c.lad_agreed) from fm_claims c where c.arza_no = v_no and c.lad_agreed_on between ws and we
+        union all select jsonb_build_object('claim_no', c.claim_no, 'step', 'Certified', 'date', crm_fd(c.certified_on), 'amount', c.certified) from fm_claims c where c.arza_no = v_no and c.certified_on between ws and we) q), '[]'),
+    'collected', coalesce((select jsonb_agg(jsonb_build_object('claim_no', k.claim_no, 'date', crm_fd(p.paid_on), 'amount', p.amount, 'kind', p.kind, 'ref', p.ref) order by p.paid_on, p.id)
+      from payments p join claims k on k.id = p.claim_id where k.arza_no = v_no and p.paid_on between ws and we), '[]'),
+    'money', jsonb_build_object(
+      'collected_week', coalesce((select sum(p.amount) from payments p join claims k on k.id = p.claim_id where k.arza_no = v_no and p.paid_on between ws and we), 0),
+      'collected_month', coalesce((select sum(p.amount) from payments p join claims k on k.id = p.claim_id where k.arza_no = v_no and p.paid_on between ms and least(we, crm_today())), 0),
+      'month', to_char(ms, 'Mon YYYY'),
+      'owed', coalesce((select sum(owed) from crm_fmowed(v_no)), 0),
+      'owed_0_30', coalesce((select sum(owed) from crm_fmowed(v_no) where coalesce(age, 0) <= 30), 0),
+      'owed_31_60', coalesce((select sum(owed) from crm_fmowed(v_no) where age between 31 and 60), 0),
+      'owed_61_90', coalesce((select sum(owed) from crm_fmowed(v_no) where age between 61 and 90), 0),
+      'owed_90', coalesce((select sum(owed) from crm_fmowed(v_no) where age > 90), 0),
+      'owed_claims', coalesce((select jsonb_agg(jsonb_build_object('claim_no', claim_no, 'net', net, 'paid', paid, 'owed', owed, 'age', age) order by age desc nulls last) from crm_fmowed(v_no)), '[]')),
+    'log', coalesce((select jsonb_agg(jsonb_build_object('at', crm_ftz(l.ts), 'by', l.user_name, 'detail', l.detail) order by l.id)
+      from (select * from activity_log l where l.arza_no = v_no and (l.ts at time zone 'Asia/Brunei')::date between ws and we order by l.id desc limit 80) l), '[]'),
+    'weeks', coalesce((select jsonb_agg(jsonb_build_object('week_start', crm_fd(x.week_start), 'status', x.status) order by x.week_start desc)
+      from (select * from fm_weekly where arza_no = v_no order by week_start desc limit 26) x), '[]'),
+    'can', jsonb_build_object('write', crm_project_ok(v_no, 'write') and crm_can(me.role, 'project', 'claim')));
+end $$;
+
+/* save the QS text of a week; issue / reopen */
+create or replace function public.crm_fmweeksave(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public set timezone to 'Asia/Brunei' as $$
+declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles := crm_fmneed(v_no, 'write'); ws date; w fm_weekly; act text := coalesce(p ->> 'action', 'save'); k text;
+begin
+  if coalesce(p ->> 'week', '') !~ '^\d{4}-\d{2}-\d{2}$' then raise exception 'The week must be a date YYYY-MM-DD'; end if;
+  ws := date_trunc('week', (p ->> 'week')::date)::date;
+  if ws > crm_today() then raise exception 'That week has not started yet'; end if;
+  foreach k in array array['activities', 'issues', 'next_week'] loop
+    if length(coalesce(p ->> k, '')) > 8000 then raise exception '% is too long (max 8 000 characters)', replace(k, '_', ' '); end if;
+  end loop;
+  select * into w from fm_weekly where arza_no = v_no and week_start = ws;
+  if act = 'reopen' then
+    if w.status is distinct from 'Issued' then raise exception 'The report is not issued'; end if;
+    update fm_weekly set status = 'Draft', issued_on = null, updated_at = now(), updated_by = me.id, updated_name = crm_actor() where arza_no = v_no and week_start = ws;
+  else
+    if act not in ('save', 'issue') then raise exception 'Unknown action %', act; end if;
+    if w.status = 'Issued' then raise exception 'The report of week % is issued - reopen it to change it', crm_fd(ws); end if;
+    insert into fm_weekly (arza_no, week_start, activities, issues, next_week, status, issued_on, updated_by, updated_name)
+      values (v_no, ws, nullif(btrim(coalesce(p ->> 'activities', '')), ''), nullif(btrim(coalesce(p ->> 'issues', '')), ''), nullif(btrim(coalesce(p ->> 'next_week', '')), ''),
+        case when act = 'issue' then 'Issued' else 'Draft' end, case when act = 'issue' then crm_today() end, me.id, crm_actor())
+      on conflict (arza_no, week_start) do update set activities = excluded.activities, issues = excluded.issues, next_week = excluded.next_week,
+        status = excluded.status, issued_on = excluded.issued_on, updated_at = now(), updated_by = me.id, updated_name = crm_actor();
+  end if;
+  perform crm_log('project', v_no, 'Weekly QS FM report ' || crm_fd(ws) || case act when 'issue' then ' issued' when 'reopen' then ' reopened' else ' saved' end);
+  return crm_out(crm_fmweek(jsonb_build_object('arza_no', v_no, 'week', ws::text)));
+end $$;
+
+/* dashboard: the two FM panels over every FM contract the account may see with amounts (null when none) */
+create or replace function public.crm_fmdash(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public set timezone to 'Asia/Brunei' as $$
+declare me profiles := crm_need(false); ws date := date_trunc('week', crm_today())::date; ms date := date_trunc('month', crm_today())::date; nos text[];
+begin
+  if not crm_can(me.role, 'project', 'money') then return null; end if;
+  select coalesce(array_agg(pr.arza_no order by pr.arza_no), '{}') into nos from projects pr
+    where pr.ptype = 'Term contract' and pr.status not in ('Archived', 'Cancelled') and crm_project_ok(pr.arza_no, 'money');
+  if cardinality(nos) = 0 then return jsonb_build_object('contracts', 0); end if;
+  return jsonb_build_object('contracts', cardinality(nos), 'week_start', crm_fd(ws), 'month', to_char(ms, 'Mon YYYY'), 'first', nos[1],
+    'occm', (select jsonb_build_object(
+        'draft', count(*) filter (where status = 'Draft'), 'draft_late', count(*) filter (where status = 'Draft' and target_submit < crm_today()),
+        'submitted', count(*) filter (where status = 'Submitted'), 'submitted_value', coalesce(sum(crm_occm_value(o)) filter (where status = 'Submitted'), 0),
+        'waiting30', count(*) filter (where status = 'Submitted' and crm_today() - submitted_on >= 30),
+        'approved', count(*) filter (where status in ('Approved', 'In progress')), 'approved_value', coalesce(sum(crm_occm_value(o)) filter (where status in ('Approved', 'In progress')), 0),
+        'pc', count(*) filter (where status = 'Practical completion'), 'cpc30', count(*) filter (where status = 'Practical completion' and crm_today() - pc_on >= 30),
+        'approved_month', count(*) filter (where approved_on >= ms), 'approved_month_value', coalesce(sum(crm_occm_value(o)) filter (where approved_on >= ms), 0),
+        'submitted_week', count(*) filter (where submitted_on >= ws))
+      from occm o where o.arza_no = any (nos)),
+    'claims', coalesce((select jsonb_agg(jsonb_build_object('arza_no', c.arza_no, 'claim_no', c.claim_no, 'period', to_char(c.period, 'Mon YYYY'), 'status', c.status,
+        'gross', (crm_fmclaim_tot(c.id) ->> 'gross')::numeric, 'certified', c.certified,
+        'pay', (select k.status from claims k where k.id = c.claim_id)) order by c.arza_no, c.claim_no desc)
+      from (select distinct on (arza_no) * from fm_claims where arza_no = any (nos) order by arza_no, claim_no desc) c), '[]'),
+    'with_client', (select count(*) from fm_claims where arza_no = any (nos) and status in ('Submitted', 'LADs agreed')),
+    'with_client_value', coalesce((select sum((crm_fmclaim_tot(id) ->> 'gross')::numeric) from fm_claims where arza_no = any (nos) and status in ('Submitted', 'LADs agreed')), 0),
+    'collected_month', coalesce((select sum(p.amount) from payments p join claims k on k.id = p.claim_id where k.arza_no = any (nos) and p.paid_on >= ms), 0),
+    'owed', coalesce((select sum(o.owed) from unnest(nos) n cross join lateral crm_fmowed(n) o), 0),
+    'owed_60', coalesce((select sum(o.owed) from unnest(nos) n cross join lateral crm_fmowed(n) o where o.age > 60), 0),
+    'report', (select jsonb_build_object('status', w.status, 'week_start', crm_fd(w.week_start)) from fm_weekly w where w.arza_no = nos[1] and w.week_start = ws));
+end $$;
+
 -- ---------- new sign-in accounts -> profile (first account = admin) ----------
 create or replace function public.crm_on_new_user() returns trigger language plpgsql security definer set search_path = public as $$
 begin
@@ -6273,6 +6413,8 @@ alter table public.fm_items enable row level security;
 alter table public.fm_claims enable row level security;
 alter table public.fm_claim_lines enable row level security;
 alter table public.fm_lads enable row level security;
+-- v4.6.2 weekly QS FM report
+alter table public.fm_weekly enable row level security;
 -- v4.0.0: area policies instead of one crm_read on every table (any signed-in user could read everything before).
 -- The app reads through the crm_* functions (which check the same matrix); these policies close direct REST reads.
 do $$
@@ -6367,7 +6509,7 @@ begin
     execute format('create policy crm_read on public.%I for select to authenticated using (public.crm_project_ok(arza_no, ''money''))', t);
   end loop;
   -- v4.6.0: the OCCM register is money (QS, admin, Management, project managers on the contract)
-  foreach t in array array['occm', 'fm_terms', 'fm_items', 'fm_claims'] loop
+  foreach t in array array['occm', 'fm_terms', 'fm_items', 'fm_claims', 'fm_weekly'] loop
     execute format('drop policy if exists crm_read on public.%I', t);
     execute format('create policy crm_read on public.%I for select to authenticated using (public.crm_project_ok(arza_no, ''money''))', t);
   end loop;
@@ -6418,6 +6560,8 @@ revoke all on public.occm, public.occm_log from anon, authenticated;
 grant select on public.occm, public.occm_log to authenticated;
 revoke all on public.fm_terms, public.fm_items, public.fm_claims, public.fm_claim_lines, public.fm_lads from anon, authenticated;
 grant select on public.fm_terms, public.fm_items, public.fm_claims, public.fm_claim_lines, public.fm_lads to authenticated;
+revoke all on public.fm_weekly from anon, authenticated;
+grant select on public.fm_weekly to authenticated;
 
 -- functions: nothing for anon; signed-in users may call only the API functions (each checks the role itself)
 do $$
@@ -6447,7 +6591,7 @@ begin
              'crm_vos', 'crm_vosave', 'crm_vostatus', 'crm_vodelete', 'crm_val', 'crm_valact', 'crm_valalerts',
              'crm_cost', 'crm_costbudget', 'crm_costline', 'crm_costimport', 'crm_fa', 'crm_faact', 'crm_costalerts',
              'crm_fm', 'crm_occmget', 'crm_occmsave', 'crm_occmstatus', 'crm_occmdelete', 'crm_fmalerts',
-             'crm_fmclaims', 'crm_fmbq', 'crm_fmbqimport', 'crm_fmsetup', 'crm_fmclaim', 'crm_fmclaimsave', 'crm_fmladimport', 'crm_fmclaimstatus', 'crm_fmclaimdelete') loop
+             'crm_fmclaims', 'crm_fmbq', 'crm_fmbqimport', 'crm_fmsetup', 'crm_fmclaim', 'crm_fmclaimsave', 'crm_fmladimport', 'crm_fmclaimstatus', 'crm_fmclaimdelete', 'crm_fmweek', 'crm_fmweeksave', 'crm_fmdash') loop
     execute format('grant execute on function %s to authenticated', f.sig);
   end loop;
   -- v3.2.0: the supplier quote form (no login) may call only these two; each checks the private token

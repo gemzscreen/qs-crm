@@ -30,3 +30,5 @@ psql -q -v ON_ERROR_STOP=1 -d $DB -f test/db/t_fm.sql 2>&1 >/dev/null | sed "s/^
 echo "test/db/t_fm.sql: $(grep -c "^select pg_temp\.\(ok\|err\)" test/db/t_fm.sql) checks passed"
 psql -q -v ON_ERROR_STOP=1 -d $DB -f test/db/t_fm_claims.sql 2>&1 >/dev/null | sed "s/^psql:[^ ]* NOTICE:  //"
 echo "test/db/t_fm_claims.sql: $(grep -c "^select pg_temp\.\(ok\|err\)" test/db/t_fm_claims.sql) checks passed"
+psql -q -v ON_ERROR_STOP=1 -d $DB -f test/db/t_fm_week.sql 2>&1 >/dev/null | sed "s/^psql:[^ ]* NOTICE:  //"
+echo "test/db/t_fm_week.sql: $(grep -c "^select pg_temp\.\(ok\|err\)" test/db/t_fm_week.sql) checks passed"
