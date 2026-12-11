@@ -1,5 +1,5 @@
 /**
- * QS CRM — Google Drive file service (Apps Script), v4.5.2
+ * QS CRM — Google Drive file service (Apps Script), v4.8.0
  * From v2.1.0 the data lives in Supabase. This script only:
  *   - stores tender files in Google Drive (one sub-folder per tender) and returns the links;
  *   - optionally creates sign-in accounts for the Users page (needs the Supabase service key);
@@ -17,6 +17,9 @@
  *     formula (labour L.. and build-up plant P.. come from the LP tab) instead of overwriting the formula.
  *   - v4.5.2: masterlist v4 ("ARZA Tender Pricing Masterlist - Dec 2026 v4"): tabs renamed Rates -> "ARZA SOR", Res -> "Resources",
  *     LP -> "Labour & Plant". The script looks for the new name first and falls back to the old one, so it reads v3 and v4 alike.
+ *   - v4.8.0: Jira work journal -> weekly QS FM report. setJira() saves the Jira site, your Atlassian email and an API token (Script
+ *     Properties, never in this file) and installs an hourly trigger (jiraHourly, needs the secret key from setSupabase()); the app's
+ *     "Sync Jira" button (action jiraSync) does the same at once with the user's own session. Read only - nothing is written to Jira.
  *   - v4.0.0: follows the role matrix that crm_me returns (me.perms): tender files = Tenders writers; Procurement files
  *     (quotes, the boss's award approval, value-log evidence, logo) = RFQ / QS Performance writers incl. Procurement;
  *     masterlist reading = BQ Library or RFQ readers (not Project engineers); masterlist changes = rate-proposal writers.
@@ -30,6 +33,7 @@
  *  2. setDriveFolder(): the ARZA tender-files folder link is filled in. Run it.
  *     "An unknown error has occurred" = several Google accounts signed in -> use an Incognito window with one account.
  *  2b. setMasterlist(): MASTERLIST_LINK is filled in. Run it once (allow Sheets access); it checks the ARZA SOR / Resources tabs.
+ *  2c. (optional, v4.8.0) setJira(): paste the Jira site, email and API token, run once, put the PASTE- placeholders back, save.
  *  3. Deploy › New deployment › Web app › Execute as: Me › Who has access: Anyone › Deploy.
  *     Copy the /exec URL into QS CRM › Admin Settings › Connections (saved in the database for every user).
  *  After editing this file: Deploy › Manage deployments › Edit › Version: New version.
@@ -103,10 +107,74 @@ function setJobKey() {
   Logger.log('Mailbox job key - put it in GitHub › Settings › Secrets › Actions › DRIVE_JOB_KEY:\n' + k);
 }
 
+/* v4.8.0: the Jira work journal for the weekly QS FM report (read only).
+   API token: id.atlassian.com › Security › Create and manage API tokens › Create API token (no scopes needed for a classic token).
+   Paste the three values, run setJira() once (allow access), then put the PASTE- placeholders back and save - the saved values are kept,
+   like the secret key in setSupabase(). It checks the connection and installs the hourly trigger. JQL: which items to read; the number of
+   days in "updated >= -120d" is also the window in which items deleted in Jira are removed from the CRM. */
+function setJira() {
+  var site = 'PASTE-JIRA-SITE';     // e.g. https://yourname.atlassian.net
+  var email = 'PASTE-JIRA-EMAIL';   // the Atlassian account email
+  var token = 'PASTE-JIRA-TOKEN';   // the API token
+  var jql = 'project = KAN AND updated >= -120d ORDER BY updated DESC';
+  var p = PropertiesService.getScriptProperties();
+  if (site.indexOf('PASTE') !== 0) {
+    site = String(site).trim().replace(/\/+$/, '').replace(/^(https?:\/\/)?/, 'https://');
+    if (!/^https:\/\/[a-z0-9][a-z0-9-]*\.atlassian\.net$/.test(site)) throw new Error('The Jira site must look like https://yourname.atlassian.net');
+    p.setProperty('JIRA_SITE', site);
+  }
+  if (email.indexOf('PASTE') !== 0) p.setProperty('JIRA_EMAIL', String(email).trim());
+  if (token.indexOf('PASTE') !== 0) p.setProperty('JIRA_TOKEN', String(token).trim());
+  p.setProperty('JIRA_JQL', jql);
+  var d = jiraFetch_();
+  Logger.log('Jira OK: ' + d.items.length + ' work items read from ' + d.site + ' (' + jql + ').');
+  if (!ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'jiraHourly'; })) {
+    ScriptApp.newTrigger('jiraHourly').timeBased().everyHours(1).create();
+    Logger.log('Hourly Jira sync installed.');
+  }
+  if (!p.getProperty('SUPABASE_SERVICE')) Logger.log('Note: the hourly sync needs the secret key (setSupabase). Without it, use "Sync Jira" in the weekly report.');
+  if (site.indexOf('PASTE') !== 0 || email.indexOf('PASTE') !== 0 || token.indexOf('PASTE') !== 0) Logger.log('Now put the PASTE- placeholders back and save.');
+}
+/* the hourly trigger: Jira -> Supabase with the secret key (crm_jjob_sync accepts only that key) */
+function jiraHourly() {
+  var p = PropertiesService.getScriptProperties(), service = p.getProperty('SUPABASE_SERVICE');
+  if (!service) { Logger.log('Jira hourly sync skipped: no secret key saved (setSupabase).'); return; }
+  var res = UrlFetchApp.fetch(p.getProperty('SUPABASE_URL') + '/rest/v1/rpc/crm_jjob_sync', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: adminHeaders_(service), payload: JSON.stringify({ p: jiraFetch_() })
+  });
+  if (res.getResponseCode() >= 300) throw new Error('Supabase answered ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 300));
+  Logger.log('Jira synced: ' + res.getContentText());
+}
+/* read the work items (max 2 000) with the new search API; only the fields the report uses */
+function jiraFetch_() {
+  var p = PropertiesService.getScriptProperties(), site = p.getProperty('JIRA_SITE'), email = p.getProperty('JIRA_EMAIL'), token = p.getProperty('JIRA_TOKEN');
+  var jql = p.getProperty('JIRA_JQL') || 'project = KAN AND updated >= -120d ORDER BY updated DESC';
+  if (!site || !email || !token) throw new Error('Jira is not set up - run setJira() in Apps Script (site, email, API token)');
+  var auth = 'Basic ' + Utilities.base64Encode(email + ':' + token), items = [], next = null, guard = 0;
+  do {
+    var body = { jql: jql, maxResults: 100, fields: ['summary', 'status', 'labels', 'issuetype', 'parent', 'priority', 'created', 'updated', 'resolutiondate', 'duedate'] };
+    if (next) body.nextPageToken = next;
+    var res = UrlFetchApp.fetch(site + '/rest/api/3/search/jql', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { Authorization: auth, Accept: 'application/json' }, payload: JSON.stringify(body) });
+    var code = res.getResponseCode(), j = JSON.parse(res.getContentText() || '{}');
+    if (code === 401 || code === 403) throw new Error('Jira refused the sign-in (' + code + ') - check the email and API token in setJira()');
+    if (code >= 300) throw new Error('Jira answered ' + code + ': ' + ((j.errorMessages || []).join(' ') || res.getContentText().slice(0, 200)));
+    (j.issues || []).forEach(function (i) {
+      var f = i.fields || {}, st = f.status || {}, cat = (st.statusCategory || {}).key, par = f.parent || {};
+      items.push({ key: i.key, summary: f.summary || '', status: st.name || '', cat: cat === 'done' || cat === 'indeterminate' ? cat : 'new', labels: f.labels || [],
+        type: (f.issuetype || {}).name || '', parent: par.key || '', parent_summary: (par.fields || {}).summary || '', priority: (f.priority || {}).name || '',
+        created: f.created || '', updated: f.updated || '', resolved: f.resolutiondate || '', due: f.duedate || '' });
+    });
+    next = j.isLast === false || (j.nextPageToken && j.isLast !== true) ? j.nextPageToken : null;
+  } while (next && items.length < 2000 && ++guard < 25);
+  var m = jql.match(/updated\s*>=\s*-(\d+)d/i);
+  return { site: site, jql: jql, window_days: m && !next ? m[1] : '', items: items.slice(0, 2000) };
+}
+
 function doGet() {
   var p = PropertiesService.getScriptProperties();
-  return json_({ ok: true, app: 'QS CRM file service', version: '4.5.2', supabase: !!p.getProperty('SUPABASE_URL'), drive: !!p.getProperty('DRIVE_ROOT_ID'),
-    users: !!p.getProperty('SUPABASE_SERVICE'), masterlist: !!mlIdSafe_() });
+  return json_({ ok: true, app: 'QS CRM file service', version: '4.8.0', supabase: !!p.getProperty('SUPABASE_URL'), drive: !!p.getProperty('DRIVE_ROOT_ID'),
+    users: !!p.getProperty('SUPABASE_SERVICE'), masterlist: !!mlIdSafe_(), jira: !!p.getProperty('JIRA_TOKEN') });
 }
 
 function doPost(e) {
@@ -132,7 +200,14 @@ var ACTIONS = {
   ping: function (req, me) {
     var p = PropertiesService.getScriptProperties(), ml = '', mlid = mlIdSafe_();
     if (mlid) { try { ml = SpreadsheetApp.openById(mlid).getName(); } catch (e) { ml = 'cannot open (' + String(e.message || e).slice(0, 80) + ')'; } }
-    return { email: me.email, role: me.role, drive: !!p.getProperty('DRIVE_ROOT_ID'), masterlist: !!mlid, ml_name: ml, users: !!p.getProperty('SUPABASE_SERVICE'), version: '4.5.2' };
+    return { email: me.email, role: me.role, drive: !!p.getProperty('DRIVE_ROOT_ID'), masterlist: !!mlid, ml_name: ml, users: !!p.getProperty('SUPABASE_SERVICE'), jira: !!p.getProperty('JIRA_TOKEN'), version: '4.8.0' };
+  },
+
+  /* v4.8.0: "Sync Jira" in the weekly report - read Jira now, store it with the user's own session (QS / admin) */
+  jiraSync: function (req, me) {
+    if (!can_(me, 'project', 'claim')) throw new Error('Not allowed: only QS and admin sync Jira');
+    var lock = LockService.getScriptLock(); lock.waitLock(20000);
+    try { return rpc_(req.token, 'crm_jirasync', jiraFetch_()); } finally { lock.releaseLock(); }
   },
 
   /* v2.2.0: pricing masterlist, read only (any active signed-in user). Tabs ARZA SOR + Resources (v3: Rates + Res), header row = the row starting with "Code" */

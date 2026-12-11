@@ -38,3 +38,5 @@ psql -q -v ON_ERROR_STOP=1 -d $DB -f test/db/t_fm_claims_moe.sql 2>&1 >/dev/null
 echo "test/db/t_fm_claims_moe.sql: $(grep -c "^select pg_temp\.\(ok\|err\)" test/db/t_fm_claims_moe.sql) checks passed"
 psql -q -v ON_ERROR_STOP=1 -d $DB -f test/db/t_occm_price.sql 2>&1 >/dev/null | sed "s/^psql:[^ ]* NOTICE:  //"
 echo "test/db/t_occm_price.sql: $(grep -c "^select pg_temp\.\(ok\|err\)" test/db/t_occm_price.sql) checks passed"
+psql -q -v ON_ERROR_STOP=1 -d $DB -f test/db/t_jira.sql 2>&1 >/dev/null | sed "s/^psql:[^ ]* NOTICE:  //"
+echo "test/db/t_jira.sql: $(grep -c "^select pg_temp\.\(ok\|err\)" test/db/t_jira.sql) checks passed"
