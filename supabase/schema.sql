@@ -6961,7 +6961,7 @@ end $$;
 --   * QS unticks items on the Draft; Issue freezes the ticked items (reopen = live again); the CRM never writes to Jira
 -- =====================================================================================================
 create or replace function public.crm_jira_fm(p_summary text, p_labels text[]) returns boolean language sql immutable as
-$$ select exists (select 1 from unnest(coalesce(p_labels, '{}')) l where lower(l) = 'fm') or coalesce(p_summary, '') ~* '\m(FM|OCCM|CCM|claims?)\M' $$;
+$$ select exists (select 1 from unnest(coalesce(p_labels, '{}')) l where lower(l) = 'fm') or coalesce(p_summary, '') ~* '(^|[^a-z0-9])(fm|occms?|ccms?|claims?)($|[^a-z0-9])' $$;   -- "OCCM_2" counts too
 
 /* the OCCMs and FM claims of a contract that a Jira summary names */
 create or replace function public.crm_jira_links(p_no text, p_summary text) returns jsonb language sql stable security definer set search_path = public as $$
