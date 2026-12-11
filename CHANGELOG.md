@@ -2,6 +2,14 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v4.8.0 — 11 Dec 2026
+
+- FM › Valuation & reports: the weekly QS FM report has a new section 4, Work items from Jira. It lists the FM items of the week from your Jira work journal: Done this week (resolved Monday to Sunday), In progress (open and updated that week) and Planned for next week (To Do, due next week). FM items = label “FM”, or FM / OCCM / CCM / claim in the summary.
+- An item that names an OCCM (FM-OCCM-0033, TENDER FM 3) or an FM claim (Claim No. 12) shows a button that opens it in the CRM; the Jira key opens the item in Jira.
+- Untick an item to leave it out of the report; Save draft keeps the choice. Issue report freezes the ticked items as they were (a later change in Jira does not touch an issued report); Reopen makes the list live again. Print / PDF and Excel (new Jira sheet) carry the ticked items. Activities, issues and next week are now sections 5 to 7.
+- Code.gs v4.8.0 reads Jira (read only, nothing is written to Jira): setJira() saves the site, your Atlassian email and an API token in Script Properties and installs an hourly sync (needs the secret key from setSupabase); Sync Jira in the report reads it at once, and the report syncs by itself when the last sync is over an hour old. Admin Settings › Connections › Test shows Jira on / off.
+- Database update: run supabase/schema.sql (tables jira_items, jira_sync; functions crm_jirasync, crm_jjob_sync and the weekly report). Code.gs CHANGED: paste the new Code.gs, run setJira() once, then Deploy › Manage deployments › Edit › New version.
+
 ## v4.7.0 — 11 Dec 2026
 
 - FM › OCCM tenders › an OCCM › Price this OCCM: price the OCCM inside the CRM, line by line, from the contract’s schedule of rates (the MOE SSOR 2024, imported once with its page refs, e.g. SI/26). + SSOR item searches it by item no. or words; + Daywork (AB) searches section AB only.
