@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-BBH8gxBnW8+iVHrAJg7xfVh87ZkvjKYESNOEzQWjqVU=' 'sha256-uriYN6ffgivSxJZOZN4SpV4lYHntvr3lYMi25x2TNTo=' 'sha256-LRUW1TyW7aNHEnGB+A4AcIwuUVxusFh0iJiyFo8RKQc=' 'sha256-EIv3+k9DiSqbYb+K1lGiBECnwIDYEj3RVZfjiJsp0l0=' 'sha256-ouGz4T8UVL7o43QSRdpv6feYxUtQTyXoaUSfpRZMFeg=' 'sha256-Ogm8WN9evIZH3c+KlMsrt/eD4j8cIl1dQYhRO/rm6SE=' 'sha256-eKPFcmINUczlQ9U8/2IOk2v7OfWA9N5xcX/6qLbX6r0=' 'sha256-3WfVe3AZhao/1qHPw6PMaOl7wKrnHZT8xHKMcID9ops=' 'sha256-6MVmCQo1AfQMFrRgR0tr+8u4IbQMn1OHr2DH4g6Q+g8=' 'sha256-pyKv4pQluJIapmLknZNUAT/3Gn1w356Q7f0UNzFUqi8=' 'sha256-xYbAnYNeJ4Ljb+RyV4hbkcmw2jZg+NJf+pBLWBZHc2k=' 'sha256-d2OCwzSaZ8F/AqraPg9XnbhYmXbvT86ndT9DQotLTzY=' 'sha256-R9Pef9JirvV6bGvMkrn3gC/Ul873xX7dOSR1bu6A4PM=' 'sha256-uaWIfRNDEliG8cjyZ3B98ZWxS+aN/b5kuSRu22V4Qh4=' 'sha256-dqtzD0/7NFewsmThR44Za0sXCiFk1RpJRvLKhsn6/ts=' 'sha256-GxTuwd0HmNI3KCR3MvOnFsr9gi7vUda2P/lU+7pzavs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://script.google.com https://script.googleusercontent.com https://dns.google https://cloudflare-dns.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-BBH8gxBnW8+iVHrAJg7xfVh87ZkvjKYESNOEzQWjqVU=' 'sha256-uriYN6ffgivSxJZOZN4SpV4lYHntvr3lYMi25x2TNTo=' 'sha256-LRUW1TyW7aNHEnGB+A4AcIwuUVxusFh0iJiyFo8RKQc=' 'sha256-EIv3+k9DiSqbYb+K1lGiBECnwIDYEj3RVZfjiJsp0l0=' 'sha256-ouGz4T8UVL7o43QSRdpv6feYxUtQTyXoaUSfpRZMFeg=' 'sha256-Ogm8WN9evIZH3c+KlMsrt/eD4j8cIl1dQYhRO/rm6SE=' 'sha256-eKPFcmINUczlQ9U8/2IOk2v7OfWA9N5xcX/6qLbX6r0=' 'sha256-xgF2qFywCm8kswKReCIBo78oswv5/WvyFDO2eo2Kvoo=' 'sha256-6MVmCQo1AfQMFrRgR0tr+8u4IbQMn1OHr2DH4g6Q+g8=' 'sha256-pyKv4pQluJIapmLknZNUAT/3Gn1w356Q7f0UNzFUqi8=' 'sha256-xYbAnYNeJ4Ljb+RyV4hbkcmw2jZg+NJf+pBLWBZHc2k=' 'sha256-d2OCwzSaZ8F/AqraPg9XnbhYmXbvT86ndT9DQotLTzY=' 'sha256-R9Pef9JirvV6bGvMkrn3gC/Ul873xX7dOSR1bu6A4PM=' 'sha256-uaWIfRNDEliG8cjyZ3B98ZWxS+aN/b5kuSRu22V4Qh4=' 'sha256-lECEDX/Q4BGP3vD/ucdKmF3j45zCeIvJriYDy6O0fhw=' 'sha256-GxTuwd0HmNI3KCR3MvOnFsr9gi7vUda2P/lU+7pzavs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://script.google.com https://script.googleusercontent.com https://dns.google https://cloudflare-dns.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="description" content="ARZA SDN BHD QS CRM — tenders, contract BQ, pricing, procurement and projects.">
 <meta name="theme-color" content="#1f1f8a">
@@ -54,6 +54,14 @@ button,input,select,textarea{font:inherit;color:inherit}
 .nav>a:hover,.nav .ddb:hover,.nav .dd.open .ddb{color:#fff;background:rgba(255,255,255,.08)}
 .nav>a.on,.nav .dd.on .ddb{background:rgba(255,255,255,.16);color:#fff}
 .nav a.off{opacity:.45;cursor:not-allowed}
+/* v4.9.0: FM is its own area - outlined in amber, apart from the tendered-project menus */
+.nav>a.navfm{border:1.5px solid rgba(245,180,70,.75);box-shadow:0 0 0 2px rgba(245,180,70,.14),0 2px 8px rgba(0,0,0,.25);margin-left:6px;margin-right:6px;color:#ffe2a8}
+.nav>a.navfm:hover{background:rgba(245,180,70,.16);color:#fff}
+@media (max-width:700px){#vDB td.clip{white-space:normal;max-width:none;min-width:150px}}
+#vFM .kpis{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}#vFM svg.vbar.fml{width:100%;height:auto}
+#vFM table.mini td.no{white-space:normal;overflow-wrap:anywhere;max-width:150px}#vFM table.mini td.dsc{min-width:160px}
+#vFM>.bar:first-child{border-left:4px solid #f5b446;padding-left:12px}
+.nav>a.navfm.on{background:rgba(245,180,70,.28);color:#fff;border-color:#f5b446}
 .chev{width:13px;height:13px;opacity:.75;transition:transform .15s}
 .dd{position:relative}
 .dd.open .chev{transform:rotate(180deg)}
@@ -523,8 +531,8 @@ table.pft td:first-child{width:56%}
         <a href="#" data-v="rev"><b>Rationalized BQ</b><span>Revisions of the contract BQ, approvals</span></a>
         <a href="#" data-v="asbuilt"><b>As-built</b><span>Measured quantities vs contract</span></a>
       </div></div>
-    <a href="#" data-v="projects">Projects</a>
-    <a href="#" data-v="fm" title="Facility Management: OCCM tenders, claims, inventory, reports">FM</a>
+    <a href="#" data-v="projects" title="Works: tendered projects and term contracts">Works</a>
+    <a href="#" data-v="fm" class="navfm" title="Facility Management: OCCM tenders, claims, inventory, schedule of rates, valuation, reports">FM</a>
     <div class="dd"><button class="ddb" aria-haspopup="true" aria-expanded="false">Pricing<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
       <div class="ddm">
         <a href="#" data-v="library"><b>BQ Library</b><span>Every priced line, rate history</span></a>
@@ -543,6 +551,7 @@ table.pft td:first-child{width:56%}
         <a href="#" data-v="reports"><b>Tender reports</b><span>Tenders by type, client group, status; win rate and values</span></a>
         <a href="#" data-v="rfqreports"><b>RFQ reports</b><span>Reply rate, quotes, response time by category, zone, country, channel</span></a>
         <a href="#" data-v="perf"><b>QS Performance</b><span>Contract KPIs: tenders, awards, savings, value log; monthly PDF</span></a>
+        <a href="#" data-v="fm" data-fmtab="reports"><b>FM reports</b><span>Opens FM › Reports: OCCM, claims, collections, LADs (kept on the FM page)</span></a>
       </div></div>
   </nav>
   <div class="sp"></div>
@@ -649,7 +658,7 @@ table.pft td:first-child{width:56%}
 <footer class="foot">
   <div class="fl"><span class="conn hidden" id="conn"><i></i><span></span></span><span class="fclock" id="fclock"></span></div>
   <div class="fc"><b>QS CRM ARZA SDN BHD</b> — Powered by <a href="https://darkwizlab.com" target="_blank" rel="noopener">Darkwiz Lab</a> 2026</div>
-  <div class="fr"><button id="btnVer" class="ver" title="What's new">v4.8.1</button></div>
+  <div class="fr"><button id="btnVer" class="ver" title="What's new">v4.9.0</button></div>
 </footer>
 
 <div class="modal hidden" id="verModal" role="dialog" aria-label="Change log"><div class="box">
@@ -2620,6 +2629,7 @@ table.pft td:first-child{width:56%}
   function gap(t) { var o = num(t.our_sum), w = num(t.winning_sum); return o != null && w ? (o - w) / w : null; }
 
   function tenderPart(T, w) {
+    T = T.filter(function (t) { return t.tender_type !== 'Term contract'; });   // v4.9.0: term contracts are not tendered projects
     var handled = T.filter(function (t) { return inWin(handledOn(t), w); });
     var byStatus = {}; handled.forEach(function (t) { var s = t.status || 'Not set'; byStatus[s] = (byStatus[s] || 0) + 1; });
     var sub = T.filter(function (t) { return SUBMITTED.indexOf(t.status) >= 0 && inWin(submittedOn(t), w); });
@@ -3798,8 +3808,18 @@ table.pft td:first-child{width:56%}
 (function(){
 'use strict';
 /* ---------- version & user ---------- */
-var APP = { name:'ARZA QS CRM SYSTEM', version:'4.8.1', user:'Gemz' };
+var APP = { name:'ARZA QS CRM SYSTEM', version:'4.9.0', user:'Gemz' };
 var CHANGELOG = [
+  { v:'4.9.0', date:'12 Dec 2026', items:[
+    'Tendered projects and term contracts are now apart. Term contracts (the MOE FM contract and future ones) no longer count in the dashboard Tenders row (Won, Win rate), in Won projects: contract vs as-built, in the Tenders page KPIs and type cards, in Reports \u203a Tender reports or in QS Performance. The tender register hides them unless the type filter is set to Term contract.',
+    'Dashboard: the Tenders row is boxed like Projects and RFQs. Projects counts tendered projects only (Ongoing, For implementation, Overdue); the On hold tile is now Term contracts (opens FM). Closing next sits beside Won projects; FM claims & collections sits beside FM OCCM tenders, each half width.',
+    'Header: Projects is renamed Works (tendered projects and term contracts). FM has its own amber outline, and the FM page an amber edge, to show it is a separate area. Reports menu: a new FM reports link opens FM \u203a Reports (the reports stay on the FM page).',
+    'FM tabs: OCCM tenders, Claims, Inventory, Schedule of Rates (new: the contract\u2019s SOR, searchable, import from here too), Valuation (new) and Reports (was Valuation & reports).',
+    'FM \u203a Valuation: what the FM contract has earned month by month. Plan = (contract sum less B1 provisional / PC sums) / contract months from the commencement date; work done = the claim lines at contract rates less deductions and LADs; then claimed, certified and paid. S-curve, month-by-month table, by-bill table and Excel.',
+    'FM \u203a Reports: KPI dashboard with charts (OCCM approval rate, days to approve, OCCMs by status, work done and collections per month, outstanding by age, work done by bill, LADs per month, store purchases). The weekly QS FM report is the second sub-tab.',
+    'Weekly QS FM report: the Step column of OCCM tenders this week shows only the status reached (e.g. Draft); the previous step and note show on hover. Long refs wrap, so the table fits.',
+    'Database update (runs on merge): crm_is_term, crm_dashboard (term contracts left out), crm_fmval (new). No Code.gs change. SSOR descriptions cut with a leading \u2026 are fixed by a one-off SQL file (not in the repo).'
+  ]},
   { v:'4.8.1', date:'12 Dec 2026', items:[
     'FM \u203a Valuation & reports: section 4 of the weekly QS FM report (Work items from Jira) now lists only the Jira items whose OFFICE field is FM-WORKS. Items marked HQ-WORKS, or with no OFFICE value, stay out. The old guess from the label \u201cFM\u201d or the words FM / OCCM / CCM / claim in the summary is gone.',
     'The Jira sync reads the OFFICE field (customfield_10077) and keeps it on every item, HQ items included, so an HQ report can use it later. A sync that did not carry the field shows a note in the report instead of a wrong list.',
@@ -4446,6 +4466,7 @@ function fillFilters(){
 function filtered(){
   var q=$('q').value.trim().toLowerCase(), st=$('fStatus').value, g=$('fGroup').value, ty=$('fType').value, y=$('fYear').value;
   return S.tenders.filter(function(t){
+    if(isTermRec(t) && ty!=='Term contract') return false;   // v4.9.0: term contracts live under Works / FM
     if(st && (st==='(not set)' ? t.status : t.status!==st)) return false;
     if(g && t.client_group!==g) return false;
     if(ty && t.tender_type!==ty) return false;
@@ -4460,6 +4481,9 @@ function filtered(){
   });
 }
 function filterNote(){ var a=[]; if($('fType').value) a.push($('fType').value); if($('fGroup').value) a.push($('fGroup').value); if($('fStatus').value) a.push($('fStatus').value); if($('fYear').value) a.push($('fYear').value); if($('q').value.trim()) a.push('"'+$('q').value.trim()+'"'); return a.join(' · '); }
+/* v4.9.0: term contracts (FM ...) are not tendered projects: tender KPIs, win rate and the tender reports leave them out */
+function isTermRec(t){ return !!t&&t.tender_type==='Term contract'; }
+function tendRecs(){ return S.tenders.filter(function(t){ return !isTermRec(t); }); }
 function stats(arr){
   var o={n:arr.length,value:0,open:0,sub:0,won:0,lost:0,wonV:0,diffs:[]};
   arr.forEach(function(t){ var v=Number(t.our_sum)||0; o.value+=v;
@@ -4473,7 +4497,7 @@ function stats(arr){
 }
 function renderTypes(){
   var cur=$('fType').value;
-  $('types').innerHTML=L('tender_type').map(function(ty){
+  $('types').innerHTML=L('tender_type').filter(function(ty){ return ty!=='Term contract'; }).map(function(ty){
     var st=stats(S.tenders.filter(function(t){return t.tender_type===ty;}));
     return '<button class="tcard'+(cur===ty?' on':'')+'" data-ty="'+esc(ty)+'" title="Show only '+esc(ty)+' records (click again to show all)"><div class="h">'+esc(ty)+'<b>'+st.n+'</b></div><div class="v">B$ '+money0(st.value)+'</div><div class="s">'+st.open+' open · '+st.sub+' submitted · '+st.won+' won · '+st.lost+' lost</div></button>';
   }).join('');
@@ -4483,7 +4507,7 @@ function render(){
   var list=filtered();
   /* KPIs on the whole register */
   renderTypes();
-  var all=list, open=all.filter(function(t){ return !t.status || OPEN.indexOf(t.status)>=0; });
+  var all=list.filter(function(t){ return !isTermRec(t); }), open=all.filter(function(t){ return !t.status || OPEN.indexOf(t.status)>=0; });
   var soon=all.filter(function(t){ var d=days(t.closing_date); return d!=null && d>=0 && d<=7 && (!t.status||OPEN.indexOf(t.status)>=0); });
   var sub=all.filter(function(t){ return ['Submitted','Won','Lost'].indexOf(t.status)>=0; });
   var won=all.filter(function(t){return t.status==='Won';}), lost=all.filter(function(t){return t.status==='Lost';});
@@ -4836,7 +4860,7 @@ function showView(v){
   if(S.view==='rev' && v!=='rev' && !rvLeave()) return;
   if(v!=='rev'){ RV.dirty=false; RV.edit=null; }
   S.view=v;
-  document.querySelectorAll('#nav a[data-v],#meMenu a[data-v]').forEach(function(a){ a.classList.toggle('on', a.dataset.v===v); });
+  document.querySelectorAll('#nav a[data-v],#meMenu a[data-v]').forEach(function(a){ a.classList.toggle('on', a.dataset.v===v&&!a.dataset.fmtab); });
   document.querySelectorAll('#nav .dd').forEach(function(d){ d.classList.toggle('on', !!d.querySelector('a.on')); });
   closeMenus(); mobileNav(false);
   $('vMain').classList.toggle('hidden', v!=='tenders'); $('vRep').classList.toggle('hidden', v!=='reports'); $('vAB').classList.toggle('hidden', v!=='asbuilt'); $('vRV').classList.toggle('hidden', v!=='rev'); $('vUS').classList.toggle('hidden', v!=='users');
@@ -4860,18 +4884,18 @@ function showView(v){
   else if(v==='dash') renderDash(); else if(v==='library') renderLib(); else if(v==='master') renderMaster(); else render();
 }
 function repRows(){
-  var by=function(key,vals){ return vals.map(function(v){ var arr=S.tenders.filter(function(t){ return key==='status'&&v==='(not set)' ? !t.status : t[key]===v; }); return {k:v, st:stats(arr)}; }).filter(function(r){return r.st.n;}); };
+  var T=tendRecs(), by=function(key,vals){ return vals.map(function(v){ var arr=T.filter(function(t){ return key==='status'&&v==='(not set)' ? !t.status : t[key]===v; }); return {k:v, st:stats(arr)}; }).filter(function(r){return r.st.n;}); };
   return { types:by('tender_type',L('tender_type')), groups:by('client_group',L('client_group')), statuses:by('status',['(not set)'].concat(L('status'))),
-    results:S.tenders.filter(function(t){ return ['Won','Lost','Cancelled','No bid'].indexOf(t.status)>=0; }) };
+    results:T.filter(function(t){ return ['Won','Lost','Cancelled','No bid'].indexOf(t.status)>=0; }) };
 }
 function statTable(rows, label){
   var head='<thead><tr><th>'+label+'</th><th class="r">Records</th><th class="r">Value priced (B$)</th><th class="r">Open</th><th class="r">Submitted</th><th class="r">Won</th><th class="r">Lost</th><th class="r">Win rate</th><th class="r">Won value (B$)</th><th class="r">Avg ours vs winner (lost)</th></tr></thead>';
   var tr=function(k,st,b){ return '<tr'+(b?' style="font-weight:600"':'')+'><td>'+esc(k)+'</td><td class="r num">'+st.n+'</td><td class="r num">'+money(st.value)+'</td><td class="r num">'+st.open+'</td><td class="r num">'+st.sub+'</td><td class="r num">'+st.won+'</td><td class="r num">'+st.lost+'</td><td class="r num">'+st.rate+'</td><td class="r num">'+money(st.wonV)+'</td><td class="r num">'+(st.avgDiff===''?'–':pct(st.avgDiff))+'</td></tr>'; };
-  return '<div class="tbl"><table>'+head+'<tbody>'+rows.map(function(r){return tr(r.k,r.st);}).join('')+tr('Total',stats(S.tenders),1)+'</tbody></table></div>';
+  return '<div class="tbl"><table>'+head+'<tbody>'+rows.map(function(r){return tr(r.k,r.st);}).join('')+tr('Total',stats(tendRecs()),1)+'</tbody></table></div>';
 }
 function renderReports(){
   var R=repRows(), maxV=Math.max.apply(null,R.statuses.map(function(r){return r.st.value;}).concat([1]));
-  $('vRep').innerHTML='<div class="bar"><div><h2>Reports</h2><div class="scope">From the register: '+S.tenders.length+' records. As-built reports are on the As-built page; rationalized revisions on Rationalized BQ.</div></div><span style="flex:1"></span><button class="btn" id="repExport">Export to Excel</button></div>'+
+  $('vRep').innerHTML='<div class="bar"><div><h2>Reports</h2><div class="scope">From the register: '+tendRecs().length+' records (term contracts are under Works and FM). As-built reports are on the As-built page; rationalized revisions on Rationalized BQ.</div></div><span style="flex:1"></span><button class="btn" id="repExport">Export to Excel</button></div>'+
     chartsHTML()+
     '<div class="card"><h3>By type: tenders and non-tender pricing</h3>'+statTable(R.types,'Type')+'<p class="n">Quotations, sub-contract and supply quotes and internal estimates each have their own row, so the tender win rate is not mixed with internal pricing.</p></div>'+
     '<div class="card"><h3>By client</h3><div class="tbl"><table><thead><tr><th>Client</th><th class="r">Records</th><th class="r">Value (B$)</th><th class="r">Won</th><th class="r">Lost</th><th class="r">Win rate</th></tr></thead><tbody>'+
@@ -4938,7 +4962,7 @@ function hbars(rows, fmtV){
 function legend(items){ return '<ul class="leg row">'+items.map(function(x){ return '<li><i style="background:'+x.color+'"></i><span>'+esc(x.k)+'</span></li>'; }).join('')+'</ul>'; }
 function monthKey(d){ var m=String(d||'').match(/^(\d{4})-(\d{2})/); return m? m[1]+'-'+m[2] : ''; }
 function chartsHTML(){
-  var T=S.tenders, money0f=function(v){return 'B$ '+money0(v);}, cnt=function(v){return String(Math.round(v));};
+  var T=tendRecs(), money0f=function(v){return 'B$ '+money0(v);}, cnt=function(v){return String(Math.round(v));};
   var types=L('tender_type').map(function(ty){ var a=T.filter(function(t){return t.tender_type===ty;}); return {k:ty, n:a.length, v:a.reduce(function(s,t){return s+(Number(t.our_sum)||0);},0), color:typeColor(ty)}; }).filter(function(r){return r.n;});
   var other=T.filter(function(t){return L('tender_type').indexOf(t.tender_type)<0;}); if(other.length) types.push({k:'Not set',n:other.length,v:other.reduce(function(s,t){return s+(Number(t.our_sum)||0);},0),color:cssVar('--s8')});
   var groups=L('client_group').map(function(g){ var a=T.filter(function(t){return t.client_group===g;}); return {k:g, v:a.length, val:a.reduce(function(s,t){return s+(Number(t.our_sum)||0);},0), color:groupColor(g)}; }).filter(function(r){return r.v;});
@@ -5838,7 +5862,7 @@ function dashFm(){
   var none=function(t){ o.querySelector('.empty').textContent=t; c.querySelector('.empty').textContent=t; };
   api('fmDash').then(function(d){
     if(!d){ none('FM figures are for accounts that see amounts.'); return; }
-    if(!d.contracts){ none('No FM term contract yet (Projects › Add term contract).'); return; }
+    if(!d.contracts){ none('No FM term contract yet (Works › Add term contract).'); return; }
     var k=d.occm, row=function(l,v,s,t){ return '<a href="#" class="fmk" data-fmt="'+t+'"'+(d.contracts===1?' data-no="'+esc(d.first)+'"':'')+'><span>'+esc(l)+'</span><b>'+v+'</b><span class="sub2">'+esc(s||'')+'</span></a>'; };
     o.innerHTML='<h3>FM: OCCM tenders <span class="n">'+d.contracts+' FM contract'+(d.contracts>1?'s':'')+'</span></h3><div class="fmkl">'+
       row('Submitted, waiting for approval', k.submitted+' · B$'+money0(k.submitted_value), k.waiting30?k.waiting30+' waiting 30+ days':(k.submitted_week?k.submitted_week+' submitted this week':''),'occm')+
@@ -5850,9 +5874,9 @@ function dashFm(){
     c.innerHTML='<h3>FM: claims &amp; collections</h3><div class="fmkl">'+
       row('Latest claim', d.claims.length?d.claims[0].status:'—', last, 'claims')+
       row('With the client (gross)', d.with_client+' · B$'+money0(d.with_client_value), 'submitted or LADs agreed', 'claims')+
-      row('Collected in '+d.month, 'B$'+money0(d.collected_month), '', 'reports')+
-      row('Outstanding', 'B$'+money0(d.owed), d.owed_60?'B$'+money0(d.owed_60)+' over 60 days':'certified, not yet paid', 'reports')+
-      row('Weekly QS FM report', d.report?d.report.status:'not started', 'this week', 'reports')+'</div>';
+      row('Collected in '+d.month, 'B$'+money0(d.collected_month), '', 'valuation')+
+      row('Outstanding', 'B$'+money0(d.owed), d.owed_60?'B$'+money0(d.owed_60)+' over 60 days':'certified, not yet paid', 'valuation')+
+      row('Weekly QS FM report', d.report?d.report.status:'not started', 'this week', 'week')+'</div>';
   }).catch(function(e){ none(/crm_fmdash|does not exist|schema cache/i.test(e.message)?'Coming with the v4.6.2 database update.':e.message); });
 }
 function renderDash(){
@@ -5875,25 +5899,25 @@ function renderDash(){
   dashGet().then(function(D){
     var k=D.kpi||{}, m0=function(v){return money0(v);};
     var wonDiff=(Number(k.won_contract)||0)-(Number(k.won_tendered)||0);
-    var html='<div class="dbk">'+kpiRow([
+    var html='<div class="card dbrfq dbk"><h3>Tenders <span class="n">tendered projects only; term contracts are not counted</span></h3>'+kpiRow([
       ['Open / pricing', (k.open||0)+' · B$'+m0(k.open_value), 'prospect + pricing + pending'+(k.pending?' ('+k.pending+' pending)':''), 'tenders'],
       ['Submitted, waiting', (k.submitted||0)+' · B$'+m0(k.submitted_value), 'awaiting the result', 'tenders'],
       ['Won (contract B$)', (k.won||0)+' · B$'+m0(k.won_contract), 'tendered B$'+m0(k.won_tendered)+(wonDiff?' · '+signed(wonDiff)+' after rationalization':''), 'tenders'],
       ['Win rate', k.win_rate==null?'–':(Number(k.win_rate)*100).toFixed(0)+'%', (k.won||0)+' won · '+(k.lost||0)+' lost'+(k.avg_gap_lost!=null?' · lost by avg '+pct(k.avg_gap_lost):''), 'reports']])+'</div>';   // v4.5.3: Revisions tile removed (drafts stay in the bell)
     var fmRes=function(id, t){ return '<div class="card fmres" id="'+id+'"><h3>'+esc(t)+'</h3><div class="empty"><span class="spin"></span></div></div>'; };   // v4.6.2: filled from crm_fmdash
     var tbl=function(head, rows, empty){ return rows.length ? '<div class="tbl"><table><thead><tr>'+head.map(function(h){ return '<th'+(h[1]?' class="r"':'')+'>'+esc(h[0])+'</th>'; }).join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>' : '<div class="empty" style="padding:18px">'+esc(empty)+'</div>'; };
+    var won=(D.won_projects||[]).map(function(w){ var d=w.asbuilt==null?null:(Number(w.asbuilt)||0)-(Number(w.contract)||0);
+        return '<tr data-no="'+esc(w.arza_no)+'" data-to="asbuilt"><td class="no">'+esc(w.arza_no)+'</td><td class="clip" title="'+esc(w.title||'')+'">'+esc(w.title||'')+'<div class="sub2">'+esc(w.rev)+'</div></td><td class="r num">'+money(w.contract)+'</td><td class="r num">'+(w.asbuilt==null?'–':money(w.asbuilt))+'</td><td class="r num '+(d<0?'neg':d>0?'pos':'')+'">'+(d==null?'–':signed(d))+'</td><td class="r num" title="'+esc(w.measure_set?w.measure_set+' · '+fmtDate(w.measured_on):'not measured yet')+'">'+(w.measure_set?(w.measured||0)+' / '+(w.items||0):'–')+'</td></tr>'; });
+    // v4.9.0: Tenders boxed like Projects and RFQs; Closing next beside Won projects; the two FM panels side by side
     html+='<div class="grid2"><div class="card"><h3>Closing next <span class="n">all in the next 30 days, at least the next 5</span></h3>'+tbl([['No.'],['Title'],['Client'],['Closing'],['Status'],['Our sum (B$)',1]],
         (D.closing||[]).map(function(t){ return '<tr data-no="'+esc(t.arza_no)+'" data-to="tender"'+(t.later?' class="later" title="closes after the next 30 days"':'')+'><td class="no">'+esc(t.arza_no)+'</td><td class="clip" title="'+esc(t.title||'')+'">'+esc(t.title||'')+'</td><td class="nw">'+esc(t.client_group||'')+'</td><td class="dt">'+esc(fmtDate(t.closing_date))+'</td><td>'+chip(t.status)+'</td><td class="r num">'+money(t.our_sum)+'</td></tr>'; }),'No open tender with a closing date ahead.')+'</div>'+
-      fmRes('dbFmO','FM: OCCM tenders')+'</div>';   // v4.5.3: was Revisions awaiting approval
-    html+=fmRes('dbFmC','FM: claims & collections');   // v4.5.3: was Rationalization: tendered vs contract, by client (still on the Rationalized BQ page)
-    html+='<div class="card"><h3>Won projects: contract vs as-built</h3>'+tbl([['No.'],['Title'],['Contract BQ'],['Contract (B$)',1],['As-built (B$)',1],['Difference (B$)',1],['Measured',1],['Latest measure set']],
-        (D.won_projects||[]).map(function(w){ var d=w.asbuilt==null?null:(Number(w.asbuilt)||0)-(Number(w.contract)||0);
-          return '<tr data-no="'+esc(w.arza_no)+'" data-to="asbuilt"><td class="no">'+esc(w.arza_no)+'</td><td class="clip" title="'+esc(w.title||'')+'">'+esc(w.title||'')+'</td><td class="nw">'+esc(w.rev)+'</td><td class="r num">'+money(w.contract)+'</td><td class="r num">'+(w.asbuilt==null?'–':money(w.asbuilt))+'</td><td class="r num '+(d<0?'neg':d>0?'pos':'')+'">'+(d==null?'–':signed(d))+'</td><td class="r num">'+(w.measure_set?(w.measured||0)+' / '+(w.items||0):'–')+'</td><td>'+esc(w.measure_set?w.measure_set+' · '+fmtDate(w.measured_on):'not measured yet')+'</td></tr>'; }),
-        'No won tender yet. Record a bid result (Won) on a tender and it shows here.')+'<p class="n">As-built = the latest measure set priced at the contract BQ rates (unmeasured lump sums carried at the contract amount), same as As-built Report 1. Click a row for the full reports.</p></div>';
+      '<div class="card"><h3>Won projects: contract vs as-built</h3>'+tbl([['No.'],['Title'],['Contract (B$)',1],['As-built (B$)',1],['Difference (B$)',1],['Measured',1]], won,
+        'No won tendered project yet. Record a bid result (Won) on a tender and it shows here (term contracts are under FM).')+'<p class="n">As-built = the latest measure set priced at the contract BQ rates (unmeasured lump sums at the contract amount). Click a row for the full reports.</p></div></div>';
+    html+='<div class="grid2">'+fmRes('dbFmC','FM: claims & collections')+fmRes('dbFmO','FM: OCCM tenders')+'</div>';
     $('dbBody').innerHTML=html;
     dashFm();
     $('dbBody').onclick=function(e){
-      var fp=e.target.closest('[data-fmt]'); if(fp){ e.preventDefault(); FM.tab=fp.dataset.fmt; if(fp.dataset.no) FM.no=fp.dataset.no; showView('fm'); return; }
+      var fp=e.target.closest('[data-fmt]'); if(fp){ e.preventDefault(); var ft=fp.dataset.fmt; FM.tab=ft==='week'?'reports':ft; if(ft==='week') FM.rep='week'; else if(ft==='reports') FM.rep='dash'; if(fp.dataset.no) FM.no=fp.dataset.no; showView('fm'); return; }
       var kp=e.target.closest('[data-go]'); if(kp){ showView(kp.dataset.go); return; }
       var tr=e.target.closest('tr[data-to]'); if(!tr) return; var no=tr.dataset.no;
       if(tr.dataset.to==='rev'){ RV.no=no; RV.sel=tr.dataset.rev||''; RV.tab=tr.dataset.rev?'chg':'sum'; showView('rev'); }
@@ -7441,7 +7465,7 @@ function pjPm(p){ return (p.members||[]).filter(function(m){ return m.proj_role=
 function pjGo(no, tab){ if(no!==PJ.no) TC.tab=tab||'overview'; else if(tab) TC.tab=tab; PJ.no=no; showView('project'); }
 function renderProjects(){
   var el=$('vPJ'); if(needLive(el,'Projects')) return;
-  el.innerHTML='<div class="bar"><div><h2>Projects</h2><div class="scope">Won tenders become projects automatically (same T-number); existing jobs and term contracts added here get P-numbers. '+
+  el.innerHTML='<div class="bar"><div><h2>Works</h2><div class="scope">Tendered projects and term contracts. Won tenders become projects automatically (same T-number); existing jobs and term contracts added here get P-numbers. '+
       (can('project','readall')?'All projects.':'The projects you are on.')+'</div></div><div class="hrow" id="pjAddB" style="gap:6px;flex-wrap:wrap"></div></div>'+
     '<div class="bar"><select id="pjSt"><option value="active">Active (for implementation, ongoing, on hold)</option>'+PJ_ST.map(function(s){ return '<option'+(PJ.f.st===s?' selected':'')+'>'+s+'</option>'; }).join('')+'<option value="">All</option></select>'+
       '<select id="pjTy"><option value="">All types</option><option'+(PJ.f.ty==='Project'?' selected':'')+'>Project</option><option'+(PJ.f.ty==='Term contract'?' selected':'')+'>Term contract</option></select>'+
@@ -7510,7 +7534,7 @@ function pjPage(){
     if((st==='Completed'||st==='Archived')&&D.can_money) btns.push('<button class="btn" data-to="final_paid">'+(p.final_paid_on?'Final payment…':'Record final payment')+'</button>');
     if(D.is_admin&&(st==='Archived'||st==='Cancelled')) btns.push('<button class="btn" data-to="restore">Restore</button>');
     if(D.is_admin&&st!=='Cancelled'&&st!=='Archived') btns.push('<button class="btn" data-to="Cancelled">Cancel project</button>'); }
-  el.innerHTML='<div class="bar"><div><div class="scope"><a href="#" id="ppBack">Projects</a> ›</div><h2>'+esc(p.arza_no)+' — '+esc(p.title||'')+'</h2>'+
+  el.innerHTML='<div class="bar"><div><div class="scope"><a href="#" id="ppBack">Works</a> ›</div><h2>'+esc(p.arza_no)+' — '+esc(p.title||'')+'</h2>'+
       '<div class="scope">'+pjChip(st)+' '+esc(p.ptype)+' · '+esc(p.client||'')+(p.contract_no?' · '+esc(p.contract_no):'')+(p.origin!=='Tender'&&p.origin!==p.ptype?' · '+esc(p.origin):'')+'</div></div>'+
       '<div class="fl"><select id="ppSw" title="Switch project" style="max-width:260px">'+others.map(function(o){ return '<option value="'+esc(o.arza_no)+'"'+(o.arza_no===p.arza_no?' selected':'')+'>'+esc(o.arza_no+' '+(o.title||'').slice(0,40))+'</option>'; }).join('')+'</select></div></div>'+
     (btns.length?'<div class="bar">'+btns.join('')+'</div>':'')+
@@ -7598,10 +7622,12 @@ function pjTeamDlg(){
 /* dashboard card (and the Project engineer's dashboard) */
 function pjDashCard(host, mine){
   if(!can('project')||!host) return;
-  pjGet().then(function(d){ var all=d.projects||[], act=all.filter(function(p){ return PJ_ACTIVE.indexOf(p.status)>=0; });
-    var n=function(s){ return all.filter(function(p){ return p.status===s; }).length; }, od=act.filter(function(p){ return p.days_left!=null&&p.days_left<0; });
-    host.innerHTML='<div class="card dbrfq"><h3>'+(mine?'My projects':'Projects')+'</h3>'+kpiRow([['Ongoing',n('Ongoing'),'on site','projects'],['For implementation',n('For implementation'),'not started','projects'],
-        ['On hold',n('On hold'),'','projects'],['Overdue',od.length,od.length?od.slice(0,3).map(function(p){ return p.arza_no; }).join(', '):'none','projects']])+
+  pjGet().then(function(d){ var every=d.projects||[], all=every.filter(function(p){ return p.ptype!=='Term contract'; }), act=all.filter(function(p){ return PJ_ACTIVE.indexOf(p.status)>=0; });
+    // v4.9.0: Ongoing / For implementation / Overdue = tendered projects only; term contracts (FM ...) have their own tile
+    var tcs=every.filter(function(p){ return p.ptype==='Term contract'&&PJ_ACTIVE.indexOf(p.status)>=0; });
+    var n=function(s){ return all.filter(function(p){ return p.status===s; }).length; }, od=act.filter(function(p){ return p.days_left!=null&&p.days_left<0&&p.status!=='On hold'; });
+    host.innerHTML='<div class="card dbrfq"><h3>'+(mine?'My projects':'Projects')+' <span class="n">tendered projects; term contracts apart</span></h3>'+kpiRow([['Ongoing',n('Ongoing'),'on site'+(n('On hold')?' · '+n('On hold')+' on hold':''),'projects'],['For implementation',n('For implementation'),'not started','projects'],
+        ['Term contracts',tcs.length,tcs.length?tcs.slice(0,3).map(function(p){ return p.arza_no+' '+String(p.client_group||p.client||'').slice(0,12); }).join(', '):'none',can('project','money')?'fm':'projects'],['Overdue',od.length,od.length?od.slice(0,3).map(function(p){ return p.arza_no; }).join(', '):'none','projects']])+
       (mine?(act.length?'<div class="tbl" style="margin-top:10px"><table class="mini"><tbody>'+act.map(function(p){ return '<tr data-no="'+esc(p.arza_no)+'"><td class="no">'+esc(p.arza_no)+'</td><td class="dsc"><b>'+esc(p.title||'')+'</b><div class="sub2">'+esc(p.client||'')+'</div></td><td>'+pjChip(p.status)+'</td><td>'+pjDue(p)+'</td></tr>'; }).join('')+'</tbody></table></div>'
         :'<div class="n">You are not on any active project yet — ask the project manager or QS to add you to the team.</div>'):'')+'</div>';
     host.onclick=function(e){ var tr=e.target.closest('tr[data-no]'); if(tr){ pjGo(tr.dataset.no); return; } var k=e.target.closest('[data-go]'); if(k) showView(k.dataset.go); };
@@ -7615,8 +7641,8 @@ function pjDashCard(host, mine){
 /* ----- v4.6.0: FM (Facility Management) - one page per FM term contract: OCCM tenders · Claims · Inventory · Valuation & reports.
    Built on the term-contract engine (v4.2): an approved OCCM becomes a work order (Additional works) of the same contract,
    so it reaches the monthly claims. Amounts only (QS, admin, Management, project managers); QS / admin change it. ----- */
-var FM={ no:'', d:null, tab:'occm', f:{st:'open', q:''} };
-var FM_TABS=[['occm','OCCM tenders'],['claims','Claims'],['inventory','Inventory'],['reports','Valuation & reports']];
+var FM={ no:'', d:null, tab:'occm', rep:'dash', f:{st:'open', q:''} };
+var FM_TABS=[['occm','OCCM tenders'],['claims','Claims'],['inventory','Inventory'],['sor','Schedule of Rates'],['valuation','Valuation'],['reports','Reports']];   // v4.9.0: + Schedule of Rates; Valuation and Reports split
 var FM_ST=['Draft','Submitted','Approved','In progress','Practical completion','CPC','Closed','Rejected','Superseded','Cancelled'];
 var FM_NEXT={ 'Draft':['Submitted','Superseded','Cancelled'], 'Submitted':['Approved','Rejected','Draft','Superseded','Cancelled'], 'Approved':['In progress','Practical completion','Cancelled'],
   'In progress':['Practical completion','Cancelled'], 'Practical completion':['CPC'], 'CPC':['Closed'], 'Rejected':['Submitted','reopen','Superseded'], 'Superseded':['reopen'], 'Cancelled':['reopen'] };
@@ -7636,7 +7662,7 @@ function renderFM(){
 function fmPage(){
   var el=$('vFM'), d=FM.d, cs=d.contracts||[];
   if(!cs.length){ el.innerHTML='<div class="bar"><div><h2>Facility Management</h2><div class="scope">FM term contracts: OCCM tenders, claims, inventory, valuation and reports.</div></div></div>'+
-      '<div class="empty">No FM term contract yet. Add it in Projects › Add term contract'+(can('project','create')?'':' (ask QS / admin)')+', then it shows here.</div>'; return; }
+      '<div class="empty">No FM term contract yet. Add it in Works › Add term contract'+(can('project','create')?'':' (ask QS / admin)')+', then it shows here.</div>'; return; }
   var cur=cs.filter(function(c){ return c.arza_no===FM.no; })[0]||cs[0];
   el.innerHTML='<div class="bar"><div><h2>Facility Management</h2><div class="scope">'+esc(cur.title||'')+(cur.client?' · '+esc(cur.client):'')+(cur.contract_no?' · '+esc(cur.contract_no):'')+' · '+esc(cur.status||'')+'</div></div><span style="flex:1"></span>'+
       (cs.length>1?'<select id="fmNo" aria-label="FM contract">'+cs.map(function(c){ return '<option value="'+esc(c.arza_no)+'"'+(c.arza_no===FM.no?' selected':'')+'>'+esc(c.arza_no+' · '+(c.title||'').slice(0,50))+'</option>'; }).join('')+'</select>':'')+
@@ -7649,8 +7675,117 @@ function fmPage(){
   var b=$('fmBody');
   if(FM.tab==='occm') fmOccmTab(b);
   else if(FM.tab==='claims') fmClaimsTab(b);
-  else if(FM.tab==='reports') fmReportsTab(b);
+  else if(FM.tab==='reports') fmRepTab(b);
+  else if(FM.tab==='sor') fmSorTab(b);
+  else if(FM.tab==='valuation') fmValTab(b);
   else fmStoreTab(b);
+}
+/* ----- v4.9.0: FM › Schedule of Rates (the contract's SOR, as on the term-contract page), Valuation, Reports (KPI charts + weekly report) ----- */
+function fmSorTab(el){
+  el.innerHTML='<div class="empty"><span class="spin"></span> Loading the schedule of rates…</div>';
+  PJ.no=FM.no; TC.tab='sor';
+  tcLoad(true).then(function(){ if(S.view==='fm'&&FM.tab==='sor') tcSorTab(el); }).catch(function(e){ el.innerHTML='<div class="note w">'+esc(e.message)+'</div>'; });
+}
+var FMV={ no:'', d:null };
+function fmValGet(force){ if(!force&&FMV.d&&FMV.no===FM.no) return Promise.resolve(FMV.d);
+  return api('fmVal',{arza_no:FM.no}).then(function(d){ FMV.d=d; FMV.no=FM.no; return d; }); }
+function fmValErr(el,e){ el.innerHTML='<div class="note w">'+esc(e.message)+(/crm_fmval|does not exist|schema cache/i.test(e.message)?' — the v4.9.0 database update has not run yet.':'')+'</div>'; }
+/* months up to this month, with cumulative figures */
+function fmValCum(d){ var now=d.today.slice(0,7), c={plan:0,work_done:0,claimed:0,certified:0,paid:0};
+  return d.months.map(function(m){ ['plan','work_done','claimed','certified','paid'].forEach(function(k){ c[k]+=Number(m[k])||0; });
+    return Object.assign({}, m, {past:m.m<=now, c_plan:c.plan, c_done:c.work_done, c_claimed:c.claimed, c_cert:c.certified, c_paid:c.paid}); }); }
+/* line chart, one y-axis: series [{k,color,vals:[number|null]}] over labels */
+function fmLines(labels, series, fmtV){
+  var all=[]; series.forEach(function(s){ s.vals.forEach(function(v){ if(v!=null) all.push(v); }); });
+  var top=niceMax(Math.max.apply(null,all.concat([0]))), n=Math.max(labels.length,1), L0=56, H=190, base=H+14, W=Math.max(520, 56+n*34), step=(W-L0-14)/Math.max(n-1,1);
+  var X=function(i){ return L0+i*step; }, Y=function(v){ return base-v/top*H; };
+  var g=[0,.25,.5,.75,1].map(function(t){ var y=base-t*H; return (t?'<line x1="'+L0+'" x2="'+W+'" y1="'+y+'" y2="'+y+'" class="grid"/>':'')+'<text x="'+(L0-6)+'" y="'+(y+4)+'" text-anchor="end" class="ax">'+axShort(top*t)+'</text>'; }).join('');
+  var every=Math.ceil(n/14), xl=labels.map(function(l,i){ return i%every?'':'<text x="'+X(i)+'" y="'+(base+16)+'" text-anchor="middle" class="ax">'+esc(l)+'</text>'; }).join('');
+  var ln=series.map(function(s){ var pts=[], segs=[], cur=[];
+    s.vals.forEach(function(v,i){ if(v==null){ if(cur.length) segs.push(cur); cur=[]; return; } cur.push(X(i).toFixed(1)+','+Y(v).toFixed(1)); pts.push('<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(v).toFixed(1)+'" r="4" fill="'+s.color+'" stroke="var(--card)" stroke-width="2"'+tipAttr(s.k+' · '+labels[i]+': '+fmtV(v))+'/>'); });
+    if(cur.length) segs.push(cur);
+    return segs.map(function(p){ return '<polyline points="'+p.join(' ')+'" fill="none" stroke="'+s.color+'" stroke-width="2" stroke-linejoin="round"'+(s.dash?' stroke-dasharray="5 4"':'')+'/>'; }).join('')+(n<=36?pts.join(''):''); }).join('');
+  return '<div class="tbl"><svg viewBox="0 0 '+(W+10)+' '+(base+26)+'" class="vbar fml" style="min-width:'+Math.min(W,760)+'px" role="img" aria-label="line chart">'+g+'<line x1="'+L0+'" x2="'+W+'" y1="'+base+'" y2="'+base+'" class="axis"/>'+xl+ln+'</svg></div>'+
+    legend(series.map(function(s){ return {k:s.k,color:s.color}; }));
+}
+function fmBillName(d,b){ var n=(d.bill_names||{})[b]; return n?b+' '+n:b; }
+function fmValTab(el){
+  el.innerHTML='<div class="empty"><span class="spin"></span> Loading the valuation…</div>';
+  fmValGet(true).then(function(d){
+    var M=fmValCum(d), past=M.filter(function(m){ return m.past; }), last=past.length?past[past.length-1]:{c_plan:0,c_done:0,c_claimed:0,c_cert:0,c_paid:0};
+    var pct=function(a,b){ return b?(a/b*100).toFixed(1)+'%':'–'; }, B=function(v){ return 'B$ '+money0(v); };
+    var unb=last.c_done-last.c_claimed, gap=last.c_done-last.c_plan;
+    var sc=M.filter(function(m){ return m.m>=d.start.slice(0,7)&&m.m<=d.end.slice(0,7)||m.past; });
+    el.innerHTML='<div class="note">'+
+        '<b>What the valuation is:</b> the value of the work ARZA has earned on this FM contract, month by month. The plan is the contract sum less the provisional / PC sums of bill B1, spread evenly over the '+d.months_n+' contract months (B$ '+money(d.plan_month)+' a month from '+esc(fmtDate(d.start))+'). '+
+        'Earned = each month\'s claim lines at the contract rates, less the deductions for absence, vacant floors and missed work, less LADs (gross − LADs = work done). '+
+        'It is then followed into the claim: claimed (submitted), certified by MOE, and paid. Approved OCCMs (B1) are shown apart because they are claimed separately. A month with no claim yet shows as nothing earned: draft its claim to see it.</div>'+
+      kpiRow([['Contract sum',B(d.contract_sum),'B1 provisional '+B(d.provisional)+' · '+d.months_n+' months to '+fmtDate(d.end)],
+        ['Planned to date',B(last.c_plan),'B$ '+money0(d.plan_month)+' a month'],
+        ['Work done to date',B(last.c_done),pct(last.c_done,last.c_plan)+' of plan · '+(gap<0?'behind by ':'ahead by ')+B(Math.abs(gap))],
+        ['Certified to date',B(last.c_cert),pct(last.c_cert,last.c_done)+' of work done'],
+        ['Paid to date',B(last.c_paid),'outstanding '+B(d.owed.total)],
+        ['Not yet claimed',B(Math.max(unb,0)),'work done in draft claims']])+
+      '<div class="card"><h3>S-curve: cumulative plan vs work done, certified and paid</h3>'+
+        fmLines(sc.map(function(m){ return m.label; }), [
+          {k:'Plan',color:seriesColor(7),dash:1,vals:sc.map(function(m){ return m.c_plan; })},
+          {k:'Work done',color:seriesColor(0),vals:sc.map(function(m){ return m.past?m.c_done:null; })},
+          {k:'Certified',color:seriesColor(2),vals:sc.map(function(m){ return m.past?m.c_cert:null; })},
+          {k:'Paid',color:seriesColor(3),vals:sc.map(function(m){ return m.past?m.c_paid:null; })}], function(v){ return 'B$ '+money0(v); })+'</div>'+
+      '<div class="card"><h3>Month by month</h3><div class="tbl"><table class="mini"><thead><tr><th>Month</th><th>Claims</th><th class="r">Plan</th><th class="r">Work rate</th><th class="r">Deduction</th><th class="r">Gross</th><th class="r">LADs</th><th class="r">Work done</th><th class="r">vs plan</th><th class="r">Claimed</th><th class="r">Certified</th><th class="r">Paid</th><th class="r">OCCM approved</th><th class="r">OCCM completed</th></tr></thead><tbody>'+
+        (past.filter(function(m){ return m.plan||m.work_rate||m.gross||m.claimed||m.certified||m.paid||m.occm_approved||m.occm_pc||m.claims.length; }).reverse().map(function(m){ var v=m.work_done-m.plan;
+          return '<tr><td class="nw">'+esc(m.label)+'</td><td class="nw">'+(m.claims.length?'No. '+m.claims.join(', '):'<span class="sub2">none</span>')+'</td><td class="r num">'+money(m.plan)+'</td><td class="r num">'+money(m.work_rate)+'</td><td class="r num">'+money(m.deduction)+'</td><td class="r num">'+money(m.gross)+'</td><td class="r num">'+money(m.lad)+'</td><td class="r num"><b>'+money(m.work_done)+'</b></td>'+
+            '<td class="r num '+(v<0?'neg':'pos')+'">'+signed(v)+'</td><td class="r num">'+money(m.claimed)+'</td><td class="r num">'+money(m.certified)+'</td><td class="r num">'+money(m.paid)+'</td><td class="r num">'+money(m.occm_approved)+'</td><td class="r num">'+money(m.occm_pc)+'</td></tr>'; }).join('')||'<tr><td colspan="14" class="n">Nothing yet: set the commencement date and import the contract BQ (Claims › Set-up), then draft the first claim.</td></tr>')+
+        '</tbody></table></div><p class="n">Months are the months of work (the claim lines); claimed and certified follow the claim month; paid is by the date the money came in. History claims count as their stored totals (gross, deduction, LADs).</p></div>'+
+      '<div class="card"><h3>By bill (to date)</h3><div class="tbl"><table class="mini"><thead><tr><th>Bill</th><th class="r">Contract</th><th class="r">Work rate</th><th class="r">Deduction</th><th class="r">LADs</th><th class="r">Work done</th><th class="r">% of contract</th></tr></thead><tbody>'+
+        (d.bills.length?'':'<tr><td colspan="7" class="n">No contract BQ yet (FM › Claims › Set-up › import the approved BQ).</td></tr>')+d.bills.map(function(b){ return '<tr><td>'+esc(fmBillName(d,b.bill))+'</td><td class="r num">'+money(b.contract)+'</td><td class="r num">'+money(b.work_rate)+'</td><td class="r num">'+money(b.deduction)+'</td><td class="r num">'+money(b.lad)+'</td><td class="r num"><b>'+money(b.work_done)+'</b></td><td class="r num">'+pct(b.work_done,b.contract)+'</td></tr>'; }).join('')+
+        '</tbody></table></div>'+(d.history?'<p class="n">History claims (B$ '+money(d.history)+' gross) have no bill split and are not in this table.</p>':'')+'</div>'+
+      '<div class="bar"><span style="flex:1"></span><button class="btn" id="fvX">Export Excel</button></div>';
+    bindTips(el);
+    $('fvX').onclick=function(){ if(!xlsxReady()) return;
+      xlsxFrom([{ name:'Valuation', cols:[10,14,12,12,12,12,12,12,12,12,12,12,12,12],
+        aoa:[['Month','Claims','Plan (B$)','Work rate (B$)','Deduction (B$)','Gross (B$)','LADs (B$)','Work done (B$)','Cum. plan (B$)','Cum. work done (B$)','Claimed (B$)','Certified (B$)','Paid (B$)','OCCM approved (B$)','OCCM completed (B$)']]
+          .concat(M.map(function(m){ return [m.label,m.claims.join(', '),+m.plan,+m.work_rate,+m.deduction,+m.gross,+m.lad,+m.work_done,m.c_plan,m.past?m.c_done:'',+m.claimed,+m.certified,+m.paid,+m.occm_approved,+m.occm_pc]; })) },
+        { name:'By bill', cols:[30,14,14,14,14,14], aoa:[['Bill','Contract (B$)','Work rate (B$)','Deduction (B$)','LADs (B$)','Work done (B$)']].concat(d.bills.map(function(b){ return [fmBillName(d,b.bill),+b.contract,+b.work_rate,+b.deduction,+b.lad,+b.work_done]; })) }],
+        FM.no+' FM valuation '+today()+'.xlsx'); };
+  }).catch(function(e){ fmValErr(el,e); });
+}
+/* Reports: KPI dashboard (charts) and the weekly QS FM report */
+function fmRepTab(el){
+  var rep=FM.rep==='week'?'week':'dash';
+  el.innerHTML='<div class="tabs sub" id="frT"><a href="#" data-fr="dash"'+(rep==='dash'?' class="on"':'')+'>KPI dashboard</a><a href="#" data-fr="week"'+(rep==='week'?' class="on"':'')+'>Weekly QS FM report</a></div><div id="frBody"></div>';
+  $('frT').onclick=function(e){ var a=e.target.closest('[data-fr]'); if(!a) return; e.preventDefault(); FM.rep=a.dataset.fr; fmRepTab(el); };
+  if(rep==='week') fmReportsTab($('frBody')); else fmKpiTab($('frBody'));
+}
+function fmKpiTab(el){
+  el.innerHTML='<div class="empty"><span class="spin"></span> Loading…</div>';
+  fmValGet(true).then(function(d){
+    var O=d.occm, M=fmValCum(d).filter(function(m){ return m.past; }), L12=M.slice(-12), B=function(v){ return 'B$ '+money0(v); };
+    var dec=(O.approved||0)+(O.rejected||0), done=M.reduce(function(s,m){ return s+m.work_done; },0), lad=M.reduce(function(s,m){ return s+m.lad; },0),
+      wr=M.reduce(function(s,m){ return s+m.work_rate; },0), ded=M.reduce(function(s,m){ return s+m.deduction; },0), paid12=L12.reduce(function(s,m){ return s+m.paid; },0);
+    var ST=['Draft','Submitted','Approved','In progress','Practical completion','CPC','Closed','Rejected'], stc=[7,0,2,4,5,3,6,1];
+    var occRows=ST.map(function(s,i){ return {k:s, v:Number(O.by_status[s]||0), color:seriesColor(stc[i])}; }).filter(function(r){ return r.v; });
+    var bills=d.bills.filter(function(b){ return b.work_done>0; }).map(function(b,i){ return {k:b.bill, sub:fmBillName(d,b.bill), v:+b.work_done, color:seriesColor(0)}; });
+    var age=[['0–30 days',d.owed.d0_30,2],['31–60',d.owed.d31_60,4],['61–90',d.owed.d61_90,5],['Over 90',d.owed.d90,1]].map(function(a){ return {k:a[0], short:a[0], v:+a[1]||0, color:seriesColor(a[2])}; });
+    var mon=function(f, c){ return L12.map(function(m){ return {k:m.label, short:m.label, v:+f(m)||0, color:seriesColor(c)}; }); };
+    var store=(d.store||[]).map(function(s){ return {k:s.label, short:s.label, v:+s.total, color:seriesColor(6)}; });
+    var emp=function(t){ return '<div class="empty" style="padding:22px">'+esc(t)+'</div>'; };
+    el.innerHTML=kpiRow([['OCCM approval rate',dec?Math.round(O.approved/dec*100)+'%':'–',O.approved+' approved · '+O.rejected+' rejected · '+O.submitted+' waiting'],
+        ['Avg days to approve',O.days_to_approve==null?'–':O.days_to_approve+' d','submitted → approved'],
+        ['OCCM approved value',B(O.value_approved),B(O.value_pc)+' completed (PC / CPC)'],
+        ['Work done to date',B(done),wr?'deductions '+(ded/wr*100).toFixed(1)+'% of the work rate':'no claim yet'],
+        ['LADs to date',B(lad),done?(lad/(done+lad)*100).toFixed(2)+'% of gross':''],
+        ['Collected, last 12 months',B(paid12),'outstanding '+B(d.owed.total)]])+
+      '<div class="grid2"><div class="card"><h3>Work done per month (B$)</h3>'+(L12.some(function(m){ return m.work_done; })?vbars(mon(function(m){ return m.work_done; },0),function(v){ return money0(v); }):emp('No FM claim yet.'))+'<p class="n">Gross less LADs, last 12 months; the plan is B$ '+money0(d.plan_month)+' a month (see Valuation).</p></div>'+
+        '<div class="card"><h3>OCCMs by status</h3>'+(occRows.length?donut(occRows,String(O.n),'OCCMs',function(v){ return String(v); }):emp('No OCCM yet.'))+'</div></div>'+
+      '<div class="grid2"><div class="card"><h3>Collected per month (B$)</h3>'+(L12.some(function(m){ return m.paid; })?vbars(mon(function(m){ return m.paid; },3),function(v){ return money0(v); }):emp('Nothing collected yet.'))+'</div>'+
+        '<div class="card"><h3>Outstanding by age (B$)</h3>'+(d.owed.total>0?vbars(age,function(v){ return money0(v); }):emp('Nothing outstanding.'))+'<p class="n">Certified FM claims not yet paid, by days since submission / TAFIS upload.</p></div></div>'+
+      '<div class="card"><h3>Work done by bill, to date (B$)</h3>'+(bills.length?hbars(bills,function(v){ return money0(v); }):emp('No FM claim lines yet.'))+'</div>'+
+      '<div class="grid2"><div class="card"><h3>LADs per month (B$)</h3>'+(L12.some(function(m){ return m.lad; })?vbars(mon(function(m){ return m.lad; },1),function(v){ return money(v); }):emp('No LADs in the last 12 months.'))+'</div>'+
+        '<div class="card"><h3>FM store purchases per month (B$)</h3>'+(store.length?vbars(store,function(v){ return money0(v); }):emp('No store purchase in the last 12 months.'))+'</div></div>'+
+      '<p class="n">From the OCCM register, the FM claims (valuation), the contract claims and payments and the FM store. The weekly QS FM report is the next tab.</p>';
+    bindTips(el);
+  }).catch(function(e){ fmValErr(el,e); });
 }
 /* ----- OCCM tenders tab ----- */
 function fmOccmTab(el){
@@ -8602,7 +8737,7 @@ function fmwDraw(el){
       ['Collected this week','B$ '+money0(m.collected_week),'B$ '+money0(m.collected_month)+' in '+m.month],
       ['Outstanding','B$ '+money0(m.owed),m.owed_90?'B$ '+money0(m.owed_90)+' over 90 days':m.owed_61_90?'B$ '+money0(m.owed_61_90)+' 61–90 days':'certified, not yet paid']])+
     '<div class="grid2"><div class="card"><h3>1. OCCM tenders this week</h3>'+
-      tbl([['Date'],['Ref'],['Building / scope'],['Step'],['Value (B$)',1]], d.occm_steps.map(function(x){ return '<tr><td class="nw">'+esc(fmtDate(x.date))+'</td><td class="no">'+esc(x.ref_no)+'</td><td class="dsc"><b>'+esc(x.building||'')+'</b> '+esc(x.scope||'')+'</td><td>'+esc((x.from?x.from+' → ':'')+x.to)+(x.client_occm_no&&x.to==='Approved'?'<div class="sub2">'+esc(x.client_occm_no)+'</div>':'')+(x.note?'<div class="sub2">'+esc(x.note)+'</div>':'')+'</td><td class="r num">'+money(x.value)+'</td></tr>'; }), 'No OCCM step this week.')+
+      tbl([['Date'],['Ref'],['Building / scope'],['Step'],['Value (B$)',1]], d.occm_steps.map(function(x){ return '<tr><td class="nw">'+esc(fmtDate(x.date))+'</td><td class="no">'+esc(x.ref_no)+'</td><td class="dsc"><b>'+esc(x.building||'')+'</b> '+esc(x.scope||'')+'</td><td class="nw" title="'+esc((x.from?x.from+' → ':'')+x.to+(x.client_occm_no?' · '+x.client_occm_no:'')+(x.note?' · '+x.note:''))+'">'+fmChip(x.to)+(x.client_occm_no&&x.to==='Approved'?'<div class="sub2">'+esc(x.client_occm_no)+'</div>':'')+'</td><td class="r num nw">'+money(x.value)+'</td></tr>'; }), 'No OCCM step this week.')+   // v4.9.0: step = the status reached only (the from-step and note on hover)
       (d.occm_new.length?'<div class="n">New this week: '+d.occm_new.map(function(x){ return esc(x.ref_no+(x.building?' ('+x.building+')':'')); }).join(', ')+'</div>':'')+
       '<h3 style="margin-top:10px">Open OCCMs</h3>'+tbl([['Ref'],['Building / scope'],['Status'],['Since'],['Value (B$)',1]], d.pending.map(function(x){ return '<tr><td class="no">'+esc(x.ref_no)+'</td><td class="dsc"><b>'+esc(x.building||'')+'</b> '+esc(x.scope||'')+'</td><td>'+fmChip(x.status)+'</td><td class="nw">'+esc(x.since?fmtDate(x.since):'')+(x.days!=null?'<div class="sub2'+(x.days>=30?' neg':'')+'">'+x.days+' d</div>':'')+'</td><td class="r num">'+money(x.value)+'</td></tr>'; }), 'No open OCCM.')+'</div>'+
     '<div class="card"><h3>2. FM claims</h3>'+
@@ -8815,7 +8950,8 @@ function tcOpen(no, tab){ pjGo(no, tab||'overview'); }
 /* draw the selected tab into #tcBody (the project page calls this for term contracts) */
 function tcDraw(){
   var tabs=$('tcTabs'); if(tabs) tabs.onclick=function(e){ var a=e.target.closest('[data-tct]'); if(!a) return; e.preventDefault(); TC.tab=a.dataset.tct; pjPage(); };
-  var el=$('tcBody'); if(!el||TC.tab==='overview') return;
+  var el=$('tcBody'); if(!el&&S.view==='fm'&&FM.tab==='sor'&&$('fmBody')){ tcSorTab($('fmBody')); return; }   // v4.9.0: FM › Schedule of Rates (after an import)
+  if(!el||TC.tab==='overview') return;
   if(TC.tab==='manpower'){ mpRender(el); return; }   // v4.4.0
   if(TC.tab==='materials'){ mtRender(el, PJ.no); return; }   // v4.4.1
   el.innerHTML='<div class="empty"><span class="spin"></span> Loading…</div>';
@@ -9125,7 +9261,7 @@ function tcTemplate(kind){
   if(!xlsxReady()) return;
   var t=TermC.template(kind), sor=kind==='sor';
   xlsxFrom([{ name:sor?'SOR':'Work orders', aoa:[t.head].concat(t.rows), cols:t.widths },
-    { name:'How to fill', aoa:[[sor?'QS CRM — schedule of rates import (Projects › term contract › Schedule of rates › Import SOR)':'QS CRM — existing work-order list import (Projects › term contract › Work orders › Import WO list)'],
+    { name:'How to fill', aoa:[[sor?'QS CRM — schedule of rates import (Works › term contract › Schedule of rates › Import SOR)':'QS CRM — existing work-order list import (Projects › term contract › Work orders › Import WO list)'],
       [sor?'One row per SOR item. Keep the header row. Section heading rows (description only) are skipped. Rates in B$ before the contract ± %.':'One row per work order. Keep the header row. Dates as dates or DD/MM/YYYY. WOs with the same Claim no. become one claim; a TAFIS date makes it "Uploaded to TAFIS", a Paid date "Paid".'],
       ['The SAMPLE rows are synthetic: delete them and paste the real list. Re-importing skips client WO nos. already in the system.'],[]].concat(t.help), cols:[18,10,90] }],
     sor?'QS CRM SOR import template.xlsx':'QS CRM work-order list import template.xlsx');
@@ -9929,7 +10065,7 @@ function mtExport(){
 /* Main store page (Projects › Main store) */
 function renderStore(){
   var el=$('vST'); if(needLive(el,'Projects')) return;
-  el.innerHTML='<div class="bar"><div><div class="scope"><a href="#" id="stBack">Projects</a> ›</div><h2>Main store</h2><div class="scope">Company stock: purchase orders for the store, deliveries, transfers to project sites. QS / admin change it; project managers and Management read it.</div></div></div><div id="stBody"></div>';
+  el.innerHTML='<div class="bar"><div><div class="scope"><a href="#" id="stBack">Works</a> ›</div><h2>Main store</h2><div class="scope">Company stock: purchase orders for the store, deliveries, transfers to project sites. QS / admin change it; project managers and Management read it.</div></div></div><div id="stBody"></div>';
   $('stBack').onclick=function(e){ e.preventDefault(); showView('projects'); };
   mtRender($('stBody'), 'MAIN');
 }
@@ -10781,7 +10917,7 @@ $('rvFile').onchange=function(){ var f=this.files[0]; this.value=''; if(f) readW
 window.addEventListener('beforeunload',function(e){ if(RV.dirty){ e.preventDefault(); e.returnValue=''; } });
 $('abFile').onchange=function(){ var f=this.files[0]; this.value=''; if(f) readWorkbook(f).then(showABImport); };
 $('dFull').onclick=toggleFull;
-$('nav').onclick=function(e){ var b=e.target.closest('.ddb'); if(b){ e.stopPropagation(); toggleMenu(b.parentNode); return; } var a=e.target.closest('a'); if(!a) return; if(a.classList.contains('off')){ toast(a.title); return; } if(a.dataset.v) showView(a.dataset.v); };
+$('nav').onclick=function(e){ var b=e.target.closest('.ddb'); if(b){ e.stopPropagation(); toggleMenu(b.parentNode); return; } var a=e.target.closest('a'); if(!a) return; if(a.classList.contains('off')){ toast(a.title); return; } if(a.dataset.fmtab){ FM.tab=a.dataset.fmtab; FM.rep='dash'; } if(a.dataset.v) showView(a.dataset.v); };
 $('types').onclick=function(e){ var b=e.target.closest('.tcard'); if(!b) return; $('fType').value = $('fType').value===b.dataset.ty ? '' : b.dataset.ty; render(); };
 if(window.matchMedia){ var mq=matchMedia('(prefers-color-scheme: dark)'); var onMq=function(){ if(themeMode()==='auto') applyTheme('auto'); }; if(mq.addEventListener) mq.addEventListener('change',onMq); else if(mq.addListener) mq.addListener(onMq); }
 $('verClose').onclick=function(){ $('verModal').classList.add('hidden'); };

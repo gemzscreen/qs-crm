@@ -2,6 +2,17 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v4.9.0 — 12 Dec 2026
+
+- Tendered projects and term contracts are now apart. Term contracts (the MOE FM contract and future ones) no longer count in the dashboard Tenders row (Won, Win rate), in Won projects: contract vs as-built, in the Tenders page KPIs and type cards, in Reports › Tender reports or in QS Performance. The tender register hides them unless the type filter is set to Term contract.
+- Dashboard: the Tenders row is boxed like Projects and RFQs. Projects counts tendered projects only (Ongoing, For implementation, Overdue); the On hold tile is now Term contracts (opens FM). Closing next sits beside Won projects; FM claims & collections sits beside FM OCCM tenders, each half width.
+- Header: Projects is renamed Works (tendered projects and term contracts). FM has its own amber outline, and the FM page an amber edge, to show it is a separate area. Reports menu: a new FM reports link opens FM › Reports (the reports stay on the FM page).
+- FM tabs: OCCM tenders, Claims, Inventory, Schedule of Rates (new: the contract’s SOR, searchable, import from here too), Valuation (new) and Reports (was Valuation & reports).
+- FM › Valuation: what the FM contract has earned month by month. Plan = (contract sum less B1 provisional / PC sums) / contract months from the commencement date; work done = the claim lines at contract rates less deductions and LADs; then claimed, certified and paid. S-curve, month-by-month table, by-bill table and Excel.
+- FM › Reports: KPI dashboard with charts (OCCM approval rate, days to approve, OCCMs by status, work done and collections per month, outstanding by age, work done by bill, LADs per month, store purchases). The weekly QS FM report is the second sub-tab.
+- Weekly QS FM report: the Step column of OCCM tenders this week shows only the status reached (e.g. Draft); the previous step and note show on hover. Long refs wrap, so the table fits.
+- Database update (runs on merge): crm_is_term, crm_dashboard (term contracts left out), crm_fmval (new). No Code.gs change. SSOR descriptions cut with a leading … are fixed by a one-off SQL file (not in the repo).
+
 ## v4.8.1 — 12 Dec 2026
 
 - FM › Valuation & reports: section 4 of the weekly QS FM report (Work items from Jira) now lists only the Jira items whose OFFICE field is FM-WORKS. Items marked HQ-WORKS, or with no OFFICE value, stay out. The old guess from the label “FM” or the words FM / OCCM / CCM / claim in the summary is gone.
