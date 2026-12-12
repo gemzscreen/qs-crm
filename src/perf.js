@@ -54,6 +54,7 @@
   function gap(t) { var o = num(t.our_sum), w = num(t.winning_sum); return o != null && w ? (o - w) / w : null; }
 
   function tenderPart(T, w) {
+    T = T.filter(function (t) { return t.tender_type !== 'Term contract'; });   // v4.9.0: term contracts are not tendered projects
     var handled = T.filter(function (t) { return inWin(handledOn(t), w); });
     var byStatus = {}; handled.forEach(function (t) { var s = t.status || 'Not set'; byStatus[s] = (byStatus[s] || 0) + 1; });
     var sub = T.filter(function (t) { return SUBMITTED.indexOf(t.status) >= 0 && inWin(submittedOn(t), w); });

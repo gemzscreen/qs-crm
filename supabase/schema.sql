@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v4.8.1
+-- QS CRM (ARZA SDN BHD) — Supabase database, v4.9.0
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -863,7 +863,7 @@ begin
         'bq_lines', (select count(*) from bq_items where bq_set = 'Tendered'),
         'drafts', (select count(*) from revisions where status = 'Draft'),
         'approved_revs', (select count(*) from revisions where status = 'Approved'))
-      from tenders),
+      from tenders where not crm_is_term(arza_no, tender_type)),
     'rationalization', coalesce((select jsonb_agg(jsonb_build_object('client_group', g, 'n', n, 'tendered', ts, 'contract', cs, 'diff', cs - ts) order by g)
         from (select coalesce(client_group, 'Not set') g, count(*) n, sum(our_sum) ts, sum(contract_sum) cs from tenders where contract_rev is not null group by 1) x), '[]'),
     'revised', coalesce((select jsonb_agg(jsonb_build_object('arza_no', arza_no, 'title', coalesce(nullif(title_en, ''), title), 'client_group', client_group, 'status', status,
@@ -875,10 +875,10 @@ begin
     'closing', coalesce((select jsonb_agg(jsonb_build_object('arza_no', arza_no, 'title', coalesce(nullif(title_en, ''), title), 'client_group', client_group,
           'closing_date', crm_ft(closing_date), 'status', status, 'our_sum', our_sum, 'later', closing_date >= d0 + 31) order by closing_date)
         from (select t.*, (now() at time zone 'Asia/Brunei')::date d0, row_number() over (order by t.closing_date) rn from tenders t
-              where t.closing_date >= (now() at time zone 'Asia/Brunei')::date and coalesce(t.status, '') in ('', 'Prospect', 'Pricing', 'Pending', 'Submitted')) c
+              where not crm_is_term(t.arza_no, t.tender_type) and t.closing_date >= (now() at time zone 'Asia/Brunei')::date and coalesce(t.status, '') in ('', 'Prospect', 'Pricing', 'Pending', 'Submitted')) c
         where closing_date < d0 + 31 or rn <= 5), '[]'),
     'won_projects', coalesce((
-      with won as (select * from tenders where status = 'Won'),
+      with won as (select * from tenders where status = 'Won' and not crm_is_term(arza_no, tender_type)),   -- v4.9.0: no term contracts
       con as (select w.arza_no, b.item_id, b.unit, coalesce(b.rate, 0) rate, coalesce(b.amount, b.qty * b.rate, 0) amt
               from won w join bq_items b on b.arza_no = w.arza_no and b.bq_set = coalesce(w.contract_rev, 'Tendered')),
       lastset as (select distinct on (a.arza_no) a.arza_no, a.measure_set, a.imported_at from asbuilt_items a join won w on w.arza_no = a.arza_no order by a.arza_no, a.imported_at desc),
@@ -2423,6 +2423,10 @@ create table if not exists public.projects (
   created_at timestamptz default now(), created_by uuid, updated_at timestamptz default now(), updated_by uuid
 );
 create index if not exists projects_status on public.projects (status);
+/* v4.9.0: term contracts (FM ...) are not tendered projects: the tender KPIs, win rate and won projects leave them out */
+create or replace function public.crm_is_term(p_no text, p_type text) returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce(p_type, '') = 'Term contract' or exists (select 1 from projects pr where pr.arza_no = p_no and pr.ptype = 'Term contract')
+$$;
 create table if not exists public.project_money (
   arza_no text primary key references public.projects (arza_no) on update cascade on delete cascade,
   lad_rate numeric(16, 2), ceiling numeric(16, 2), retention_pct numeric(6, 3), retention_limit_pct numeric(6, 3),
@@ -6598,6 +6602,74 @@ begin
     'report', (select jsonb_build_object('status', w.status, 'week_start', crm_fd(w.week_start)) from fm_weekly w where w.arza_no = nos[1] and w.week_start = ws));
 end $$;
 
+/* v4.9.0: FM › Valuation - what the FM contract has earned month by month, against the plan and against what was claimed, certified and paid.
+   plan per month = (contract sum - provisional / PC sums of bill B1) / contract months, from the commencement date (else the first claim month);
+   earned per month and bill = the FM claim lines of that month (work rate, deduction, gross) - LADs (by claim month); history claims count as totals;
+   OCCMs: value approved (approved_on) and completed (practical completion) per month - they are B1 and claimed separately;
+   claimed = gross of claims submitted (not Draft) by claim month; certified by claim month; paid = payments on the linked contract claims by date paid */
+create or replace function public.crm_fmval(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public set timezone to 'Asia/Brunei' as $$
+declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles; mo int; st date; en date; cs numeric; pv numeric; pl numeric; m0 date; m1 date; r jsonb;
+begin
+  me := crm_fmneed(v_no, 'read');
+  mo := coalesce((select months from fm_terms where arza_no = v_no), 60);
+  select coalesce(sum(amount), 0), coalesce(sum(amount) filter (where bill = 'B1'), 0) into cs, pv from fm_items where arza_no = v_no and active;
+  st := date_trunc('month', coalesce((select commencement_date from projects where arza_no = v_no), (select min(period) from fm_claims where arza_no = v_no), crm_today()))::date;
+  en := (st + make_interval(months => mo) - interval '1 day')::date;
+  pl := case when mo > 0 then round((cs - pv) / mo, 2) else 0 end;
+  m0 := least(st, coalesce((select date_trunc('month', min(period))::date from fm_claims where arza_no = v_no), st));
+  m1 := greatest(date_trunc('month', crm_today())::date, coalesce((select date_trunc('month', max(period))::date from fm_claims where arza_no = v_no), st));
+  with
+  cl as (select * from fm_claims where arza_no = v_no),
+  ln as (select date_trunc('month', l.period)::date m, i.bill, (crm_fmline(i, l)).* from cl join fm_claim_lines l on l.claim_id = cl.id join fm_items i on i.id = l.item_id where not cl.history),
+  lad as (select date_trunc('month', cl.period)::date m, coalesce(i.bill, 'C7') bill,
+            (crm_fmlad(d, cl.period, coalesce(ft.lad_pct, 15), coalesce(d.ccm_rate, i.rate), coalesce(ft.lad_from, 'month'))).amount amt
+          from cl left join fm_terms ft on ft.arza_no = cl.arza_no join fm_lads d on d.claim_id = cl.id left join fm_items i on i.id = d.item_id where not cl.history),
+  hist as (select date_trunc('month', period)::date m, coalesce(h_gross, 0) + coalesce(h_deduction, 0) wr, coalesce(h_deduction, 0) ded, coalesce(h_gross, 0) gross, coalesce(h_lad, 0) lad from cl where history),
+  tot as (select id, date_trunc('month', period)::date m, status, certified, claim_id, (crm_fmclaim_tot(id) ->> 'gross')::numeric gross from cl),
+  oc as (select approved_on, pc_on, crm_occm_value(o) v from occm o where o.arza_no = v_no and o.status not in ('Rejected', 'Superseded', 'Cancelled')),
+  pay as (select date_trunc('month', p.paid_on)::date m, sum(p.amount) amt from payments p join claims k on k.id = p.claim_id where k.arza_no = v_no and p.kind = 'Payment' group by 1),   -- every payment on the contract's claims
+  mm as (select g::date m from generate_series(m0, greatest(m1, m0), interval '1 month') g),
+  mon as (select mm.m,
+      case when mm.m between st and en then pl else 0 end plan,
+      coalesce((select sum(work_rate) from ln where ln.m = mm.m), 0) + coalesce((select sum(wr) from hist where hist.m = mm.m), 0) wr,
+      coalesce((select sum(deduction) from ln where ln.m = mm.m), 0) + coalesce((select sum(ded) from hist where hist.m = mm.m), 0) ded,
+      coalesce((select sum(claim) from ln where ln.m = mm.m), 0) + coalesce((select sum(gross) from hist where hist.m = mm.m), 0) gross,
+      coalesce((select sum(amt) from lad where lad.m = mm.m), 0) + coalesce((select sum(lad) from hist where hist.m = mm.m), 0) lads,
+      coalesce((select sum(gross) from tot where tot.m = mm.m and tot.status <> 'Draft'), 0) claimed,
+      coalesce((select sum(certified) from tot where tot.m = mm.m and tot.status = 'Certified'), 0) cert,
+      coalesce((select amt from pay where pay.m = mm.m), 0) paid,
+      coalesce((select sum(v) from oc where date_trunc('month', oc.approved_on) = mm.m), 0) occm_appr,
+      coalesce((select sum(v) from oc where date_trunc('month', oc.pc_on) = mm.m), 0) occm_pc,
+      (select coalesce(jsonb_agg(c.claim_no order by c.claim_no), '[]') from cl c where date_trunc('month', c.period) = mm.m) claims
+    from mm),
+  bl as (select bill, sum(amount) contract from fm_items where arza_no = v_no and active group by bill),
+  be as (select bill, sum(work_rate) wr, sum(deduction) ded, sum(claim) gross from ln group by bill),
+  bd as (select bill, sum(amt) lads from lad group by bill)
+  select jsonb_build_object('arza_no', v_no, 'today', crm_fd(crm_today()), 'start', crm_fd(st), 'end', crm_fd(en), 'months_n', mo,
+      'contract_sum', cs, 'provisional', pv, 'base', cs - pv, 'plan_month', pl,
+      'bill_names', coalesce((select bill_names from fm_terms where arza_no = v_no), '{}'),
+      'months', coalesce((select jsonb_agg(jsonb_build_object('m', to_char(m, 'YYYY-MM'), 'label', to_char(m, 'Mon YY'), 'plan', plan, 'work_rate', wr, 'deduction', ded, 'gross', gross,
+          'lad', lads, 'work_done', gross - lads, 'claimed', claimed, 'certified', cert, 'paid', paid, 'occm_approved', occm_appr, 'occm_pc', occm_pc, 'claims', claims) order by m) from mon), '[]'),
+      'bills', coalesce((select jsonb_agg(jsonb_build_object('bill', bl.bill, 'contract', bl.contract, 'work_rate', coalesce(be.wr, 0), 'deduction', coalesce(be.ded, 0),
+          'gross', coalesce(be.gross, 0), 'lad', coalesce(bd.lads, 0), 'work_done', coalesce(be.gross, 0) - coalesce(bd.lads, 0)) order by bl.bill)
+        from bl left join be on be.bill = bl.bill left join bd on bd.bill = bl.bill), '[]'),
+      'history', coalesce((select sum(gross) from hist), 0),
+      'occm', (select jsonb_build_object('n', count(*), 'draft', count(*) filter (where status = 'Draft'), 'submitted', count(*) filter (where status = 'Submitted'),
+          'approved', count(*) filter (where status in ('Approved', 'In progress', 'Practical completion', 'CPC', 'Closed')), 'rejected', count(*) filter (where status = 'Rejected'),
+          'value_submitted', coalesce(sum(crm_occm_value(o)) filter (where status = 'Submitted'), 0), 'value_approved', coalesce(sum(crm_occm_value(o)) filter (where status in ('Approved', 'In progress', 'Practical completion', 'CPC', 'Closed')), 0),
+          'value_pc', coalesce(sum(crm_occm_value(o)) filter (where status in ('Practical completion', 'CPC', 'Closed')), 0),
+          'days_to_approve', round(avg(approved_on - submitted_on) filter (where approved_on is not null and submitted_on is not null), 1),
+          'by_status', coalesce((select jsonb_object_agg(s, n) from (select status s, count(*) n from occm where arza_no = v_no group by status) z), '{}'))
+        from occm o where o.arza_no = v_no),
+      'owed', (select jsonb_build_object('total', coalesce(sum(owed), 0), 'd0_30', coalesce(sum(owed) filter (where coalesce(age, 0) <= 30), 0),
+          'd31_60', coalesce(sum(owed) filter (where age between 31 and 60), 0), 'd61_90', coalesce(sum(owed) filter (where age between 61 and 90), 0),
+          'd90', coalesce(sum(owed) filter (where age > 90), 0)) from crm_fmowed(v_no)),
+      'store', coalesce((select jsonb_agg(jsonb_build_object('m', to_char(m, 'YYYY-MM'), 'label', to_char(m, 'Mon YY'), 'total', t) order by m)
+        from (select date_trunc('month', buy_date)::date m, sum(total) t from fm_purchases where arza_no = v_no and buy_date >= crm_today() - 365 group by 1) s), '[]'))
+  into r;
+  return r;
+end $$;
+
 -- =====================================================================================================
 -- v4.6.3: FM store - the store of each FM term contract (the same store as its contract › Materials, v4.4.1 engine, no second engine)
 --   * purchases without a PO: consumables and small parts bought for FM by receipt / petty cash / company card / reimbursement;
@@ -7362,7 +7434,7 @@ begin
              'crm_vos', 'crm_vosave', 'crm_vostatus', 'crm_vodelete', 'crm_val', 'crm_valact', 'crm_valalerts',
              'crm_cost', 'crm_costbudget', 'crm_costline', 'crm_costimport', 'crm_fa', 'crm_faact', 'crm_costalerts',
              'crm_fm', 'crm_occmget', 'crm_occmsave', 'crm_occmstatus', 'crm_occmdelete', 'crm_fmalerts',
-             'crm_fmclaims', 'crm_fmbq', 'crm_fmbqimport', 'crm_fmsetup', 'crm_fmclaim', 'crm_fmclaimsave', 'crm_fmladimport', 'crm_fmladset', 'crm_fmatt', 'crm_fmclaimstatus', 'crm_fmclaimdelete', 'crm_fmweek', 'crm_fmweeksave', 'crm_fmdash', 'crm_fmstore', 'crm_fmbuy', 'crm_fmbuydelete', 'crm_fmissue',
+             'crm_fmclaims', 'crm_fmbq', 'crm_fmbqimport', 'crm_fmsetup', 'crm_fmclaim', 'crm_fmclaimsave', 'crm_fmladimport', 'crm_fmladset', 'crm_fmatt', 'crm_fmclaimstatus', 'crm_fmclaimdelete', 'crm_fmweek', 'crm_fmweeksave', 'crm_fmdash', 'crm_fmval', 'crm_fmstore', 'crm_fmbuy', 'crm_fmbuydelete', 'crm_fmissue',
              'crm_occmpricing', 'crm_occmprice', 'crm_occmrev', 'crm_occmrevget', 'crm_sorfind', 'crm_jirasync') loop
     execute format('grant execute on function %s to authenticated', f.sig);
   end loop;

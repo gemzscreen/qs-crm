@@ -68,6 +68,26 @@ select pg_temp.ok((:'r'::jsonb ->> 'contracts')::int >= 1 and (:'r'::jsonb #>> '
   and (:'r'::jsonb ->> 'owed')::numeric >= (select net from public.claims where id = :'c12') - 1000 and (:'r'::jsonb ->> 'collected_month')::numeric >= 1000
   and exists (select 1 from jsonb_array_elements(:'r'::jsonb -> 'claims') x where x ->> 'arza_no' = :'tc' and (x ->> 'claim_no')::int = 12 and x ->> 'status' = 'Certified'),
   'dashboard: FM contracts, OCCM pipeline, latest claim, collected and outstanding');
+-- ---------- v4.9.0: term contracts are not tendered projects; FM valuation ----------
+select pg_temp.ok(not exists (select 1 from jsonb_array_elements(public.crm_dashboard() -> 'won_projects') x where x ->> 'arza_no' = :'tc')
+  and (public.crm_dashboard() #>> '{kpi,won}')::int = (select count(*) from public.tenders t where t.status = 'Won' and not public.crm_is_term(t.arza_no, t.tender_type)),
+  'dashboard: the FM term contract is not a won project and not in Won / Win rate');
+select public.crm_fmval(jsonb_build_object('arza_no', :'tc')) as r \gset
+select pg_temp.ok((:'r'::jsonb ->> 'plan_month')::numeric = round(((select sum(amount) from public.fm_items where arza_no = :'tc' and active)
+    - (select coalesce(sum(amount), 0) from public.fm_items where arza_no = :'tc' and active and bill = 'B1')) / (:'r'::jsonb ->> 'months_n')::int, 2),
+  'valuation: plan per month = (contract sum - B1 provisional) / contract months');
+select pg_temp.ok((select round(sum((x ->> 'work_done')::numeric), 2) from jsonb_array_elements(:'r'::jsonb -> 'months') x)
+    = (select round(sum((public.crm_fmclaim_tot(id) ->> 'work_done')::numeric), 2) from public.fm_claims where arza_no = :'tc'),
+  'valuation: work done per month adds up to the claims (gross less LADs)');
+select pg_temp.ok((select round(sum((x ->> 'certified')::numeric), 2) from jsonb_array_elements(:'r'::jsonb -> 'months') x)
+    = (select coalesce(sum(certified), 0) from public.fm_claims where arza_no = :'tc' and status = 'Certified')
+  and (select sum((x ->> 'paid')::numeric) from jsonb_array_elements(:'r'::jsonb -> 'months') x) >= 1000,
+  'valuation: certified by claim month, payments by month paid');
+select pg_temp.ok((:'r'::jsonb #>> '{occm,submitted}')::int >= 1 and jsonb_array_length(:'r'::jsonb -> 'bills') >= 1 and (:'r'::jsonb #>> '{owed,total}')::numeric >= 0,
+  'valuation: OCCM pipeline, bills and ageing for the KPI reports');
+select pg_temp.as_user(5);
+select pg_temp.err(format('select public.crm_fmval(%L)', jsonb_build_object('arza_no', :'tc')), 'cannot', 'site cannot open the valuation');
+select pg_temp.as_user(2);
 select pg_temp.as_user(5);
 select pg_temp.ok(public.crm_fmdash() is null, 'dashboard: site account (no amounts) gets no FM panels');
 select pg_temp.err(format('select public.crm_fmweek(%L)', jsonb_build_object('arza_no', :'tc')), 'cannot', 'site cannot open the weekly report');
