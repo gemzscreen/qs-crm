@@ -1,5 +1,5 @@
 /**
- * QS CRM — Google Drive file service (Apps Script), v4.8.0
+ * QS CRM — Google Drive file service (Apps Script), v4.8.1
  * From v2.1.0 the data lives in Supabase. This script only:
  *   - stores tender files in Google Drive (one sub-folder per tender) and returns the links;
  *   - optionally creates sign-in accounts for the Users page (needs the Supabase service key);
@@ -20,6 +20,8 @@
  *   - v4.8.0: Jira work journal -> weekly QS FM report. setJira() saves the Jira site, your Atlassian email and an API token (Script
  *     Properties, never in this file) and installs an hourly trigger (jiraHourly, needs the secret key from setSupabase()); the app's
  *     "Sync Jira" button (action jiraSync) does the same at once with the user's own session. Read only - nothing is written to Jira.
+ *   - v4.8.1: the sync also reads the Jira field OFFICE (FM-WORKS / HQ-WORKS, field id in JIRA_OFFICE_FIELD below, default
+ *     customfield_10077); the weekly QS FM report shows only the items whose OFFICE is FM-WORKS.
  *   - v4.0.0: follows the role matrix that crm_me returns (me.perms): tender files = Tenders writers; Procurement files
  *     (quotes, the boss's award approval, value-log evidence, logo) = RFQ / QS Performance writers incl. Procurement;
  *     masterlist reading = BQ Library or RFQ readers (not Project engineers); masterlist changes = rate-proposal writers.
@@ -145,14 +147,24 @@ function jiraHourly() {
   if (res.getResponseCode() >= 300) throw new Error('Supabase answered ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 300));
   Logger.log('Jira synced: ' + res.getContentText());
 }
+/* v4.8.1: the id of the Jira custom field OFFICE (a labels field holding FM-WORKS or HQ-WORKS). Jira › Settings › Work items › Fields
+   shows the id; if the field is ever re-created, change it here, paste, save and deploy a new version. */
+var JIRA_OFFICE_FIELD = 'customfield_10077';
+/* the OFFICE values of an item: a labels field (list of text); a select / multi-select field ({value}) is read too */
+function jiraOffice_(v) {
+  if (v == null) return [];
+  return (Array.isArray(v) ? v : [v]).map(function (x) { return String(x && typeof x === 'object' ? (x.value || x.name || '') : x).trim(); })
+    .filter(function (x) { return x; });
+}
 /* read the work items (max 2 000) with the new search API; only the fields the report uses */
 function jiraFetch_() {
   var p = PropertiesService.getScriptProperties(), site = p.getProperty('JIRA_SITE'), email = p.getProperty('JIRA_EMAIL'), token = p.getProperty('JIRA_TOKEN');
   var jql = p.getProperty('JIRA_JQL') || 'project = KAN AND updated >= -120d ORDER BY updated DESC';
+  var of = JIRA_OFFICE_FIELD;
   if (!site || !email || !token) throw new Error('Jira is not set up - run setJira() in Apps Script (site, email, API token)');
   var auth = 'Basic ' + Utilities.base64Encode(email + ':' + token), items = [], next = null, guard = 0;
   do {
-    var body = { jql: jql, maxResults: 100, fields: ['summary', 'status', 'labels', 'issuetype', 'parent', 'priority', 'created', 'updated', 'resolutiondate', 'duedate'] };
+    var body = { jql: jql, maxResults: 100, fields: ['summary', 'status', 'labels', 'issuetype', 'parent', 'priority', 'created', 'updated', 'resolutiondate', 'duedate', of] };
     if (next) body.nextPageToken = next;
     var res = UrlFetchApp.fetch(site + '/rest/api/3/search/jql', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
       headers: { Authorization: auth, Accept: 'application/json' }, payload: JSON.stringify(body) });
@@ -163,17 +175,17 @@ function jiraFetch_() {
       var f = i.fields || {}, st = f.status || {}, cat = (st.statusCategory || {}).key, par = f.parent || {};
       items.push({ key: i.key, summary: f.summary || '', status: st.name || '', cat: cat === 'done' || cat === 'indeterminate' ? cat : 'new', labels: f.labels || [],
         type: (f.issuetype || {}).name || '', parent: par.key || '', parent_summary: (par.fields || {}).summary || '', priority: (f.priority || {}).name || '',
-        created: f.created || '', updated: f.updated || '', resolved: f.resolutiondate || '', due: f.duedate || '' });
+        created: f.created || '', updated: f.updated || '', resolved: f.resolutiondate || '', due: f.duedate || '', office: jiraOffice_(f[of]) });
     });
     next = j.isLast === false || (j.nextPageToken && j.isLast !== true) ? j.nextPageToken : null;
   } while (next && items.length < 2000 && ++guard < 25);
   var m = jql.match(/updated\s*>=\s*-(\d+)d/i);
-  return { site: site, jql: jql, window_days: m && !next ? m[1] : '', items: items.slice(0, 2000) };
+  return { site: site, jql: jql, window_days: m && !next ? m[1] : '', office_field: of, items: items.slice(0, 2000) };
 }
 
 function doGet() {
   var p = PropertiesService.getScriptProperties();
-  return json_({ ok: true, app: 'QS CRM file service', version: '4.8.0', supabase: !!p.getProperty('SUPABASE_URL'), drive: !!p.getProperty('DRIVE_ROOT_ID'),
+  return json_({ ok: true, app: 'QS CRM file service', version: '4.8.1', supabase: !!p.getProperty('SUPABASE_URL'), drive: !!p.getProperty('DRIVE_ROOT_ID'),
     users: !!p.getProperty('SUPABASE_SERVICE'), masterlist: !!mlIdSafe_(), jira: !!p.getProperty('JIRA_TOKEN') });
 }
 
@@ -200,7 +212,7 @@ var ACTIONS = {
   ping: function (req, me) {
     var p = PropertiesService.getScriptProperties(), ml = '', mlid = mlIdSafe_();
     if (mlid) { try { ml = SpreadsheetApp.openById(mlid).getName(); } catch (e) { ml = 'cannot open (' + String(e.message || e).slice(0, 80) + ')'; } }
-    return { email: me.email, role: me.role, drive: !!p.getProperty('DRIVE_ROOT_ID'), masterlist: !!mlid, ml_name: ml, users: !!p.getProperty('SUPABASE_SERVICE'), jira: !!p.getProperty('JIRA_TOKEN'), version: '4.8.0' };
+    return { email: me.email, role: me.role, drive: !!p.getProperty('DRIVE_ROOT_ID'), masterlist: !!mlid, ml_name: ml, users: !!p.getProperty('SUPABASE_SERVICE'), jira: !!p.getProperty('JIRA_TOKEN'), version: '4.8.1' };
   },
 
   /* v4.8.0: "Sync Jira" in the weekly report - read Jira now, store it with the user's own session (QS / admin) */

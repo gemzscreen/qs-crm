@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v4.8.0
+-- QS CRM (ARZA SDN BHD) — Supabase database, v4.8.1
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -6452,6 +6452,9 @@ create table if not exists public.jira_sync (
 alter table public.jira_items enable row level security;
 alter table public.jira_sync enable row level security;
 revoke all on public.jira_items, public.jira_sync from anon, authenticated;
+-- v4.8.1: the Jira field OFFICE (FM-WORKS / HQ-WORKS); null = the sync did not send it (Code.gs older than v4.8.1)
+alter table public.jira_items add column if not exists office text[];
+alter table public.jira_sync add column if not exists office_field text;
 
 /* outstanding (certified, not yet paid) of a contract's claims with the age from TAFIS / submission */
 create or replace function public.crm_fmowed(p_no text) returns table (claim_id bigint, claim_no text, net numeric, paid numeric, owed numeric, age int)
@@ -6519,7 +6522,8 @@ begin
     -- v4.8.0: Jira work items (frozen when issued)
     'jira', case when w.status = 'Issued' and w.jira_snap is not null then w.jira_snap || '{"frozen": true}'
       else crm_jira_week(v_no, ws, w.jira_off) || '{"frozen": false}' end,
-    'jira_sync', (select jsonb_build_object('site', js.site, 'at', crm_ftz(js.last_at), 'by', js.last_by, 'items', js.items, 'stale', js.last_at < now() - interval '60 minutes')
+    'jira_sync', (select jsonb_build_object('site', js.site, 'at', crm_ftz(js.last_at), 'by', js.last_by, 'items', js.items, 'stale', js.last_at < now() - interval '60 minutes',
+        'office', js.office_field is not null)
       from jira_sync js where js.id = 1),
     'can', jsonb_build_object('write', crm_project_ok(v_no, 'write') and crm_can(me.role, 'project', 'claim')));
 end $$;
@@ -6955,13 +6959,15 @@ end $$;
 -- v4.8.0: Jira work items in the weekly QS FM report
 --   * Code.gs reads the Jira work journal (JQL set in setJira(), default: the last 120 days) and sends the items here:
 --     hourly with the secret key (crm_jjob_sync, job only) or from the app's "Sync Jira" button (crm_jirasync, QS / admin)
---   * FM items = label "FM", or FM / OCCM / CCM / claim in the summary
+--   * FM items = the Jira field OFFICE holds FM-WORKS (v4.8.1; before: label "FM" or FM / OCCM / CCM / claim in the summary).
+--     Items with HQ-WORKS or no OFFICE value stay out of the FM report; they are still stored for a later HQ report.
 --   * a week: Done = resolved Monday to Sunday (Brunei time); In progress = open and updated that week; Next week = To Do due next week
 --   * an item naming an OCCM (FM-OCCM-0033, TENDER FM 3) or an FM claim (Claim No. 12) links to it
 --   * QS unticks items on the Draft; Issue freezes the ticked items (reopen = live again); the CRM never writes to Jira
 -- =====================================================================================================
-create or replace function public.crm_jira_fm(p_summary text, p_labels text[]) returns boolean language sql immutable as
-$$ select exists (select 1 from unnest(coalesce(p_labels, '{}')) l where lower(l) = 'fm') or coalesce(p_summary, '') ~* '(^|[^a-z0-9])(fm|occms?|ccms?|claims?)($|[^a-z0-9])' $$;   -- "OCCM_2" counts too
+drop function if exists public.crm_jira_fm(text, text[]);   -- v4.8.1: the summary / label guess is replaced by the OFFICE field
+create or replace function public.crm_jira_fm(p_office text[]) returns boolean language sql immutable as
+$$ select exists (select 1 from unnest(coalesce(p_office, '{}')) o where upper(btrim(o)) = 'FM-WORKS') $$;
 
 /* the OCCMs and FM claims of a contract that a Jira summary names */
 create or replace function public.crm_jira_links(p_no text, p_summary text) returns jsonb language sql stable security definer set search_path = public as $$
@@ -6986,22 +6992,23 @@ declare we date := p_ws + 6; site text := (select js.site from jira_sync js wher
 begin
   return jsonb_build_object(
     'done', coalesce((select jsonb_agg(crm_jira_j(p_no, j, site, p_off) order by coalesce(j.resolved_at, j.updated_at), j.key) from jira_items j
-      where j.status_cat = 'done' and (coalesce(j.resolved_at, j.updated_at) at time zone 'Asia/Brunei')::date between p_ws and we and crm_jira_fm(j.summary, j.labels)), '[]'),
+      where j.status_cat = 'done' and (coalesce(j.resolved_at, j.updated_at) at time zone 'Asia/Brunei')::date between p_ws and we and crm_jira_fm(j.office)), '[]'),
     'doing', coalesce((select jsonb_agg(crm_jira_j(p_no, j, site, p_off) order by j.due nulls last, j.key) from jira_items j
-      where j.status_cat = 'indeterminate' and (j.updated_at at time zone 'Asia/Brunei')::date between p_ws and we and crm_jira_fm(j.summary, j.labels)), '[]'),
+      where j.status_cat = 'indeterminate' and (j.updated_at at time zone 'Asia/Brunei')::date between p_ws and we and crm_jira_fm(j.office)), '[]'),
     'next', coalesce((select jsonb_agg(crm_jira_j(p_no, j, site, p_off) order by j.due, j.key) from jira_items j
-      where j.status_cat = 'new' and j.due between p_ws + 7 and we + 7 and crm_jira_fm(j.summary, j.labels)), '[]'));
+      where j.status_cat = 'new' and j.due between p_ws + 7 and we + 7 and crm_jira_fm(j.office)), '[]'));
 end $$;
 create or replace function public.crm_jira_j(p_no text, j public.jira_items, p_site text, p_off text[]) returns jsonb language sql stable security definer set search_path = public set timezone to 'Asia/Brunei' as $$
   select jsonb_build_object('key', j.key, 'summary', j.summary, 'status', j.status, 'cat', j.status_cat, 'labels', to_jsonb(j.labels), 'type', j.itype,
     'parent', j.parent_key, 'parent_summary', j.parent_summary, 'due', crm_fd(j.due), 'resolved', crm_fd((j.resolved_at at time zone 'Asia/Brunei')::date),
     'updated', crm_fd((j.updated_at at time zone 'Asia/Brunei')::date), 'url', case when p_site is not null then p_site || '/browse/' || j.key end,
-    'pick', not (j.key = any (coalesce(p_off, '{}'))), 'links', crm_jira_links(p_no, j.summary))
+    'office', to_jsonb(coalesce(j.office, '{}')), 'pick', not (j.key = any (coalesce(p_off, '{}'))), 'links', crm_jira_links(p_no, j.summary))
 $$;
 
 /* store the items Code.gs read from Jira; items in the JQL window that Jira no longer returns are removed */
 create or replace function public.crm_jira_store(p jsonb, p_by text) returns jsonb language plpgsql security definer set search_path = public set timezone to 'Asia/Brunei' as $$
-declare it jsonb; n int := 0; gone int := 0; v_site text := btrim(coalesce(p ->> 'site', '')); win int; keys text[] := '{}'; k text; lab text[];
+declare it jsonb; n int := 0; gone int := 0; v_site text := btrim(coalesce(p ->> 'site', '')); win int; keys text[] := '{}'; k text; lab text[]; offc text[];
+  v_of text := nullif(btrim(coalesce(p ->> 'office_field', '')), '');
 begin
   if jsonb_typeof(p -> 'items') is distinct from 'array' then raise exception 'No Jira items sent'; end if;
   if jsonb_array_length(p -> 'items') > 2000 then raise exception 'Too many Jira items (max 2 000) - narrow the JQL in setJira()'; end if;
@@ -7009,6 +7016,7 @@ begin
   if v_site !~ '^https://[a-z0-9][a-z0-9-]{0,62}\.atlassian\.net$' then raise exception 'The Jira site must look like https://<name>.atlassian.net'; end if;
   if coalesce(p ->> 'window_days', '') <> '' and (p ->> 'window_days') !~ '^\d{1,4}$' then raise exception 'Bad window_days'; end if;
   win := nullif(p ->> 'window_days', '')::int;
+  if v_of is not null and v_of !~ '^customfield_\d{1,9}$' then raise exception 'Bad office_field %', left(v_of, 40); end if;
   for it in select * from jsonb_array_elements(p -> 'items') loop
     k := upper(btrim(coalesce(it ->> 'key', '')));
     if k !~ '^[A-Z][A-Z0-9_]{0,19}-\d{1,9}$' then raise exception 'Bad Jira key %', left(k, 30); end if;
@@ -7016,13 +7024,19 @@ begin
     if coalesce(it ->> 'cat', '') not in ('new', 'indeterminate', 'done') then raise exception '% has an unknown status category %', k, left(it ->> 'cat', 20); end if;
     if jsonb_typeof(coalesce(it -> 'labels', '[]')) <> 'array' then raise exception '% labels must be a list', k; end if;
     select coalesce(array_agg(left(btrim(x), 60)), '{}') into lab from jsonb_array_elements_text(coalesce(it -> 'labels', '[]')) x where btrim(x) <> '';
+    -- v4.8.1: OFFICE values; null when the sync (Code.gs older than v4.8.1) did not send them
+    offc := null;
+    if it ? 'office' then
+      if jsonb_typeof(it -> 'office') <> 'array' then raise exception '% office must be a list', k; end if;
+      select coalesce(array_agg(left(btrim(x), 60)), '{}') into offc from jsonb_array_elements_text(it -> 'office') x where btrim(x) <> '';
+    end if;
     begin
-      insert into jira_items as j (key, summary, status, status_cat, labels, itype, parent_key, parent_summary, priority, created_at, updated_at, resolved_at, due, synced_at)
-      values (k, left(btrim(it ->> 'summary'), 500), left(it ->> 'status', 60), it ->> 'cat', lab, left(it ->> 'type', 40),
+      insert into jira_items as j (key, summary, status, status_cat, labels, office, itype, parent_key, parent_summary, priority, created_at, updated_at, resolved_at, due, synced_at)
+      values (k, left(btrim(it ->> 'summary'), 500), left(it ->> 'status', 60), it ->> 'cat', lab, offc, left(it ->> 'type', 40),
         nullif(upper(btrim(coalesce(it ->> 'parent', ''))), ''), left(it ->> 'parent_summary', 300), left(it ->> 'priority', 30),
         nullif(it ->> 'created', '')::timestamptz, nullif(it ->> 'updated', '')::timestamptz, nullif(it ->> 'resolved', '')::timestamptz,
         nullif(left(coalesce(it ->> 'due', ''), 10), '')::date, now())
-      on conflict (key) do update set summary = excluded.summary, status = excluded.status, status_cat = excluded.status_cat, labels = excluded.labels,
+      on conflict (key) do update set summary = excluded.summary, status = excluded.status, status_cat = excluded.status_cat, labels = excluded.labels, office = excluded.office,
         itype = excluded.itype, parent_key = excluded.parent_key, parent_summary = excluded.parent_summary, priority = excluded.priority,
         created_at = excluded.created_at, updated_at = excluded.updated_at, resolved_at = excluded.resolved_at, due = excluded.due, synced_at = now();
     exception when invalid_datetime_format or datetime_field_overflow or invalid_text_representation then
@@ -7034,8 +7048,8 @@ begin
     delete from jira_items where updated_at >= now() - make_interval(days => win) and not (key = any (keys));
     get diagnostics gone = row_count;
   end if;
-  insert into jira_sync (id, site, jql, last_at, last_by, items, removed) values (1, v_site, left(p ->> 'jql', 500), now(), p_by, n, gone)
-    on conflict (id) do update set site = excluded.site, jql = excluded.jql, last_at = now(), last_by = p_by, items = n, removed = gone;
+  insert into jira_sync (id, site, jql, last_at, last_by, items, removed, office_field) values (1, v_site, left(p ->> 'jql', 500), now(), p_by, n, gone, v_of)
+    on conflict (id) do update set site = excluded.site, jql = excluded.jql, last_at = now(), last_by = p_by, items = n, removed = gone, office_field = v_of;
   return jsonb_build_object('items', n, 'removed', gone, 'at', crm_ftz(now()));
 end $$;
 

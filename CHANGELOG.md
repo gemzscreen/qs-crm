@@ -2,6 +2,12 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v4.8.1 — 12 Dec 2026
+
+- FM › Valuation & reports: section 4 of the weekly QS FM report (Work items from Jira) now lists only the Jira items whose OFFICE field is FM-WORKS. Items marked HQ-WORKS, or with no OFFICE value, stay out. The old guess from the label “FM” or the words FM / OCCM / CCM / claim in the summary is gone.
+- The Jira sync reads the OFFICE field (customfield_10077) and keeps it on every item, HQ items included, so an HQ report can use it later. A sync that did not carry the field shows a note in the report instead of a wrong list.
+- Database update (runs on merge): jira_items.office, jira_sync.office_field, functions crm_jira_fm, crm_jira_store, crm_jira_week, crm_fmweek. Code.gs CHANGED: paste the new Code.gs in Apps Script and save (the hourly sync uses it from its next run), then Deploy › Manage deployments › Edit › New version (for the Sync Jira button). No need to run setJira() again.
+
 ## v4.8.0 — 11 Dec 2026
 
 - FM › Valuation & reports: the weekly QS FM report has a new section 4, Work items from Jira. It lists the FM items of the week from your Jira work journal: Done this week (resolved Monday to Sunday), In progress (open and updated that week) and Planned for next week (To Do, due next week). FM items = label “FM”, or FM / OCCM / CCM / claim in the summary.
