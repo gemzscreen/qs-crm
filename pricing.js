@@ -15,7 +15,7 @@
   function money(v) { if (v === null || v === undefined || v === '') return '—'; var n = Number(v); return isFinite(n) ? n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : esc(v); }
   function today() { var d = new Date(Date.now() + 8 * 3600e3); return d.toISOString().slice(0, 10); }   // Brunei time
   function fdate(d) { if (!d) return ''; var m = String(d).match(/^(\d{4})-(\d{2})-(\d{2})/); if (!m) return esc(d);
-    return Number(m[3]) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m[2]) - 1] + ' ' + m[1]; }
+    return '<span class="nw">' + Number(m[3]) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m[2]) - 1] + ' ' + m[1] + '</span>'; }
   function can(p) { return !!(S.me && S.me.perms && S.me.perms.indexOf(p) >= 0); }
   function writer() { return can('pricing.write'); }
   function toast(msg, bad) { var t = $('toast'); t.textContent = msg; t.className = 'toast show' + (bad ? ' bad' : ''); clearTimeout(toast.t); toast.t = setTimeout(function () { t.className = 'toast'; }, bad ? 7000 : 3500); }
@@ -600,7 +600,8 @@
   /* ---------- v5.1.0: past tender build-ups (reference, Conf. C) ---------- */
   function drawPast() {
     if (!S.past) { $('main').innerHTML = '<p class="s">Loading…</p>'; rpc('crm_prpast').then(function (d) { S.past = d; S.pitems = null; drawPast(); }).catch(function (e) { toast(errMsg(e), true); }); return; }
-    var T = S.past.tenders || [];
+    var nat = function (a, b) { return String(a).localeCompare(String(b), 'en', { numeric: true, sensitivity: 'base' }); };
+    var T = (S.past.tenders || []).slice().sort(function (a, b) { return nat(a.tender, b.tender); });
     if ((S.pt || S.pq) && !S.pitems) {
       rpc('crm_prpast', { tender: S.pt, q: S.pq }).then(function (d) { S.pitems = d.items; drawPast(); }).catch(function (e) { toast(errMsg(e), true); });
     }

@@ -52,6 +52,9 @@ label.chk input{width:auto}
 .btn:disabled{opacity:.5;cursor:default}
 .tbl{overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:10px}
 table{width:100%;border-collapse:collapse}
+/* v5.1.1: codes, IDs, amounts and dates stay on one line; descriptions take the rest of the width and wrap */
+.tbl td b,.tbl td.r,.nw{white-space:nowrap}
+.tbl td[data-l="Description"],.tbl td[data-l="Item"],.tbl td[data-l="Supplier"],.tbl td[data-l="Parameter"]{min-width:160px}
 th{font-size:11.5px;text-transform:uppercase;letter-spacing:.3px;color:var(--ink2);text-align:left;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap;background:#fafbfe;position:sticky;top:0}
 td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 .r{text-align:right}

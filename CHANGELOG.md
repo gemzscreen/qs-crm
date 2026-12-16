@@ -2,6 +2,12 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.1.1 — 16 Dec 2026
+
+- Rate library tables: codes and IDs (Q-00001, SUP-0001, build-up codes), amounts and dates stay on one line; descriptions take the remaining width and wrap.
+- Past tenders are listed in natural order (T1, T2 … T10, FM 1, FM 2 … FM 10), also in the nightly backup.
+- Database update (runs on merge): pricing.natkey, crm_prpast and crm_prbackup order. No Code.gs change.
+
 ## v5.1.0 — 16 Dec 2026
 
 - Rate library › Build-ups (v5.1): the masterlist rate analyses now live in the database and recalculate. Each build-up = resource lines x Qty / unit (a number or a formula over the Outputs keys) + overhead + profit = the all-in rate; a line can use another build-up (its direct cost used). A sub-contract quote per unit replaces the build-up when given.
