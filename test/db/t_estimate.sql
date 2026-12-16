@@ -122,3 +122,7 @@ select pg_temp.as_user(2);
 select public.crm_estline(jsonb_build_object('arza_no', 'T970', 'id', pg_temp.lid('B2.1.A'), 'skind', ''));
 select pg_temp.err('select public.crm_estsend(''{"arza_no":"T970"}''::jsonb)', 'not priced', 'unpriced lines block the send');
 select pg_temp.ok((public.crm_estsend('{"arza_no":"T970","allow_unpriced":true}') ->> 'lines')::int = 5, 'send with unpriced lines when allowed');
+-- the tender picker: tenders that can be estimated (and any with an estimate), with who is signed in
+select pg_temp.ok((select count(*) from jsonb_array_elements(public.crm_est() -> 'tenders') x where x ->> 'arza_no' = 'T970' and (x ->> 'est')::boolean) = 1
+  and public.crm_est() -> 'me' ->> 'role' = 'qs' and not exists (select 1 from jsonb_array_elements(public.crm_est() -> 'tenders') x where x ->> 'status' = 'Won'),
+  'tender picker lists open tenders and those with an estimate, not won ones');

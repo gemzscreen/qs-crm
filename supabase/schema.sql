@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.2.0
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.3.0
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -8662,7 +8662,7 @@ begin
   if l.qty is null then flags := flags || 'no qty'::text; end if;
   return jsonb_build_object('id', l.id, 'item_id', l.item_id, 'bill', l.bill, 'page', l.page, 'item', l.item, 'heading', l.heading, 'description', l.description,
     'unit', l.unit, 'qty', l.qty, 'remarks', l.remarks, 'ckind', l.ckind, 'cref', l.cref, 'cnet', l.cnet, 'skind', l.skind, 'sref', l.sref, 'srate', l.srate,
-    'conf', c, 'oh_own', l.oh, 'pr_own', l.pr, 'oh', oh, 'pr', pr, 'note', l.note, 'hint', l.hint,
+    'conf', c, 'conf_own', l.conf, 'oh_own', l.oh, 'pr_own', l.pr, 'oh', oh, 'pr', pr, 'note', l.note, 'hint', l.hint,
     'cost', round(cost, 2), 'rate', rate, 'amount', case when rate is not null then round(coalesce(l.qty, 1) * rate, 2) end,
     'margin', case when rate is not null and cost is not null then round(coalesce(l.qty, 1) * (rate - cost), 2) end, 'flags', to_jsonb(flags),
     'basis', case l.ckind when 'bu' then (select b.description from pricing.bu b where b.code = l.cref) when 'res' then (select r.name from pricing.resources r where r.code = l.cref)
@@ -8678,13 +8678,20 @@ end $$;
 
 /* the estimate of a tender: settings, lines (priced live), totals by bill */
 create or replace function public.crm_est(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
-declare me profiles := crm_needs('tender', 'read'); t tenders := crm_tender(p ->> 'arza_no'); e est; st jsonb; ln jsonb;
+declare me profiles := crm_needs('tender', 'read'); t tenders; e est; st jsonb; ln jsonb;
 begin
   perform crm_needs('pricing', 'read');
+  if coalesce(btrim(p ->> 'arza_no'), '') = '' then   -- no tender given: the tenders that can be estimated, newest first, and who is signed in
+    return jsonb_build_object('me', crm_pj(me) || jsonb_build_object('perms', crm_perms_of(me.role)),
+      'tenders', coalesce((select jsonb_agg(jsonb_build_object('arza_no', x.arza_no, 'title', coalesce(nullif(x.title_en, ''), x.title), 'client', x.client, 'status', x.status,
+          'closing_date', x.closing_date, 'est', exists (select 1 from est where arza_no = x.arza_no)) order by x.closing_date desc nulls last, x.arza_no desc)
+        from tenders x where coalesce(x.status, '') in ('', 'Prospect', 'Pricing', 'Pending', 'Submitted') or exists (select 1 from est where arza_no = x.arza_no)), '[]'));
+  end if;
+  t := crm_tender(p ->> 'arza_no');
   e := crm_estrow(t.arza_no); st := crm_prset();
   select coalesce(jsonb_agg(crm_estlj(l, e) order by l.sort, l.id), '[]') into ln from est_lines l where l.arza_no = t.arza_no;
   return jsonb_build_object('tender', jsonb_build_object('arza_no', t.arza_no, 'title', coalesce(nullif(t.title_en, ''), t.title), 'client', t.client,
-      'client_group', t.client_group, 'status', t.status, 'locked', t.locked, 'closing_date', t.closing_date, 'our_sum', t.our_sum),
+      'client_group', t.client_group, 'id_scheme', t.id_scheme, 'status', t.status, 'locked', t.locked, 'closing_date', t.closing_date, 'our_sum', t.our_sum),
     'exists', e.arza_no is not null, 'open', t.locked <> 'Y' and coalesce(t.status, '') in ('', 'Prospect', 'Pricing', 'Pending'),
     'oh', coalesce(e.oh, crm_prnum(st -> 'oh')), 'pr', coalesce(e.pr, crm_prnum(st -> 'pr')), 'oh_lib', crm_prnum(st -> 'oh'), 'pr_lib', crm_prnum(st -> 'pr'),
     'ssor_rule', coalesce(e.ssor_rule, t.client_group in ('MOE', 'JKR')), 'file', e.file, 'loaded_at', crm_ftz(e.loaded_at), 'loaded_by', e.loaded_by,
@@ -8693,7 +8700,8 @@ begin
     'total', (select round(sum((x ->> 'amount')::numeric), 2) from jsonb_array_elements(ln) x),
     'cost', (select round(sum(coalesce((x ->> 'qty')::numeric, 1) * (x ->> 'cost')::numeric), 2) from jsonb_array_elements(ln) x),
     'priced', (select count(*) from jsonb_array_elements(ln) x where x ->> 'rate' is not null),
-    'can_write', 'tender.write' = any (select jsonb_array_elements_text(crm_perms_of(me.role))));
+    'can_write', 'tender.write' = any (select jsonb_array_elements_text(crm_perms_of(me.role))),
+    'me', crm_pj(me) || jsonb_build_object('perms', crm_perms_of(me.role)));
 end $$;
 
 /* matches for the lines of an estimate (one line when p_id is given): the best p_top candidates of each kind, by word overlap */
