@@ -43,6 +43,8 @@ jobs:
         run: node test/t_val.js
       - name: Cost & final account - workbook budget reader, cost-line import, cost report, final account statement (src/cost.js)
         run: node test/t_cost.js
+      - name: Rate library - masterlist v4 workbook reader (src/pricing-read.js)
+        run: node test/t_pricing.js
       - name: Database script + crm_* tests on a fresh PostgreSQL
         env:
           PGHOST: localhost

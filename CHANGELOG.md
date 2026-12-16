@@ -2,6 +2,16 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.0.0 — 16 Dec 2026
+
+- Rate library (v5.0): the pricing masterlist moves from the Google Sheet into its own area of the database (schema "pricing"), with its own page pricing.html (Pricing › Rate library). Same sign-in as QS CRM.
+- Load masterlist v4 once: Rate library › Load › pick the .xlsx export (Resources, Quotes, Suppliers, ARZA SOR, Labour & Plant, Log; columns by header name). Prices never go into GitHub.
+- Every resource shows its price date and age (amber over 6 months, red over 12 months; a red price counts as Conf. C) and the best valid quote: 3+ valid quotes = median (Conf. A), 2 = the higher (Conf. B), 1 = that quote (Conf. B). Expired, rejected and non-compliant quotes are left out; a quote with no validity counts for 30 days.
+- QS / admin adopt prices (from a quote or with a source: invoice, site cost, build-up), add quotes and suppliers and add resources. Every price change writes a price-log line (old, new, source, who).
+- New role Pricing viewer (ARZA admin staff): signs in to the rate library page only and looks prices, quotes and suppliers up. Management, project managers and Procurement can look prices up too; project engineers cannot.
+- ARZA SOR and Labour & Plant come in as a fixed copy of masterlist v4; they recalculate from the library when build-ups move in (v5.1).
+- Code.gs v5.0.0: nightly backup of the rate library into a Google Sheet "ARZA Pricing Backup" (run setPricingBackup() once).
+
 ## v4.9.0 — 12 Dec 2026
 
 - Tendered projects and term contracts are now apart. Term contracts (the MOE FM contract and future ones) no longer count in the dashboard Tenders row (Won, Win rate), in Won projects: contract vs as-built, in the Tenders page KPIs and type cards, in Reports › Tender reports or in QS Performance. The tender register hides them unless the type filter is set to Term contract.

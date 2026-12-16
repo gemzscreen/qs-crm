@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-zG85jzBiI1qDQtZy9ru2SmCwHVq2AfTm2Tx8EGBKtHo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://script.google.com https://script.googleusercontent.com https://dns.google https://cloudflare-dns.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:; upgrade-insecure-requests">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="ARZA rate library: resource prices, supplier quotes and suppliers.">
+<style id="ajk">html{display:none!important}</style>
+<script>/* v4.1.1: show the page only when it is not framed by another site (clickjacking) */if(window.self===window.top){var a=document.getElementById('ajk');if(a)a.parentNode.removeChild(a);}else{try{window.top.location.replace(window.location.href);}catch(e){}}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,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">
+<meta name="robots" content="noindex, nofollow">
+<title>ARZA Rate Library</title>
+<style>
+:root{--ink:#1b2130;--ink2:#4a5468;--line:#d9dde7;--bg:#f4f5f9;--card:#fff;--pri:#2b2d9a;--ok:#1e7a4c;--okbg:#e4f3ea;--bad:#a8322d;--badbg:#f8e5e3;--warn:#8a5a00;--warnbg:#fdf1d8}
+*{box-sizing:border-box}
+body{margin:0;font:14.5px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+body.noscroll{overflow:hidden}
+header{background:var(--pri);color:#fff;padding:12px 18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header b{font-size:17px;letter-spacing:.3px}
+header .who{font-size:12.5px;opacity:.9;margin-left:auto}
+header a,header button{color:#fff;background:transparent;border:1px solid rgba(255,255,255,.5);border-radius:7px;padding:5px 10px;font:inherit;font-size:13px;cursor:pointer;text-decoration:none}
+main,#tabs{max-width:1240px;margin:0 auto;padding:12px 16px}
+#tabs{display:flex;gap:6px;flex-wrap:wrap;padding-bottom:0}
+#tabs button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer}
+#tabs button.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.card,.card2{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+.card2{background:#fafbfe}
+.login{max-width:400px;margin:40px auto}
+h2{font-size:17px;margin:0 0 10px}h3{font-size:14.5px;margin:16px 0 8px}
+.note{border-radius:8px;padding:10px 12px;font-size:13.5px;margin:10px 0}
+.note:empty{display:none}
+.note.ok{background:var(--okbg);color:var(--ok)}.note.bad{background:var(--badbg);color:var(--bad)}.note.w{background:var(--warnbg)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.tile{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+.tile b{display:block;font-size:20px}.tile span{font-size:12px;color:var(--ink2)}
+.tile.ok b{color:var(--ok)}.tile.amb b{color:var(--warn)}.tile.red b{color:var(--bad)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.bar input[type=search]{flex:1 1 260px;min-width:0}
+.bar select{flex:0 1 180px;min-width:0}
+input,select,textarea{font:inherit;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink)}
+.bar input,.bar select{width:auto}
+input:focus,select:focus{outline:2px solid #c9cbf6;border-color:var(--pri)}
+input.p{text-align:right}
+label{display:block;font-size:12.5px;color:var(--ink2);margin-bottom:4px}
+label.chk{display:flex;gap:6px;align-items:center;font-size:13.5px;color:var(--ink);margin:6px 0}
+label.chk input{width:auto}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.grid>div{min-width:0}.full{grid-column:1/-1}
+.btn{font:inherit;border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer}
+.btn.pri{background:var(--pri);color:#fff;border-color:var(--pri)}
+.btn:disabled{opacity:.5;cursor:default}
+.tbl{overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:10px}
+table{width:100%;border-collapse:collapse}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.3px;color:var(--ink2);text-align:left;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap;background:#fafbfe;position:sticky;top:0}
+td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.r{text-align:right}
+tr.click{cursor:pointer}tr.click:hover td{background:#f3f4fc}
+.s{font-size:12.5px;color:var(--ink2)}
+table.mini{width:auto;margin:8px 0}table.mini td{padding:4px 10px}
+table.lp td{font-size:12px;white-space:nowrap}
+.b{display:inline-block;font-size:11px;border-radius:9px;padding:1px 7px;font-weight:600;white-space:nowrap}
+.b.red{background:var(--badbg);color:var(--bad)}.b.amb{background:var(--warnbg);color:var(--warn)}.b.grey{background:#eceef4;color:var(--ink2)}.b.ok{background:var(--okbg);color:var(--ok)}
+.c{display:inline-block;width:22px;text-align:center;border-radius:5px;font-weight:700;font-size:12px}
+.cA{background:var(--okbg);color:var(--ok)}.cB{background:#e6e8fb;color:var(--pri)}.cC{background:var(--warnbg);color:var(--warn)}
+.kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 16px;margin-bottom:10px}
+.kv>div{min-width:0;overflow-wrap:anywhere}.kv span{display:block;font-size:11.5px;color:var(--ink2)}
+#dlg{position:fixed;inset:0;background:rgba(20,24,40,.45);z-index:20;overflow-y:auto;padding:24px 12px}
+#dlg>div{max-width:980px;margin:0 auto;background:#fff;border-radius:12px;padding:18px;position:relative}
+#dlgX{position:absolute;right:12px;top:10px;font-size:20px;border:0;background:none;cursor:pointer;color:var(--ink2)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1b2130;color:#fff;padding:10px 16px;border-radius:9px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:30;max-width:92vw}
+.toast.show{opacity:1}.toast.bad{background:var(--bad)}
+[hidden]{display:none!important}
+@media (max-width:720px){
+  .grid,.kv{grid-template-columns:minmax(0,1fr)}
+  .tbl{border:0;background:transparent}
+  .tbl table:not(.lp) thead{display:none}
+  .tbl table:not(.lp) tr{display:block;background:#fff;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;padding:6px 8px}
+  .tbl table:not(.lp) td{display:flex;flex-wrap:wrap;gap:0 10px;border:0;padding:3px 0;text-align:left}
+  .tbl table:not(.lp) td .s{flex:0 0 100%;padding-left:118px}
+  .tbl table:not(.lp) td::before{content:attr(data-l);flex:0 0 108px;font-size:11.5px;color:var(--ink2)}
+  header .who{margin-left:0;width:100%}
+}
+</style>
+</head>
+<body>
+<header><b>ARZA Rate Library</b><span class="who" id="who"></span><a href="index.html" id="toCrm" hidden>QS CRM</a><button id="btnOut" type="button">Sign out</button></header>
+<section id="login" class="login card" hidden>
+  <h2>Sign in</h2>
+  <p class="s">Use your QS CRM email and password. Ask the admin for an account.</p>
+  <form id="lgForm"><label for="lgEmail">Email</label><input id="lgEmail" type="email" autocomplete="username" required>
+  <label for="lgPass" style="margin-top:10px">Password</label><input id="lgPass" type="password" autocomplete="current-password" required>
+  <p><button class="btn pri" id="lgBtn" type="submit">Sign in</button></p><div id="lgMsg" class="note"></div></form>
+</section>
+<div id="app" hidden>
+  <nav id="tabs"><button type="button" data-t="res" class="on">Resources</button><button type="button" data-t="quo">Quotes</button><button type="button" data-t="sup">Suppliers</button>
+    <button type="button" data-t="sor">ARZA SOR</button><button type="button" data-t="log">Price log</button><button type="button" data-t="imp" data-w hidden>Load</button></nav>
+  <main id="main"></main>
+</div>
+<div id="dlg" hidden><div><button id="dlgX" type="button" aria-label="Close">×</button><div id="dlgBody"></div></div></div>
+<div id="toast" class="toast" role="status"></div>
+<script src="vendor/supabase-js-2.119.0.js"></script>
+<script src="config.js"></script>
+<script src="src/pricing-read.js"></script>
+<script src="pricing.js"></script>
+</body>
+</html>
