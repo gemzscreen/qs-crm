@@ -2,6 +2,16 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.1.0 — 16 Dec 2026
+
+- Rate library › Build-ups (v5.1): the masterlist rate analyses now live in the database and recalculate. Each build-up = resource lines x Qty / unit (a number or a formula over the Outputs keys) + overhead + profit = the all-in rate; a line can use another build-up (its direct cost used). A sub-contract quote per unit replaces the build-up when given.
+- Adopting a price, changing an Outputs key, a Labour & Plant input or the library mark-up recalculates every rate that uses it, and ARZA SOR follows (net cost = direct cost used, all-in = with mark-up). A rate that moves more than 15% from the last checked rate is flagged on Build-ups and in the QS CRM bell until QS marks it checked.
+- New tabs: Outputs (production and consumption keys, formulas allowed), Labour & Plant (working time, on-costs, fuel; man-day, site staff and plant rates worked out; L and P rates set the price of the resource with the same code) and Past tenders. Mark-up: library default overhead and profit (from the Settings tab), with an own overhead or profit per build-up.
+- Past tenders: load each priced workbook (Rate Analysis sheet; FM OCCM files: the FMOCCM sheet) from the tender folder. Items are reference only (Conf. C, dated by the tender) and searchable; Promote turns one into a library build-up. A workbook written by a script must be opened and saved in Excel first.
+- Load masterlist v4 now also reads Build-ups, Outputs, Labour & Plant and Settings (with their formulas) and reports how many build-up rates the library reproduces to the cent. Pricing viewers see the full build-ups (read only).
+- Database update (runs on merge): pricing.outputs, bu, bu_lines, lp_params, lp_items, past; crm_prxl (safe formula evaluator), crm_prcalc, crm_prbus, crm_prbu, crm_prpast, crm_pralerts, crm_prbusave, crm_proutput, crm_prlpsave, crm_prsettings, crm_prack, crm_prrecalc, crm_prpastload, crm_prpromote; crm_primport, crm_pradopt, crm_prresource, crm_prbackup changed.
+- Code.gs CHANGED (v5.1.0): the nightly backup also writes Build-ups, Outputs, Labour & Plant (inputs and rates), Past tenders and Settings. Paste the new Code.gs, save, Deploy › Manage deployments › Edit › New version. setPricingBackup() need not be run again.
+
 ## v5.0.0 — 16 Dec 2026
 
 - Rate library (v5.0): the pricing masterlist moves from the Google Sheet into its own area of the database (schema "pricing"), with its own page pricing.html (Pricing › Rate library). Same sign-in as QS CRM.

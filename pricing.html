@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-zG85jzBiI1qDQtZy9ru2SmCwHVq2AfTm2Tx8EGBKtHo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://script.google.com https://script.googleusercontent.com https://dns.google https://cloudflare-dns.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:; upgrade-insecure-requests">
 <meta name="referrer" content="no-referrer">
-<meta name="description" content="ARZA rate library: resource prices, supplier quotes and suppliers.">
+<meta name="description" content="ARZA rate library: resource prices, build-ups, supplier quotes and suppliers.">
 <style id="ajk">html{display:none!important}</style>
 <script>/* v4.1.1: show the page only when it is not framed by another site (clickjacking) */if(window.self===window.top){var a=document.getElementById('ajk');if(a)a.parentNode.removeChild(a);}else{try{window.top.location.replace(window.location.href);}catch(e){}}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -59,6 +59,11 @@ tr.click{cursor:pointer}tr.click:hover td{background:#f3f4fc}
 .s{font-size:12.5px;color:var(--ink2)}
 table.mini{width:auto;margin:8px 0}table.mini td{padding:4px 10px}
 table.lp td{font-size:12px;white-space:nowrap}
+table.ed td{padding:4px 3px;vertical-align:middle}table.ed input,table.ed select{padding:5px 6px;font-size:13px}
+table.ed td.n{width:28px;color:var(--ink2);font-size:12px}table.ed .x{border:0;background:none;color:var(--bad);font-size:18px;cursor:pointer;padding:0 4px}
+tr.tot td{font-weight:600;background:#fafbfe}tr.all td{font-weight:700;background:#eef0fc}
+.e{color:var(--bad);font-size:12px}.f{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:var(--ink2);overflow-wrap:anywhere}
+.pill{display:inline-flex;gap:6px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px}
 .b{display:inline-block;font-size:11px;border-radius:9px;padding:1px 7px;font-weight:600;white-space:nowrap}
 .b.red{background:var(--badbg);color:var(--bad)}.b.amb{background:var(--warnbg);color:var(--warn)}.b.grey{background:#eceef4;color:var(--ink2)}.b.ok{background:var(--okbg);color:var(--ok)}
 .c{display:inline-block;width:22px;text-align:center;border-radius:5px;font-weight:700;font-size:12px}
@@ -93,8 +98,9 @@ table.lp td{font-size:12px;white-space:nowrap}
   <p><button class="btn pri" id="lgBtn" type="submit">Sign in</button></p><div id="lgMsg" class="note"></div></form>
 </section>
 <div id="app" hidden>
-  <nav id="tabs"><button type="button" data-t="res" class="on">Resources</button><button type="button" data-t="quo">Quotes</button><button type="button" data-t="sup">Suppliers</button>
-    <button type="button" data-t="sor">ARZA SOR</button><button type="button" data-t="log">Price log</button><button type="button" data-t="imp" data-w hidden>Load</button></nav>
+  <nav id="tabs"><button type="button" data-t="res" class="on">Resources</button><button type="button" data-t="bu">Build-ups</button><button type="button" data-t="sor">ARZA SOR</button>
+    <button type="button" data-t="out">Outputs</button><button type="button" data-t="lp">Labour &amp; Plant</button><button type="button" data-t="past">Past tenders</button>
+    <button type="button" data-t="quo">Quotes</button><button type="button" data-t="sup">Suppliers</button><button type="button" data-t="log">Price log</button><button type="button" data-t="imp" data-w hidden>Load</button></nav>
   <main id="main"></main>
 </div>
 <div id="dlg" hidden><div><button id="dlgX" type="button" aria-label="Close">×</button><div id="dlgBody"></div></div></div>

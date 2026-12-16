@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.0.0
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.1.0
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -28,9 +28,8 @@ alter table public.profiles add column if not exists designation text default ''
 alter table public.profiles add column if not exists phone text default '';
 -- v3.2.2: profile picture - a small image (the app shrinks it to 160 x 160) kept as a data: URL
 alter table public.profiles add column if not exists avatar text default '';
--- v4.0.0: new role proc (Procurement - RFQ tab only)
-alter table public.profiles drop constraint if exists profiles_role_check;
-alter table public.profiles add constraint profiles_role_check check (role in ('admin', 'qs', 'pm', 'site', 'viewer', 'proc'));
+-- v4.0.0: new role proc (Procurement - RFQ tab only). v5.1.0: the v4.0.0 check (without prv) is no longer added first: re-running the
+-- file after a Pricing viewer exists failed there.
 -- v5.0.0: new role prv (Pricing viewer - the rate library page only, read-only)
 alter table public.profiles drop constraint if exists profiles_role_check;
 alter table public.profiles add constraint profiles_role_check check (role in ('admin', 'qs', 'pm', 'site', 'viewer', 'proc', 'prv'));
@@ -7646,6 +7645,7 @@ end $$;
    resources/suppliers/quotes/sor/log rows = {key fields..., data:{header: value}}; lp = [[cell, ...], ...]. A second load needs replace = true. */
 create or replace function public.crm_primport(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
 declare me profiles := crm_needs('pricing', 'write'); t jsonb := coalesce(p -> 'tabs', '{}'); bad text; n_r int; n_s int; n_q int; n_o int; n_l int; n_p int;
+  n_b int := 0; n_bl int := 0; n_k int := 0; n_lp int := 0; calc jsonb; chk jsonb;
 begin
   if jsonb_typeof(t -> 'resources') is distinct from 'array' or jsonb_array_length(t -> 'resources') = 0 then raise exception 'No Resources rows in the file'; end if;
   if exists (select 1 from pricing.resources) and not coalesce((p ->> 'replace')::boolean, false) then
@@ -7665,6 +7665,12 @@ begin
 
   delete from pricing.resources where true; delete from pricing.suppliers where true; delete from pricing.quotes where true;
   delete from pricing.sor where true; delete from pricing.lp where true;
+  -- v5.1.0: build-ups, Outputs, Labour & Plant and the settings come with the same file (an older file without them leaves them empty)
+  select x ->> 'code' into bad from jsonb_array_elements(coalesce(t -> 'bu', '[]')) x group by x ->> 'code' having count(*) > 1 limit 1;
+  if found then raise exception 'Build-up code % is used twice on Build-ups', bad; end if;
+  select x ->> 'key' into bad from jsonb_array_elements(coalesce(t -> 'outputs', '[]')) x group by x ->> 'key' having count(*) > 1 limit 1;
+  if found then raise exception 'Outputs key % is used twice', bad; end if;
+  delete from pricing.bu where true; delete from pricing.outputs where true; delete from pricing.lp_params where true; delete from pricing.lp_items where true;
   insert into pricing.resources (code, grp, name, unit, price, conf, price_date, source, sort, data, updated_by)
   select btrim(x ->> 'code'), coalesce(x ->> 'grp', ''), coalesce(x ->> 'name', ''), coalesce(x ->> 'unit', ''), crm_prnum(x -> 'price'),
     case when upper(btrim(coalesce(x ->> 'conf', ''))) in ('A', 'B', 'C') then upper(btrim(x ->> 'conf')) else 'C' end,
@@ -7691,6 +7697,51 @@ begin
   get diagnostics n_o = row_count;
   insert into pricing.lp (row_no, cells) select o::int, x from jsonb_array_elements(coalesce(t -> 'lp', '[]')) with ordinality e(x, o);
   get diagnostics n_p = row_count;
+  insert into pricing.outputs (key, grp, parameter, unit, expr, used_in, note, sort, updated_by)
+  select upper(btrim(x ->> 'key')), coalesce(x ->> 'grp', ''), coalesce(x ->> 'parameter', ''), coalesce(x ->> 'unit', ''), coalesce(x ->> 'expr', ''),
+    coalesce(x ->> 'used_in', ''), coalesce(x ->> 'note', ''), o::int, crm_prme()
+  from jsonb_array_elements(coalesce(t -> 'outputs', '[]')) with ordinality e(x, o) where btrim(coalesce(x ->> 'key', '')) <> '';
+  get diagnostics n_k = row_count;
+  insert into pricing.bu (code, trade, description, unit, source, subcon, oh, pr, sort, data, updated_by)
+  select upper(btrim(x ->> 'code')), coalesce(x ->> 'trade', ''), coalesce(x ->> 'description', ''), coalesce(x ->> 'unit', ''), coalesce(x ->> 'source', ''),
+    coalesce(crm_prnum(x -> 'subcon'), 0), crm_prnum(x -> 'oh'), crm_prnum(x -> 'pr'), o::int,
+    jsonb_build_object('v4_rate', crm_prnum(x -> 'rate'), 'v4_used', crm_prnum(x -> 'used')), crm_prme()
+  from jsonb_array_elements(coalesce(t -> 'bu', '[]')) with ordinality e(x, o) where btrim(coalesce(x ->> 'code', '')) <> '';
+  get diagnostics n_b = row_count;
+  insert into pricing.bu_lines (code, line_no, res, kind, description, qty_expr, qty, unit, fixed_price, basis)
+  select upper(btrim(x ->> 'code')), o::int, upper(btrim(coalesce(l ->> 'res', ''))), coalesce(l ->> 'kind', ''), coalesce(l ->> 'description', ''),
+    coalesce(l ->> 'qty_expr', ''), crm_prnum(l -> 'qty'), coalesce(l ->> 'unit', ''), crm_prnum(l -> 'price'), coalesce(l ->> 'basis', '')
+  from jsonb_array_elements(coalesce(t -> 'bu', '[]')) x, jsonb_array_elements(coalesce(x -> 'lines', '[]')) with ordinality e(l, o)
+  where btrim(coalesce(x ->> 'code', '')) <> '';
+  get diagnostics n_bl = row_count;
+  -- a line price is fixed only when its code is not a resource or a build-up (the library price is used otherwise)
+  update pricing.bu_lines l set fixed_price = null where exists (select 1 from pricing.resources r where r.code = l.res) or exists (select 1 from pricing.bu b where b.code = l.res);
+  insert into pricing.lp_params (key, section, label, unit, value, basis, sort)
+  select upper(btrim(x ->> 'key')), coalesce(x ->> 'section', ''), coalesce(x ->> 'label', ''), coalesce(x ->> 'unit', ''), crm_prnum(x -> 'value'),
+    coalesce(x ->> 'basis', ''), o::int
+  from jsonb_array_elements(coalesce(t -> 'lp_params', '[]')) with ordinality e(x, o) where btrim(coalesce(x ->> 'key', '')) <> ''
+  on conflict (key) do nothing;
+  insert into pricing.lp_items (code, kind, name, a, b, c, fuel, litres, wear, basis, data, sort)
+  select upper(btrim(x ->> 'code')), x ->> 'kind', coalesce(x ->> 'name', ''), crm_prnum(x -> 'a'), crm_prnum(x -> 'b'), crm_prnum(x -> 'c'),
+    upper(coalesce(x ->> 'fuel', '')), crm_prnum(x -> 'litres'), crm_prnum(x -> 'wear'), coalesce(x ->> 'basis', ''),
+    jsonb_build_object('v4_rate', crm_prnum(x -> 'rate')), o::int
+  from jsonb_array_elements(coalesce(t -> 'lp_items', '[]')) with ordinality e(x, o) where x ->> 'kind' in ('L', 'ST', 'P') and btrim(coalesce(x ->> 'code', '')) <> ''
+  on conflict (code) do nothing;
+  get diagnostics n_lp = row_count;
+  if jsonb_typeof(t -> 'settings') = 'object' then
+    insert into pricing.meta (k, v) values ('settings', jsonb_build_object('oh', coalesce(crm_prnum(t -> 'settings' -> 'oh'), 0.05), 'pr', coalesce(crm_prnum(t -> 'settings' -> 'pr'), 0.05),
+      'price_base', coalesce(t -> 'settings' ->> 'price_base', ''))) on conflict (k) do update set v = excluded.v;
+  end if;
+  calc := crm_prcalc(false, 'load');
+  -- how well the library reproduces the sheet: rates equal to the masterlist's all-in rate (to the cent)
+  select jsonb_build_object('checked', count(*) filter (where (b.data ->> 'v4_rate') is not null),
+      'same', count(*) filter (where (b.data ->> 'v4_rate')::numeric = b.rate),
+      'differ', coalesce(jsonb_agg(jsonb_build_object('code', b.code, 'sheet', (b.data ->> 'v4_rate')::numeric, 'library', b.rate, 'err', b.err) order by b.sort)
+        filter (where (b.data ->> 'v4_rate') is not null and (b.data ->> 'v4_rate')::numeric is distinct from b.rate), '[]'),
+      'lp_checked', (select count(*) from pricing.lp_items i where (i.data ->> 'v4_rate') is not null),
+      'lp_differ', coalesce((select jsonb_agg(jsonb_build_object('code', i.code, 'sheet', (i.data ->> 'v4_rate')::numeric, 'library', i.rate))
+        from pricing.lp_items i where (i.data ->> 'v4_rate') is not null and (i.data ->> 'v4_rate')::numeric is distinct from i.rate), '[]'))
+    into chk from pricing.bu b;
   -- the masterlist Log tab: kept once (a replace load does not repeat the old lines)
   n_l := 0;
   if not exists (select 1 from pricing.log where source = 'masterlist v4 Log tab') then
@@ -7702,13 +7753,14 @@ begin
     get diagnostics n_l = row_count;
   end if;
   insert into pricing.meta (k, v) values ('import', jsonb_build_object('at', crm_ftz(now()), 'by', crm_prme(), 'file', coalesce(p ->> 'file', ''),
-    'resources', n_r, 'suppliers', n_s, 'quotes', n_q, 'sor', n_o, 'lp_rows', n_p, 'log', n_l))
+    'resources', n_r, 'suppliers', n_s, 'quotes', n_q, 'sor', n_o, 'lp_rows', n_p, 'log', n_l, 'build_ups', n_b, 'outputs', n_k, 'lp_items', n_lp, 'check', chk))
     on conflict (k) do update set v = excluded.v;
   insert into pricing.meta (k, v) values ('headers', coalesce(p -> 'headers', '{}')) on conflict (k) do update set v = excluded.v;
   perform crm_prlog('', 'Loaded from ' || coalesce(nullif(p ->> 'file', ''), 'the masterlist'), '', null, null, 'import', '',
     n_r || ' resources, ' || n_q || ' quotes, ' || n_s || ' suppliers, ' || n_o || ' ARZA SOR rates');
   perform crm_log('pricing', null, 'Rate library loaded: ' || n_r || ' resources, ' || n_q || ' quotes, ' || n_s || ' suppliers, ' || n_o || ' ARZA SOR rates');
-  return crm_out(jsonb_build_object('resources', n_r, 'suppliers', n_s, 'quotes', n_q, 'sor', n_o, 'lp_rows', n_p, 'log', n_l));
+  return crm_out(jsonb_build_object('resources', n_r, 'suppliers', n_s, 'quotes', n_q, 'sor', n_o, 'lp_rows', n_p, 'log', n_l,
+    'build_ups', n_b, 'bu_lines', n_bl, 'outputs', n_k, 'lp_items', n_lp, 'calc', calc, 'check', chk));
 end $$;
 
 /* adopt a price: p = {code, price, conf, source, quote_id, price_date, link, note}. With quote_id the quote becomes Adopted. */
@@ -7733,7 +7785,8 @@ begin
   perform crm_prlog(r.code, r.name, r.unit, r.price, round(v, 2), src, p ->> 'link', concat_ws(' · ', 'Conf. ' || c, nullif(btrim(coalesce(p ->> 'note', '')), '')));
   perform crm_log('pricing', null, r.code || ' ' || r.name || ': B$' || coalesce(crm_m(r.price), '-') || ' -> B$' || crm_m(round(v, 2)) || ' (' || src || ', Conf. ' || c || ')');
   select * into r from pricing.resources where code = r.code;
-  return crm_out(crm_prrj(r));
+  return crm_out(crm_prrj(r) || jsonb_build_object('calc', crm_prcalc(true, r.code || ' price adopted'),
+    'used_in', (select count(distinct code) from pricing.bu_lines where res = r.code)));
 end $$;
 
 /* add or change a resource's details (not its price): p = {code, new, name, unit, grp, data} */
@@ -7743,6 +7796,7 @@ begin
   if v_code !~ '^[A-Z]{1,4}-?[0-9A-Z]{1,8}$' then raise exception 'Code % is not a resource code (e.g. M213, L07, P25)', coalesce(nullif(v_code, ''), '(blank)'); end if;
   if coalesce((p ->> 'new')::boolean, false) then
     if exists (select 1 from pricing.resources where code = v_code) then raise exception 'Code % already exists', v_code; end if;
+    if exists (select 1 from pricing.bu where code = v_code) then raise exception 'Code % is a build-up', v_code; end if;
     if btrim(coalesce(p ->> 'name', '')) = '' or btrim(coalesce(p ->> 'unit', '')) = '' then raise exception 'Give the description and the unit'; end if;
     insert into pricing.resources (code, grp, name, unit, conf, sort, data, updated_by)
     values (v_code, coalesce(p ->> 'grp', ''), btrim(p ->> 'name'), btrim(p ->> 'unit'), 'C',
@@ -7831,7 +7885,19 @@ begin
     'suppliers', coalesce((select jsonb_agg(to_jsonb(s) order by s.sort, s.id) from pricing.suppliers s), '[]'),
     'sor', coalesce((select jsonb_agg(to_jsonb(s) order by s.sort, s.code) from pricing.sor s), '[]'),
     'lp', coalesce((select jsonb_agg(l.cells order by l.row_no) from pricing.lp l), '[]'),
-    'log', coalesce((select jsonb_agg(to_jsonb(l) order by l.id) from pricing.log l), '[]'));
+    'log', coalesce((select jsonb_agg(to_jsonb(l) order by l.id) from pricing.log l), '[]'),
+    -- v5.1.0
+    'settings', crm_prset(),
+    'bu', coalesce((select jsonb_agg(jsonb_build_object('code', b.code, 'trade', b.trade, 'description', b.description, 'unit', b.unit, 'source', b.source,
+        'subcon', b.subcon, 'oh', b.oh, 'pr', b.pr, 'direct', round(b.direct, 2), 'used', round(b.used, 2), 'rate', b.rate, 'err', b.err) order by b.sort, b.code) from pricing.bu b), '[]'),
+    'bu_lines', coalesce((select jsonb_agg(jsonb_build_object('code', l.code, 'line_no', l.line_no, 'res', l.res, 'kind', l.kind, 'description', l.description,
+        'qty_expr', l.qty_expr, 'qty', l.qty, 'unit', l.unit, 'price', l.price, 'amount', round(l.amount, 2), 'basis', l.basis) order by b.sort, l.code, l.line_no)
+      from pricing.bu_lines l join pricing.bu b on b.code = l.code), '[]'),
+    'outputs', coalesce((select jsonb_agg(to_jsonb(o) order by o.sort, o.key) from pricing.outputs o), '[]'),
+    'lp_params', coalesce((select jsonb_agg(to_jsonb(x) order by x.sort) from pricing.lp_params x), '[]'),
+    'lp_items', coalesce((select jsonb_agg(to_jsonb(x) - 'data' order by x.sort) from pricing.lp_items x), '[]'),
+    'past', coalesce((select jsonb_agg(jsonb_build_object('tender', a.tender, 'item', a.item, 'description', a.description, 'unit', a.unit, 'rate', a.rate,
+        'direct', a.direct, 'kind', a.kind, 'file', a.file, 'promoted_to', a.promoted_to) order by a.tender, a.sort) from pricing.past a), '[]'));
 end $$;
 
 do $$
@@ -7854,4 +7920,497 @@ begin
       execute format('grant execute on function %s to service_role', f.sig);
     end loop;
   end if;
+end $$;
+
+-- =====================================================================================================
+-- v5.1.0 — Rate library build-ups: Build-ups (resource lines x Qty/unit over the Outputs keys + overhead + profit), Outputs (named
+-- production / consumption keys), Labour & Plant (man-day and plant all-in rates feeding the L / P resources), library settings
+-- (default overhead and profit) and past tender build-ups (reference only, Conf. C). Adopting a price, changing an output, a labour or
+-- plant input or the mark-up recalculates every rate that uses it; a rate that moves more than 15% is flagged (bell) until QS checks it.
+-- =====================================================================================================
+create table if not exists pricing.outputs (
+  key text primary key, grp text not null default '', parameter text not null default '', unit text not null default '',
+  expr text not null default '', value numeric, used_in text not null default '', note text not null default '', err text not null default '',
+  sort int not null default 0, updated_at timestamptz not null default now(), updated_by text not null default ''
+);
+create table if not exists pricing.bu (
+  code text primary key, trade text not null default '', description text not null default '', unit text not null default '',
+  source text not null default '', subcon numeric not null default 0, oh numeric, pr numeric,
+  direct numeric, used numeric, oh_amt numeric, pr_amt numeric, rate numeric,
+  base_rate numeric, moved_from numeric, moved_at timestamptz, err text not null default '', sort int not null default 0, data jsonb not null default '{}',
+  updated_at timestamptz not null default now(), updated_by text not null default ''
+);
+create table if not exists pricing.bu_lines (
+  code text not null references pricing.bu (code) on delete cascade, line_no int not null, res text not null default '', kind text not null default '',
+  description text not null default '', qty_expr text not null default '', qty numeric, unit text not null default '', fixed_price numeric,
+  price numeric, amount numeric, basis text not null default '', err text not null default '', primary key (code, line_no)
+);
+create index if not exists pricing_bu_lines_res on pricing.bu_lines (res);
+create table if not exists pricing.lp_params (
+  key text primary key, section text not null default '', label text not null default '', unit text not null default '',
+  value numeric, basis text not null default '', sort int not null default 0
+);
+create table if not exists pricing.lp_items (
+  code text primary key, kind text not null check (kind in ('L', 'ST', 'P')), name text not null default '',
+  a numeric, b numeric, c numeric, fuel text not null default '', litres numeric, wear numeric, basis text not null default '',
+  rate numeric, data jsonb not null default '{}', sort int not null default 0
+);
+create table if not exists pricing.past (
+  id bigserial primary key, tender text not null default '', file text not null default '', kind text not null default 'Rate Analysis',
+  item text not null default '', description text not null default '', unit text not null default '', rate numeric, direct numeric, used numeric,
+  lines jsonb not null default '[]', data jsonb not null default '{}', sort int not null default 0,
+  loaded_at timestamptz not null default now(), loaded_by text not null default '', promoted_to text not null default ''
+);
+create index if not exists pricing_past_tender on pricing.past (tender);
+do $$ begin
+  execute 'alter table pricing.outputs enable row level security'; execute 'alter table pricing.bu enable row level security';
+  execute 'alter table pricing.bu_lines enable row level security'; execute 'alter table pricing.lp_params enable row level security';
+  execute 'alter table pricing.lp_items enable row level security'; execute 'alter table pricing.past enable row level security';
+end $$;
+revoke all on all tables in schema pricing from public, anon, authenticated;
+
+-- ---------- spreadsheet arithmetic ----------
+create or replace function pricing.xl_roundup(x numeric, n numeric default 0) returns numeric language sql immutable as
+$$ select sign(x) * ceil(abs(x) * power(10::numeric, trunc(n))) / power(10::numeric, trunc(n)) $$;
+create or replace function pricing.xl_rounddown(x numeric, n numeric default 0) returns numeric language sql immutable as
+$$ select sign(x) * floor(abs(x) * power(10::numeric, trunc(n))) / power(10::numeric, trunc(n)) $$;
+create or replace function pricing.xl_round(x numeric, n numeric default 0) returns numeric language sql immutable as
+$$ select round(x, trunc(n)::int) $$;
+create or replace function pricing.xl_pi() returns numeric language sql immutable as $$ select 3.14159265358979323846::numeric $$;
+/* evaluate a Qty/unit or Outputs expression the way the sheet does: numbers, + - * / ^ ( ), keys (Outputs names, without the k_ prefix)
+   and ROUND, ROUNDUP, ROUNDDOWN, MAX, MIN, ABS, SQRT, INT, PI(). Keys come from p_vals {KEY: number}. Anything else is refused before it
+   is run: after the keys become numbers only digits, operators, brackets, commas and the listed function names may remain. */
+create or replace function public.crm_prxl(p_expr text, p_vals jsonb) returns numeric language plpgsql stable set search_path = public as $$
+declare s text := upper(btrim(coalesce(p_expr, ''))); k text; v text; out numeric;
+begin
+  if left(s, 1) = '=' then s := btrim(substr(s, 2)); end if;
+  if s = '' then return null; end if;
+  if s ~ '^-?\d+(\.\d+)?$' then return s::numeric; end if;
+  s := regexp_replace(s, '\mK_([A-Z_][A-Z0-9_]*)', '\1', 'g');   -- the sheet's named ranges k_KEY
+  for k in select distinct m[1] from regexp_matches(s, '\m([A-Z_][A-Z0-9_]*)\M(?!\s*\()', 'g') m order by 1 loop
+    v := p_vals ->> k;
+    if v is null then raise exception 'unknown key %', k using errcode = 'P0001'; end if;
+    if v !~ '^-?\d+(\.\d+)?([eE][-+]?\d+)?$' then raise exception 'key % has no value', k using errcode = 'P0001'; end if;
+    s := regexp_replace(s, '\m' || k || '\M(?!\s*\()', '(' || v::numeric::text || ')', 'g');
+  end loop;
+  if regexp_replace(s, '\m(ROUNDUP|ROUNDDOWN|ROUND|MAX|MIN|ABS|SQRT|INT|PI)\M', '', 'g') !~ '^[0-9.+*/^(), -]*$' then
+    raise exception 'not a formula the library can work out: %', p_expr using errcode = 'P0001';
+  end if;
+  s := regexp_replace(s, '(\d+(\.\d+)?)', '\1::numeric', 'g');
+  s := regexp_replace(s, '\mROUNDUP\s*\(', 'pricing.xl_roundup(', 'g');
+  s := regexp_replace(s, '\mROUNDDOWN\s*\(', 'pricing.xl_rounddown(', 'g');
+  s := regexp_replace(s, '\mROUND\s*\(', 'pricing.xl_round(', 'g');
+  s := regexp_replace(s, '\mPI\s*\(\s*\)', 'pricing.xl_pi()', 'g');
+  s := regexp_replace(s, '\mMAX\s*\(', 'greatest(', 'g');
+  s := regexp_replace(s, '\mMIN\s*\(', 'least(', 'g');
+  s := regexp_replace(s, '\mABS\s*\(', 'abs(', 'g');
+  s := regexp_replace(s, '\mSQRT\s*\(', 'sqrt(', 'g');
+  s := regexp_replace(s, '\mINT\s*\(', 'floor(', 'g');
+  execute 'select (' || s || ')::numeric' into out;
+  return out;
+exception
+  when division_by_zero then raise exception 'division by zero in %', p_expr using errcode = 'P0001';
+  when raise_exception then raise;
+  when others then raise exception 'cannot work out %: %', p_expr, sqlerrm using errcode = 'P0001';
+end $$;
+/* library settings: default overhead and profit (fractions, 0.05 = 5%) */
+create or replace function public.crm_prset() returns jsonb language sql stable security definer set search_path = public as
+$$ select jsonb_build_object('oh', 0.05, 'pr', 0.05, 'price_base', '') || coalesce((select v from pricing.meta where k = 'settings'), '{}') $$;
+/* the Outputs keys as {KEY: value} */
+create or replace function public.crm_prvals() returns jsonb language sql stable security definer set search_path = public as
+$$ select coalesce(jsonb_object_agg(key, value) filter (where value is not null), '{}') from pricing.outputs $$;
+
+/* recalculate the library in order: Outputs (keys may use other keys) -> Labour & Plant rates -> L / P resource prices -> build-ups (a
+   line on another build-up uses its direct cost used) -> ARZA SOR (net cost = direct cost used, all-in = rate). p_log: write price-log lines
+   for L / P prices that change and flag rates that move more than 15% (an import does neither). Returns counts. */
+create or replace function public.crm_prcalc(p_log boolean default true, p_why text default '') returns jsonb language plpgsql security definer set search_path = public as $$
+declare vals jsonb := '{}'; ro record; rb record; rl record; st jsonb := crm_prset(); pend int; done_n int; n_err int := 0; n_moved int := 0; n_lp int := 0;
+  pdy numeric; phy numeric; mdh numeric; onc numeric; v numeric; e text; qv numeric; pv numeric; amt numeric; dir numeric; usd numeric; oha numeric; pra numeric; rt numeric;
+  left_codes text[]; v_fuel jsonb;
+begin
+  -- 1. Outputs: plain numbers first, then formulas until nothing more can be worked out
+  update pricing.outputs set value = case when btrim(expr) ~ '^-?\d+(\.\d+)?$' then btrim(expr)::numeric end,
+    err = case when btrim(expr) = '' then 'no value' else '' end where true;
+  vals := crm_prvals();
+  loop
+    done_n := 0;
+    for ro in select * from pricing.outputs where value is null and btrim(expr) <> '' and err = '' order by sort loop
+      begin
+        v := crm_prxl(ro.expr, vals);
+        update pricing.outputs set value = v where key = ro.key;
+        vals := vals || jsonb_build_object(ro.key, v); done_n := done_n + 1;
+      exception when others then
+        e := sqlerrm;
+        if e ~ '^unknown key ' and exists (select 1 from pricing.outputs x where x.key = substring(e from '^unknown key (\S+)') and x.value is null and x.err = '' and x.key <> ro.key) then
+          null;   -- waits for that key
+        else update pricing.outputs set err = e where key = ro.key;
+        end if;
+      end;
+    end loop;
+    exit when done_n = 0;
+  end loop;
+  update pricing.outputs set err = 'uses a key that cannot be worked out (circular?)' where value is null and err = '' and btrim(expr) <> '';
+  -- 2. Labour & Plant
+  select value into mdh from pricing.lp_params where key = 'MDH';
+  pdy := 52 * (select value from pricing.lp_params where key = 'WDW') - coalesce((select value from pricing.lp_params where key = 'PHD'), 0)
+    - coalesce((select value from pricing.lp_params where key = 'ALD'), 0) - coalesce((select value from pricing.lp_params where key = 'SKD'), 0);
+  phy := pdy * (select value from pricing.lp_params where key = 'HPD');
+  select coalesce(sum(value), 0) into onc from pricing.lp_params where section = 'B';
+  select coalesce(jsonb_object_agg(key, value), '{}') into v_fuel from pricing.lp_params where section = 'E';
+  update pricing.lp_items i set rate = case
+      when i.kind = 'L' then case when coalesce(phy, 0) > 0 then round((coalesce(i.a, 0) + coalesce(i.b, onc) + coalesce(i.c, 0)) * 12 / phy * coalesce(mdh, 8), 2) end
+      when i.kind = 'ST' then round(coalesce(i.a, 0) + coalesce(i.b, 0) + round(coalesce(i.a, 0) * coalesce(i.c, 0), 2), 2)
+      else round(coalesce(i.a, 0) + round(coalesce(i.litres, 0) * coalesce((v_fuel ->> i.fuel)::numeric, 0), 2) + coalesce(i.wear, 0), 2) end
+  where true;
+  for rl in select i.code, i.rate, x.price, x.name, x.unit from pricing.lp_items i join pricing.resources x on x.code = i.code
+           where i.kind in ('L', 'P') and i.rate is not null and x.price is distinct from i.rate loop
+    update pricing.resources set price = rl.rate, price_date = case when p_log then crm_today() else price_date end,
+      source = case when p_log then 'Labour & Plant build-up' else source end, updated_at = now(), updated_by = crm_prme() where code = rl.code;
+    if p_log then perform crm_prlog(rl.code, rl.name, rl.unit, rl.price, rl.rate, 'Labour & Plant build-up', '', nullif(p_why, '')); end if;
+    n_lp := n_lp + 1;
+  end loop;
+  -- 3. build-ups, a build-up after the build-ups its lines use
+  update pricing.bu set err = '', direct = null where true;
+  update pricing.bu_lines set err = '' where true;
+  loop
+    done_n := 0;
+    for rb in select * from pricing.bu u where u.direct is null and u.err = ''
+               and not exists (select 1 from pricing.bu_lines x join pricing.bu y on y.code = x.res where x.code = u.code and y.code <> u.code and y.direct is null)
+             order by u.sort, u.code loop
+      dir := 0; e := '';
+      for rl in select * from pricing.bu_lines where code = rb.code order by line_no loop
+        qv := rl.qty;
+        if btrim(rl.qty_expr) <> '' then
+          begin qv := crm_prxl(rl.qty_expr, vals);
+          exception when others then
+            update pricing.bu_lines set err = sqlerrm where code = rl.code and line_no = rl.line_no;
+            e := concat_ws('; ', nullif(e, ''), 'line ' || rl.line_no || ': ' || sqlerrm || ' (imported quantity kept)');
+          end;
+        end if;
+        if rl.res = rb.code then pv := null; e := concat_ws('; ', nullif(e, ''), 'line ' || rl.line_no || ' uses this build-up itself');
+        elsif exists (select 1 from pricing.bu where code = rl.res) then select used into pv from pricing.bu where code = rl.res;
+        elsif exists (select 1 from pricing.resources where code = rl.res) then
+          select price into pv from pricing.resources where code = rl.res;
+          if pv is null then e := concat_ws('; ', nullif(e, ''), 'line ' || rl.line_no || ': ' || rl.res || ' has no price'); end if;
+        else pv := rl.fixed_price;
+          if rl.res <> '' and pv is null then e := concat_ws('; ', nullif(e, ''), 'line ' || rl.line_no || ': ' || rl.res || ' is not in the library'); end if;
+        end if;
+        amt := coalesce(qv, 0) * coalesce(pv, 0);
+        update pricing.bu_lines set qty = qv, price = pv, amount = amt where code = rl.code and line_no = rl.line_no;
+        dir := dir + amt;
+      end loop;
+      usd := case when coalesce(rb.subcon, 0) > 0 then rb.subcon else dir end;
+      oha := usd * coalesce(rb.oh, (st ->> 'oh')::numeric);
+      pra := (usd + oha) * coalesce(rb.pr, (st ->> 'pr')::numeric);
+      rt := round(usd + oha + pra, 2);
+      update pricing.bu set direct = dir, used = usd, oh_amt = oha, pr_amt = pra, rate = rt, err = e,
+        base_rate = case when not p_log or rb.base_rate is null then rt else rb.base_rate end,
+        moved_from = case when p_log and coalesce(rb.base_rate, 0) > 0 and abs(rt / rb.base_rate - 1) > 0.15 then rb.base_rate end,
+        moved_at = case when p_log and coalesce(rb.base_rate, 0) > 0 and abs(rt / rb.base_rate - 1) > 0.15 then coalesce(rb.moved_at, now()) end
+      where code = rb.code;
+      done_n := done_n + 1;
+    end loop;
+    exit when done_n = 0;
+  end loop;
+  select array_agg(code order by code) into left_codes from pricing.bu where direct is null and err = '';
+  if left_codes is not null then
+    update pricing.bu set err = 'circular: its lines use each other (' || array_to_string(left_codes, ', ') || ')', rate = null where code = any (left_codes);
+  end if;
+  -- 4. ARZA SOR follows the build-ups
+  update pricing.sor s set net_cost = round(bb.used, 2), all_in = bb.rate from pricing.bu bb
+  where bb.code = s.code and (s.net_cost is distinct from round(bb.used, 2) or s.all_in is distinct from bb.rate);
+  select count(*) into n_err from pricing.bu where err <> '';
+  select count(*) into n_moved from pricing.bu where moved_from is not null;
+  insert into pricing.meta (k, v) values ('calc', jsonb_build_object('at', crm_ftz(now()), 'why', p_why, 'errors', n_err, 'moved', n_moved,
+    'output_errors', (select count(*) from pricing.outputs where err <> ''))) on conflict (k) do update set v = excluded.v;
+  return jsonb_build_object('build_ups', (select count(*) from pricing.bu), 'errors', n_err, 'moved', n_moved, 'lp_prices', n_lp,
+    'output_errors', (select count(*) from pricing.outputs where err <> ''));
+end $$;
+
+-- ---------- v5.1 API: read ----------
+create or replace function public.crm_prbuj(b pricing.bu) returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('code', b.code, 'trade', b.trade, 'description', b.description, 'unit', b.unit, 'source', b.source,
+    'subcon', b.subcon, 'oh', b.oh, 'pr', b.pr, 'direct', round(b.direct, 2), 'used', round(b.used, 2), 'oh_amt', round(b.oh_amt, 2), 'pr_amt', round(b.pr_amt, 2),
+    'rate', b.rate, 'base_rate', b.base_rate, 'moved_from', b.moved_from, 'moved_at', crm_ftz(b.moved_at), 'err', b.err,
+    'lines', (select count(*) from pricing.bu_lines l where l.code = b.code),
+    'weak', (select count(*) from pricing.bu_lines l join pricing.resources r on r.code = l.res where l.code = b.code
+             and (r.price is null or crm_prage(r.price_date) = 'red' or r.conf = 'C')),
+    'updated_at', crm_ftz(b.updated_at), 'updated_by', b.updated_by)
+$$;
+/* the build-ups list, outputs, Labour & Plant and the settings for the rate library page */
+create or replace function public.crm_prbus(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  perform crm_needs('pricing', 'read');
+  return jsonb_build_object('bu', coalesce((select jsonb_agg(crm_prbuj(b) order by b.sort, b.code) from pricing.bu b), '[]'),
+    'outputs', coalesce((select jsonb_agg(to_jsonb(o) - 'updated_at' || jsonb_build_object('updated_at', crm_ftz(o.updated_at)) order by o.sort, o.key) from pricing.outputs o), '[]'),
+    'lp_params', coalesce((select jsonb_agg(to_jsonb(x) order by x.sort, x.key) from pricing.lp_params x), '[]'),
+    'lp_items', coalesce((select jsonb_agg(to_jsonb(x) order by x.sort, x.code) from pricing.lp_items x), '[]'),
+    'lp_calc', (select jsonb_build_object('pdy', 52 * max(value) filter (where key = 'WDW') - coalesce(max(value) filter (where key = 'PHD'), 0)
+        - coalesce(max(value) filter (where key = 'ALD'), 0) - coalesce(max(value) filter (where key = 'SKD'), 0),
+        'hpd', max(value) filter (where key = 'HPD'), 'mdh', max(value) filter (where key = 'MDH'),
+        'oncost', coalesce(sum(value) filter (where section = 'B'), 0)) from pricing.lp_params),
+    'settings', crm_prset(), 'calc', (select v from pricing.meta where k = 'calc'));
+end $$;
+/* one build-up with its lines (resource details, price age), where it is used and its price log */
+create or replace function public.crm_prbu(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare b pricing.bu;
+begin
+  perform crm_needs('pricing', 'read');
+  select * into b from pricing.bu where code = upper(btrim(coalesce(p ->> 'code', '')));
+  if not found then raise exception 'Build-up % not found', coalesce(p ->> 'code', '(blank)'); end if;
+  return jsonb_build_object('bu', crm_prbuj(b), 'settings', crm_prset(),
+    'lines', coalesce((select jsonb_agg(jsonb_build_object('line_no', l.line_no, 'res', l.res, 'kind', l.kind, 'description', l.description,
+        'qty_expr', l.qty_expr, 'qty', l.qty, 'unit', l.unit, 'fixed_price', l.fixed_price, 'price', l.price, 'amount', round(l.amount, 2), 'basis', l.basis, 'err', l.err,
+        'src', case when y.code is not null then 'build-up' when r.code is not null then 'resource' when l.res = '' then 'fixed' else 'fixed' end,
+        'name', coalesce(y.description, r.name), 'conf', case when r.code is null then null when crm_prage(r.price_date) = 'red' then 'C' else r.conf end,
+        'age', case when r.code is not null then crm_prage(r.price_date) end, 'price_date', r.price_date) order by l.line_no)
+      from pricing.bu_lines l left join pricing.resources r on r.code = l.res left join pricing.bu y on y.code = l.res where l.code = b.code), '[]'),
+    'used_in', coalesce((select jsonb_agg(distinct l.code) from pricing.bu_lines l where l.res = b.code and l.code <> b.code), '[]'),
+    'sor', (select to_jsonb(s) from pricing.sor s where s.code = b.code),
+    'log', coalesce((select jsonb_agg(to_jsonb(l) - 'data' order by l.id desc) from (select * from pricing.log where code = b.code order by id desc limit 50) l), '[]'));
+end $$;
+/* past tender build-ups: the loaded tenders, and the items of one tender or those matching a search (200 at most) */
+create or replace function public.crm_prpast(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare t text := btrim(coalesce(p ->> 'tender', '')); w text[] := regexp_split_to_array(lower(btrim(coalesce(p ->> 'q', ''))), '\s+');
+begin
+  perform crm_needs('pricing', 'read');
+  if w = array[''] then w := array[]::text[]; end if;
+  return jsonb_build_object(
+    'tenders', coalesce((select jsonb_agg(x order by x ->> 'tender') from (select jsonb_build_object('tender', tender, 'file', max(file), 'kind', max(kind), 'items', count(*),
+        'promoted', count(*) filter (where promoted_to <> ''), 'loaded_at', crm_ftz(max(loaded_at)), 'loaded_by', max(loaded_by)) x from pricing.past group by tender) q), '[]'),
+    'items', case when t = '' and cardinality(w) = 0 then '[]'::jsonb else coalesce((select jsonb_agg(to_jsonb(x) - 'loaded_at' order by x.tender, x.sort) from (
+        select * from pricing.past a where (t = '' or a.tender = t)
+          and (cardinality(w) = 0 or (select bool_and(strpos(lower(a.tender || ' ' || a.item || ' ' || a.description || ' ' || a.lines::text), x) > 0) from unnest(w) x))
+        order by a.tender, a.sort limit 200) x), '[]') end);
+end $$;
+/* for the QS CRM bell (writers): rates moved > 15% not checked yet, build-ups with errors */
+create or replace function public.crm_pralerts(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  perform crm_needs('pricing', 'write');
+  return jsonb_build_object('moved', (select count(*) from pricing.bu where moved_from is not null),
+    'errors', (select count(*) from pricing.bu where err <> ''), 'output_errors', (select count(*) from pricing.outputs where err <> ''),
+    'first_moved', (select code from pricing.bu where moved_from is not null order by moved_at, code limit 1));
+end $$;
+
+-- ---------- v5.1 API: write (QS / admin) ----------
+/* add / change / delete a build-up. p = {code, new, delete, trade, description, unit, source, subcon, oh, pr (fractions or blank = default),
+   lines: [{res, kind, description, qty_expr, unit, fixed_price, basis}]}. Every Qty/unit must work out with the Outputs keys; every line code
+   must be a resource, another build-up or carry a fixed price. A new build-up also gets its ARZA SOR row. */
+create or replace function public.crm_prbusave(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare me profiles := crm_needs('pricing', 'write'); v_code text := upper(btrim(coalesce(p ->> 'code', ''))); b pricing.bu; old_rate numeric; x jsonb; i int := 0;
+  vals jsonb := crm_prvals(); v_res text; ex text; fp numeric; calc jsonb; isnew boolean := coalesce((p ->> 'new')::boolean, false);
+begin
+  if v_code !~ '^[A-Z]{2,4}-[0-9A-Z]{1,6}$' then raise exception 'Code % is not a build-up code (e.g. TI-012, SUB-X2)', coalesce(nullif(v_code, ''), '(blank)'); end if;
+  select * into b from pricing.bu where code = v_code;
+  if coalesce((p ->> 'delete')::boolean, false) then
+    if not found then raise exception 'Build-up % not found', v_code; end if;
+    if exists (select 1 from pricing.bu_lines where res = v_code and code <> v_code) then
+      raise exception '% is used in %: change those first', v_code, (select string_agg(distinct code, ', ') from pricing.bu_lines where res = v_code and code <> v_code);
+    end if;
+    delete from pricing.bu where code = v_code;
+    delete from pricing.sor where code = v_code;
+    perform crm_prlog(v_code, b.description, b.unit, b.rate, null, 'build-up deleted', '', '');
+    perform crm_log('pricing', null, 'Build-up ' || v_code || ' deleted');
+    return crm_out(jsonb_build_object('deleted', v_code));
+  end if;
+  if isnew and found then raise exception 'Build-up % already exists', v_code; end if;
+  if not isnew and not found then raise exception 'Build-up % not found', v_code; end if;
+  if isnew and exists (select 1 from pricing.resources where code = v_code) then raise exception '% is a resource code', v_code; end if;
+  if btrim(coalesce(p ->> 'description', '')) = '' or btrim(coalesce(p ->> 'unit', '')) = '' then raise exception 'Give the description and the unit'; end if;
+  if jsonb_typeof(p -> 'lines') is distinct from 'array' or jsonb_array_length(p -> 'lines') = 0 then raise exception 'Add at least one line'; end if;
+  if crm_prnum(p -> 'subcon') < 0 or crm_prnum(p -> 'oh') not between 0 and 1 or crm_prnum(p -> 'pr') not between 0 and 1 then
+    raise exception 'Overhead and profit are fractions between 0 and 1 (0.05 = 5%%); the sub-contract quote cannot be negative';
+  end if;
+  for x in select * from jsonb_array_elements(p -> 'lines') loop
+    i := i + 1; v_res := upper(btrim(coalesce(x ->> 'res', ''))); ex := btrim(coalesce(x ->> 'qty_expr', '')); fp := crm_prnum(x -> 'fixed_price');
+    if ex = '' then raise exception 'Line %: enter the quantity per unit (a number or a formula over the Outputs keys)', i; end if;
+    begin perform crm_prxl(ex, vals);
+    exception when others then raise exception 'Line %: %', i, sqlerrm;
+    end;
+    if v_res = v_code then raise exception 'Line %: a build-up cannot use itself', i; end if;
+    if v_res <> '' and not exists (select 1 from pricing.resources where code = v_res) and not exists (select 1 from pricing.bu where code = v_res) and fp is null then
+      raise exception 'Line %: % is not a resource or a build-up (give a fixed price for a one-off item)', i, v_res;
+    end if;
+    if v_res = '' and fp is null then raise exception 'Line %: give a code or a fixed price', i; end if;
+  end loop;
+  old_rate := b.rate;
+  if isnew then
+    insert into pricing.bu (code, sort) values (v_code, coalesce((select max(sort) from pricing.bu), 0) + 1);
+  end if;
+  update pricing.bu set trade = btrim(coalesce(p ->> 'trade', '')), description = btrim(p ->> 'description'), unit = btrim(p ->> 'unit'),
+    source = btrim(coalesce(p ->> 'source', '')), subcon = coalesce(crm_prnum(p -> 'subcon'), 0), oh = crm_prnum(p -> 'oh'), pr = crm_prnum(p -> 'pr'),
+    base_rate = null, moved_from = null, moved_at = null, updated_at = now(), updated_by = crm_prme() where code = v_code;
+  delete from pricing.bu_lines where code = v_code;
+  insert into pricing.bu_lines (code, line_no, res, kind, description, qty_expr, qty, unit, fixed_price, basis)
+  select v_code, lo::int, upper(btrim(coalesce(lx ->> 'res', ''))), btrim(coalesce(lx ->> 'kind', '')), btrim(coalesce(lx ->> 'description', '')),
+    btrim(lx ->> 'qty_expr'), null, btrim(coalesce(lx ->> 'unit', '')), crm_prnum(lx -> 'fixed_price'), btrim(coalesce(lx ->> 'basis', ''))
+  from jsonb_array_elements(p -> 'lines') with ordinality e(lx, lo);
+  if not exists (select 1 from pricing.sor where code = v_code) then
+    insert into pricing.sor (code, trade, description, unit, sort) values (v_code, btrim(coalesce(p ->> 'trade', '')), btrim(p ->> 'description'), btrim(p ->> 'unit'),
+      coalesce((select max(sort) from pricing.sor), 0) + 1);
+  else update pricing.sor set description = btrim(p ->> 'description'), unit = btrim(p ->> 'unit'), trade = coalesce(nullif(btrim(p ->> 'trade'), ''), trade) where code = v_code;
+  end if;
+  calc := crm_prcalc(true, 'build-up ' || v_code || ' saved');
+  select * into b from pricing.bu where code = v_code;
+  if b.err ~ '^circular' then raise exception '%: %', v_code, b.err; end if;
+  perform crm_prlog(v_code, b.description, b.unit, old_rate, b.rate, case when isnew then 'new build-up' else 'build-up changed' end, '', nullif(b.err, ''));
+  perform crm_log('pricing', null, 'Build-up ' || v_code || ' saved: B$' || coalesce(crm_m(old_rate), '-') || ' -> B$' || coalesce(crm_m(b.rate), '-') || ' per ' || b.unit);
+  return crm_out(crm_prbuj(b) || jsonb_build_object('calc', calc));
+end $$;
+/* add or change an Outputs key: p = {key, new, expr (number or formula), parameter, unit, grp, note, delete} */
+create or replace function public.crm_proutput(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare me profiles := crm_needs('pricing', 'write'); k text := upper(regexp_replace(btrim(coalesce(p ->> 'key', '')), '^[kK]_', '')); o pricing.outputs;
+  ex text := btrim(coalesce(p ->> 'expr', '')); calc jsonb; vals jsonb; old_v numeric;
+begin
+  if k !~ '^[A-Z_][A-Z0-9_]{0,40}$' then raise exception 'Key % is not valid: letters, digits and _ (e.g. TILE_OUT)', coalesce(nullif(k, ''), '(blank)'); end if;
+  if k in ('ROUND', 'ROUNDUP', 'ROUNDDOWN', 'MAX', 'MIN', 'ABS', 'SQRT', 'INT', 'PI') then raise exception '% is a function name', k; end if;
+  select * into o from pricing.outputs where key = k;
+  if coalesce((p ->> 'delete')::boolean, false) then
+    if not found then raise exception 'Key % not found', k; end if;
+    if exists (select 1 from pricing.bu_lines where qty_expr ~* ('\m(K_)?' || k || '\M')) or exists (select 1 from pricing.outputs where key <> k and expr ~* ('\m(K_)?' || k || '\M')) then
+      raise exception 'Key % is still used in a formula', k;
+    end if;
+    delete from pricing.outputs where key = k;
+    perform crm_prlog(k, o.parameter, o.unit, o.value, null, 'output key deleted', '', '');
+    return crm_out(jsonb_build_object('deleted', k));
+  end if;
+  if coalesce((p ->> 'new')::boolean, false) and found then raise exception 'Key % already exists', k; end if;
+  if not coalesce((p ->> 'new')::boolean, false) and not found then raise exception 'Key % not found', k; end if;
+  if ex = '' then raise exception 'Enter the value (a number or a formula over other keys)'; end if;
+  old_v := o.value; vals := crm_prvals() - k;
+  begin perform crm_prxl(ex, vals);
+  exception when others then raise exception '%', sqlerrm;
+  end;
+  insert into pricing.outputs (key, sort) values (k, coalesce((select max(sort) from pricing.outputs), 0) + 1) on conflict (key) do nothing;
+  update pricing.outputs set expr = ex, parameter = coalesce(nullif(btrim(p ->> 'parameter'), ''), parameter), unit = coalesce(p ->> 'unit', unit),
+    grp = coalesce(p ->> 'grp', grp), note = coalesce(p ->> 'note', note), updated_at = now(), updated_by = crm_prme() where key = k;
+  calc := crm_prcalc(true, 'output ' || k || ' changed');
+  select * into o from pricing.outputs where key = k;
+  if o.err <> '' then raise exception '%: %', k, o.err; end if;
+  perform crm_prlog(k, coalesce(nullif(o.parameter, ''), 'Output ' || k), o.unit, old_v, o.value, 'output key', '', 'value ' || ex);
+  return crm_out(to_jsonb(o) || jsonb_build_object('calc', calc));
+end $$;
+/* change a Labour & Plant input: p = {param: {key, value, basis}} or {item: {code, kind, name, a, b, c, fuel, litres, wear, basis, new}} */
+create or replace function public.crm_prlpsave(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare me profiles := crm_needs('pricing', 'write'); x jsonb; k text; it pricing.lp_items; prm pricing.lp_params; calc jsonb; num numeric;
+begin
+  if p ? 'param' then
+    x := p -> 'param'; k := upper(btrim(coalesce(x ->> 'key', '')));
+    select * into prm from pricing.lp_params where key = k;
+    if not found then raise exception 'Labour & Plant input % not found', k; end if;
+    num := crm_prnum(x -> 'value');
+    if num is null or num < 0 then raise exception 'Enter a value of 0 or more'; end if;
+    update pricing.lp_params set value = num, basis = coalesce(x ->> 'basis', basis) where key = k;
+    calc := crm_prcalc(true, 'Labour & Plant ' || k || ' ' || coalesce(crm_m(prm.value), '-') || ' -> ' || crm_m(num));
+    perform crm_prlog(k, prm.label, prm.unit, prm.value, num, 'Labour & Plant input', '', '');
+    return crm_out(jsonb_build_object('key', k, 'value', num, 'calc', calc));
+  end if;
+  x := coalesce(p -> 'item', '{}'); k := upper(btrim(coalesce(x ->> 'code', '')));
+  select * into it from pricing.lp_items where code = k;
+  if coalesce((x ->> 'new')::boolean, false) then
+    if found then raise exception '% already exists', k; end if;
+    if k !~ '^(L|P|ST)\d{1,3}$' then raise exception 'Code % is not a labour (L..), plant (P..) or staff (ST..) code', k; end if;
+    insert into pricing.lp_items (code, kind, name, sort) values (k, case when k ~ '^ST' then 'ST' when k ~ '^L' then 'L' else 'P' end, btrim(coalesce(x ->> 'name', '')),
+      coalesce((select max(sort) from pricing.lp_items), 0) + 1) returning * into it;
+  elsif not found then raise exception '% not found on Labour & Plant', k;
+  end if;
+  if crm_prnum(x -> 'a') < 0 or crm_prnum(x -> 'b') < 0 or crm_prnum(x -> 'c') < 0 or crm_prnum(x -> 'litres') < 0 or crm_prnum(x -> 'wear') < 0 then
+    raise exception 'Amounts cannot be negative';
+  end if;
+  if it.kind = 'P' and coalesce(x ->> 'fuel', '') not in ('', '-') and not exists (select 1 from pricing.lp_params where section = 'E' and key = upper(x ->> 'fuel')) then
+    raise exception 'Fuel % is not on the fuel list', x ->> 'fuel';
+  end if;
+  update pricing.lp_items set name = coalesce(nullif(btrim(x ->> 'name'), ''), name), a = crm_prnum(x -> 'a'),
+    b = case when x ? 'b' then crm_prnum(x -> 'b') else b end, c = case when x ? 'c' then crm_prnum(x -> 'c') else c end,
+    fuel = case when x ? 'fuel' then upper(btrim(coalesce(x ->> 'fuel', ''))) else fuel end, litres = case when x ? 'litres' then crm_prnum(x -> 'litres') else litres end,
+    wear = case when x ? 'wear' then crm_prnum(x -> 'wear') else wear end, basis = coalesce(x ->> 'basis', basis) where code = k;
+  calc := crm_prcalc(true, 'Labour & Plant ' || k || ' changed');
+  select * into it from pricing.lp_items where code = k;
+  if it.kind = 'ST' or not exists (select 1 from pricing.resources where code = k) then
+    perform crm_prlog(k, it.name, case when it.kind = 'ST' then 'month' else '' end, null, it.rate, 'Labour & Plant build-up', '', '');
+  end if;
+  return crm_out(to_jsonb(it) || jsonb_build_object('calc', calc));
+end $$;
+/* library default overhead and profit: p = {oh, pr} as fractions (0.05 = 5%) */
+create or replace function public.crm_prsettings(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare me profiles := crm_needs('pricing', 'write'); was jsonb := crm_prset(); v_oh numeric := crm_prnum(p -> 'oh'); v_pr numeric := crm_prnum(p -> 'pr'); calc jsonb;
+begin
+  if v_oh is null or v_pr is null or v_oh not between 0 and 0.5 or v_pr not between 0 and 0.5 then raise exception 'Overhead and profit are fractions from 0 to 0.5 (0.05 = 5%%)'; end if;
+  insert into pricing.meta (k, v) values ('settings', was || jsonb_build_object('oh', v_oh, 'pr', v_pr)) on conflict (k) do update set v = excluded.v;
+  calc := crm_prcalc(true, 'mark-up changed');
+  perform crm_prlog('', 'Library mark-up', '', null, null, 'settings', '', 'overhead ' || round((was ->> 'oh')::numeric * 100, 2) || '% -> ' || round(v_oh * 100, 2)
+    || '%, profit ' || round((was ->> 'pr')::numeric * 100, 2) || '% -> ' || round(v_pr * 100, 2) || '%');
+  return crm_out(crm_prset() || jsonb_build_object('calc', calc));
+end $$;
+/* QS has checked moved rates: p = {code} or {all: true}. The current rate becomes the new base for the 15% check. */
+create or replace function public.crm_prack(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare me profiles := crm_needs('pricing', 'write'); n int;
+begin
+  update pricing.bu set base_rate = rate, moved_from = null, moved_at = null
+  where moved_from is not null and (coalesce((p ->> 'all')::boolean, false) or code = upper(btrim(coalesce(p ->> 'code', ''))));
+  get diagnostics n = row_count;
+  return crm_out(jsonb_build_object('checked', n));
+end $$;
+/* recalculate on request (after a load, or to clear a stale error) */
+create or replace function public.crm_prrecalc(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare me profiles := crm_needs('pricing', 'write');
+begin
+  return crm_out(crm_prcalc(true, 'recalculated by ' || crm_prme()));
+end $$;
+/* load past build-ups of one tender (replaces that tender's earlier load): p = {tender, file, kind, rows: [{item, description, unit, rate,
+   direct, used, lines: [{res, kind, description, qty, unit, price, amount, basis}], data}]} */
+create or replace function public.crm_prpastload(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare me profiles := crm_needs('pricing', 'write'); t text := btrim(coalesce(p ->> 'tender', '')); n int; was int;
+begin
+  if t = '' then raise exception 'Give the tender (e.g. T19, FM 3)'; end if;
+  if jsonb_typeof(p -> 'rows') is distinct from 'array' or jsonb_array_length(p -> 'rows') = 0 then raise exception 'No priced items found in the file'; end if;
+  select count(*) into was from pricing.past where tender = t;
+  delete from pricing.past where tender = t;
+  insert into pricing.past (tender, file, kind, item, description, unit, rate, direct, used, lines, data, sort, loaded_by)
+  select t, coalesce(p ->> 'file', ''), coalesce(nullif(p ->> 'kind', ''), 'Rate Analysis'), coalesce(x ->> 'item', ''), coalesce(x ->> 'description', ''),
+    coalesce(x ->> 'unit', ''), crm_prnum(x -> 'rate'), crm_prnum(x -> 'direct'), crm_prnum(x -> 'used'), coalesce(x -> 'lines', '[]'), coalesce(x -> 'data', '{}'),
+    o::int, crm_prme()
+  from jsonb_array_elements(p -> 'rows') with ordinality e(x, o);
+  get diagnostics n = row_count;
+  perform crm_log('pricing', null, 'Past build-ups ' || t || ' loaded: ' || n || ' items' || case when was > 0 then ' (replaced ' || was || ')' else '' end);
+  return crm_out(jsonb_build_object('tender', t, 'items', n, 'replaced', was));
+end $$;
+/* turn a past item into a library build-up (fixed quantities, Conf. C as a past rate): p = {id, code, trade, replace} */
+create or replace function public.crm_prpromote(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare me profiles := crm_needs('pricing', 'write'); a pricing.past; v_code text := upper(btrim(coalesce(p ->> 'code', ''))); out jsonb; ln jsonb;
+begin
+  select * into a from pricing.past where id = crm_prnum(p -> 'id');
+  if not found then raise exception 'Past item not found'; end if;
+  if jsonb_array_length(a.lines) = 0 then raise exception 'This past item has no resource lines (only a rate): adopt it as a resource price instead'; end if;
+  select coalesce(jsonb_agg(jsonb_build_object('res', case when exists (select 1 from pricing.resources r where r.code = upper(l ->> 'res'))
+        or exists (select 1 from pricing.bu u where u.code = upper(l ->> 'res')) then upper(l ->> 'res') else coalesce(l ->> 'res', '') end,
+      'kind', l ->> 'kind', 'description', l ->> 'description', 'qty_expr', coalesce(l ->> 'qty', '0'), 'unit', l ->> 'unit',
+      'fixed_price', case when exists (select 1 from pricing.resources r where r.code = upper(l ->> 'res')) or exists (select 1 from pricing.bu u where u.code = upper(l ->> 'res'))
+        then null else l -> 'price' end,
+      'basis', l ->> 'basis') order by o), '[]') into ln
+  from jsonb_array_elements(a.lines) with ordinality e(l, o) where crm_prnum(l -> 'qty') is not null;
+  out := crm_prbusave(jsonb_build_object('code', v_code, 'new', not (coalesce((p ->> 'replace')::boolean, false) and exists (select 1 from pricing.bu where code = v_code)),
+    'trade', coalesce(p ->> 'trade', ''), 'description', a.description, 'unit', a.unit,
+    'source', a.tender || ' item ' || a.item || ' (past build-up, ' || coalesce(nullif(a.file, ''), 'workbook') || ')', 'lines', ln));
+  update pricing.past set promoted_to = v_code where id = a.id;
+  return out;
+end $$;
+
+do $$
+declare f record;
+begin
+  for f in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where n.nspname = 'public' and p.proname in ('crm_prxl', 'crm_prset', 'crm_prvals', 'crm_prcalc', 'crm_prbuj') loop
+    execute format('revoke all on function %s from public, anon, authenticated', f.sig);
+  end loop;
+  for f in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where n.nspname = 'public' and p.proname in ('crm_prbus', 'crm_prbu', 'crm_prpast', 'crm_pralerts', 'crm_prbusave', 'crm_proutput', 'crm_prlpsave',
+             'crm_prsettings', 'crm_prack', 'crm_prrecalc', 'crm_prpastload', 'crm_prpromote') loop
+    execute format('revoke all on function %s from public, anon', f.sig);
+    execute format('grant execute on function %s to authenticated', f.sig);
+  end loop;
+  for f in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where n.nspname = 'pricing' loop
+    execute format('revoke all on function %s from public, anon, authenticated', f.sig);
+  end loop;
 end $$;

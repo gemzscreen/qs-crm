@@ -1,5 +1,8 @@
 /*
  * QS CRM v5.0.0 — Rate library: reads the masterlist v4 workbook (File › Download › Microsoft Excel) into the load for crm_primport.
+ * v5.1.0: also Build-ups (blocks of resource lines; Qty / unit formulas over the Outputs keys kept as formulas), Outputs, Labour & Plant
+ * (working time, on-costs, labour, site staff, fuel, plant), Settings (default overhead / profit), and past tender build-ups from an ARZA
+ * priced-BQ workbook (Rate Analysis) or an MOE FM OCCM cost proposal (FMOCCM sheet, SSOR selling rates).
  * Tabs by name: Resources, Quotes, Suppliers, ARZA SOR, Labour & Plant, Log. Header row = the row whose first cell is the tab's first
  * header (row 4 in v4). Columns are found by header name, so new columns at the right are kept (in data) and moved columns still work.
  * Formula columns that the database works out itself (best quote, stock, ABCi, SSOR look-ups, counts) are left out.
@@ -114,7 +117,250 @@
     return n > 365 ? 'red' : n > 182 ? 'amber' : '';
   }
 
-  var api = { TABS: TABS, read: read, readTab: readTab, sheetsOf: sheetsOf, headerRow: headerRow, age: age, RES_CODE: RES_CODE };
+  /* ---------- v5.1.0: cells with formulas ---------- */
+  /* SheetJS worksheet (read with {cellFormula: true, sheetStubs: true}) -> rows of {v: raw value, w: shown text, f: formula without "="} (blank cells as {}) */
+  function cellsOf(XLSX, ws) {
+    var out = [];
+    if (!ws || !ws['!ref']) return out;
+    var R = XLSX.utils.decode_range(ws['!ref']);
+    for (var r = 0; r <= R.e.r; r++) {
+      var row = [];
+      for (var c = 0; c <= R.e.c; c++) {
+        var cell = ws[XLSX.utils.encode_cell({ r: r, c: c })];
+        if (cell && cell.t === 'z') row.push({ v: undefined, w: '', f: cell.f ? String(cell.f) : '' });   // a stub: formula without a saved value
+        else row.push(cell ? { v: cell.v, w: cell.w != null ? String(cell.w) : (cell.v == null ? '' : String(cell.v)), f: cell.f ? String(cell.f) : '' } : {});
+      }
+      out.push(row);
+    }
+    return out;
+  }
+  function workbookCells(XLSX, wb) { var o = {}; wb.SheetNames.forEach(function (n) { o[n] = cellsOf(XLSX, wb.Sheets[n]); }); return o; }
+  function ct(c) { return c ? s(c.w != null ? c.w : c.v) : ''; }
+  function cn(c) {
+    if (!c) return null;
+    if (typeof c.v === 'number') return isFinite(c.v) ? c.v : null;
+    var t = s(c.v != null ? c.v : c.w).replace(/[,\s]/g, '').replace(/^B\$/i, '');
+    if (/^-?\d+(\.\d+)?%$/.test(t)) return Number(t.slice(0, -1)) / 100;
+    return t !== '' && isFinite(Number(t)) ? Number(t) : null;
+  }
+  function cellsSheet(cells, re) { var k = Object.keys(cells || {}).filter(function (n) { return re.test(s(n)); })[0]; return k == null ? null : cells[k]; }
+  function findHead(rows, test, max) { for (var i = 0; i < Math.min(rows.length, max || 15); i++) { if (test((rows[i] || []).map(ct))) return i; } return -1; }
+  function colOf(head, re) { for (var i = 0; i < head.length; i++) { if (re.test(head[i])) return i; } return -1; }
+  var BU_CODE = /^[A-Z]{2,4}-[0-9A-Z]{1,6}$/;
+  /* a sheet formula -> the library's form: no "=", the k_ of named ranges dropped. null when it points at cells (A1, Sheet!B2). */
+  function formula(f) {
+    var t = s(f).replace(/^=/, '');
+    if (t === '') return null;
+    if (/!/.test(t) || /(^|[^A-Za-z0-9_$])\$?[A-Z]{1,3}\$?[0-9]+(?![A-Za-z0-9_(])/.test(t)) return null;
+    return t.replace(/\bk_([A-Za-z_][A-Za-z0-9_]*)/g, '$1').replace(/\s+/g, '');
+  }
+  function qtyOf(c) {
+    if (c && c.f) { var x = formula(c.f); if (x != null) return { expr: x, qty: cn(c) }; return { expr: cn(c) == null ? '' : String(cn(c)), qty: cn(c), cellref: true }; }
+    var n = cn(c); return { expr: n == null ? '' : String(n), qty: n };
+  }
+
+  /* an overhead / profit fraction: the number in the formula (=G20*0.1, =G20*10%) when there is one, else amount / base to 0.1% (amounts are rounded) */
+  function pctOf(f, amt, base) {
+    var m = s(f).match(/\*\s*([0-9]*\.?[0-9]+)(%?)\s*$/);
+    if (m) return m[2] ? Number(m[1]) / 100 : Number(m[1]);
+    return base > 0 ? Math.round(amt / base * 1e3) / 1e3 : null;
+  }
+  /* Build-ups: trade headings, then blocks (code + description "(per m2)", lines, Direct cost (built up), Subcon quote, Direct cost used,
+     overhead, profit, ALL-IN RATE per <unit>). A line whose code is a resource or another build-up takes its library price later. */
+  function readBuildups(rows, warn, settings) {
+    var h = findHead(rows, function (r) { return norm(r[0]) === 'code' && r.some(function (x) { return /qty \/ unit/i.test(x); }); });
+    if (h < 0) { warn.push('Build-ups: header row with "Code" and "Qty / unit" not found'); return []; }
+    var H = rows[h].map(ct), cT = colOf(H, /^type$/i), cD = colOf(H, /^resource/i), cQ = colOf(H, /^qty \/ unit/i), cU = colOf(H, /^unit$/i),
+      cP = colOf(H, /^price/i), cA = colOf(H, /^amount/i), cB = colOf(H, /^basis/i);
+    var out = [], cur = null, trade = '', refs = 0;
+    var oh = settings && settings.oh != null ? settings.oh : 0.05, pr = settings && settings.pr != null ? settings.pr : 0.05;
+    for (var r = h + 1; r < rows.length; r++) {
+      var row = rows[r] || [], a = ct(row[0]), d = ct(row[cD]), qc = row[cQ], amt = cn(row[cA]);
+      if (a === '' && d === '') continue;
+      if (a !== '' && !BU_CODE.test(a) && !RES_CODE.test(a) && d === '' && amt == null) { trade = a.replace(/^[A-Z]{2,4}\s*[-–]\s*/, ''); cur = null; continue; }
+      if (BU_CODE.test(a) && d !== '' && cn(qc) == null && amt == null && !(qc && qc.f)) {
+        var m = d.match(/^(.*?)\s*\(per ([^)]+)\)\s*$/), src = cB >= 0 ? ct(row[cB]).replace(/^source:\s*/i, '') : '';
+        cur = { code: a, trade: trade, description: m ? m[1] : d, unit: m ? s(m[2]) : '', source: src, subcon: 0, oh: null, pr: null, rate: null, used: null, lines: [], _row: r + 1 };
+        out.push(cur); continue;
+      }
+      if (!cur) continue;
+      if (a === '' && /^direct cost \(built up\)/i.test(d)) { cur.direct = amt; continue; }
+      if (a === '' && /quote per unit/i.test(d)) { cur.subcon = amt || 0; continue; }
+      if (a === '' && /^direct cost used/i.test(d)) { cur.used = amt; continue; }
+      if (a === '' && /^add overhead/i.test(d)) { cur._oh = amt; cur._ohf = row[cA] && row[cA].f; continue; }
+      if (a === '' && /^add profit/i.test(d)) { cur._pr = amt; cur._prf = row[cA] && row[cA].f; continue; }
+      var all = a === '' && d.match(/^all-in rate per\s+(.+?)(\s+>>.*)?$/i);
+      if (all) {
+        cur.rate = amt; if (!cur.unit) cur.unit = s(all[1]);
+        // a block with its own % (formula without the k_OH / k_PR named range) keeps it as an override
+        if (cur.used > 0 && cur._oh != null && !/k_OH\b/i.test(cur._ohf || '')) { var o1 = pctOf(cur._ohf, cur._oh, cur.used); if (o1 != null && Math.abs(o1 - oh) > 1e-4) cur.oh = o1; }
+        if (cur.used > 0 && cur._pr != null && !/k_PR\b/i.test(cur._prf || '')) { var p1 = pctOf(cur._prf, cur._pr, cur.used + (cur._oh || 0)); if (p1 != null && Math.abs(p1 - pr) > 1e-4) cur.pr = p1; }
+        delete cur._oh; delete cur._pr; delete cur._ohf; delete cur._prf; cur = null; continue;
+      }
+      if (qc == null || (cn(qc) == null && !(qc && qc.f))) { if (a === '' && amt == null) continue; }
+      var q = qtyOf(qc);
+      if (q.cellref) refs++;
+      cur.lines.push({ res: a, kind: cT >= 0 ? ct(row[cT]) : '', description: d, qty_expr: q.expr, qty: q.qty, unit: cU >= 0 ? ct(row[cU]) : '',
+        price: cP >= 0 ? cn(row[cP]) : null, basis: cB >= 0 ? ct(row[cB]) : '' });
+    }
+    if (refs) warn.push('Build-ups: ' + refs + ' quantit' + (refs === 1 ? 'y points' : 'ies point') + ' at cells instead of Outputs keys - loaded as fixed numbers');
+    var empty = out.filter(function (b) { return !b.lines.length; });
+    if (empty.length) warn.push('Build-ups without lines (left out): ' + empty.map(function (b) { return b.code; }).slice(0, 10).join(', ') + (empty.length > 10 ? ' …' : ''));
+    out = out.filter(function (b) { return b.lines.length; });
+    out.forEach(function (b) { delete b._row; });
+    return out;
+  }
+  /* Outputs: Key | Parameter | Unit | Value (number or formula over other keys) | Used in; a row with only its first cell = group heading */
+  function readOutputs(rows, warn) {
+    var h = findHead(rows, function (r) { return norm(r[0]) === 'key' && r.some(function (x) { return norm(x) === 'value'; }); });
+    if (h < 0) { warn.push('Outputs: header row with "Key" and "Value" not found'); return []; }
+    var H = rows[h].map(ct), cP = colOf(H, /^parameter/i), cU = colOf(H, /^unit$/i), cV = colOf(H, /^value$/i), cI = colOf(H, /^used in/i);
+    var out = [], grp = '', refs = [];
+    for (var r = h + 1; r < rows.length; r++) {
+      var row = rows[r] || [], k = ct(row[0]), vc = row[cV];
+      if (k === '') continue;
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(k)) { if (cn(vc) == null && !(vc && vc.f)) grp = k; continue; }
+      var e;
+      if (vc && vc.f) { e = formula(vc.f); if (e == null) { refs.push(k); e = cn(vc) == null ? '' : String(cn(vc)); } }
+      else e = cn(vc) == null ? '' : String(cn(vc));
+      out.push({ key: k.toUpperCase(), grp: grp, parameter: ct(row[cP]), unit: cU >= 0 ? ct(row[cU]) : '', expr: e, value: cn(vc), used_in: cI >= 0 ? ct(row[cI]) : '' });
+    }
+    if (refs.length) warn.push('Outputs: ' + refs.join(', ') + ' point at cells - loaded as fixed numbers');
+    return out;
+  }
+  /* Settings tab: the library's default overhead and profit (and the price base label) */
+  function readSettings(rows) {
+    var o = {};
+    (rows || []).forEach(function (row) {
+      var l = ct(row && row[0]).toLowerCase(), c = row && row[1];
+      if (/^default overhead/.test(l) && cn(c) != null) o.oh = cn(c);
+      else if (/^default profit/.test(l) && cn(c) != null) o.pr = cn(c);
+      else if (/^price base/.test(l)) o.price_base = ct(c);
+    });
+    return o;
+  }
+  /* Labour & Plant: sections found by their header rows */
+  function readLP(rows, warn) {
+    var params = [], items = [], sec = '', H = null, idx = {};
+    var SEC = [['A', /^working-time parameter/i], ['B', /^on-cost$/i], ['L', /^trade/i], ['ST', /^site staff/i], ['E', /^fuel$/i], ['P', /^plant item/i]];
+    for (var r = 0; r < rows.length; r++) {
+      var row = rows[r] || [], t = row.map(ct), hit = null;
+      if (/^(key|code)$/i.test(t[0])) SEC.forEach(function (x) { if (x[1].test(t[1])) hit = x[0]; });
+      if (hit) {
+        sec = hit; H = t;
+        idx = { val: colOf(H, /^(value|b\$\/month|b\$\/litre)$/i), unit: colOf(H, /^unit$/i), basis: H.length - 1 - H.slice().reverse().findIndex(function (x) { return /^basis|notes/i.test(x); }),
+          a: colOf(H, /^(basic|hire rate)/i), b: colOf(H, /^(on-costs|other on-costs)/i), c: colOf(H, /^(statutory|spk employer)/i), fuel: colOf(H, /^fuel$/i),
+          litres: colOf(H, /^fuel \(l\/day\)/i), wear: colOf(H, /^wear/i), rate: colOf(H, /(man-day rate|monthly cost|all-in rate)/i) };
+        if (idx.basis >= H.length) idx.basis = -1;
+        continue;
+      }
+      if (!sec) continue;
+      var k = t[0];
+      if (k === '') { if (t.every(function (x) { return x === ''; })) continue; else continue; }
+      if (/^[A-F]\.\s/.test(k)) { sec = ''; continue; }   // next section title ("C.  LABOUR - ...")
+      if (sec === 'A' || sec === 'B' || sec === 'E') {
+        if (!/^[A-Z]{2,4}$/.test(k)) continue;
+        var vc = row[idx.val];
+        if (sec === 'A' && vc && vc.f) continue;   // worked out (productive days / hours): the database does it
+        params.push({ key: k, section: sec, label: t[1], unit: sec === 'A' ? (idx.unit >= 0 ? t[idx.unit] : '') : (sec === 'B' ? 'B$/month' : 'B$/litre'), value: cn(vc), basis: idx.basis >= 0 ? t[idx.basis] : '' });
+      } else {
+        if (!/^(L|P|ST)\d{1,3}$/.test(k)) continue;
+        var bc = idx.b >= 0 ? row[idx.b] : null;
+        items.push({ code: k, kind: sec, name: t[1], a: idx.a >= 0 ? cn(row[idx.a]) : null,
+          b: sec === 'L' ? (bc && bc.f ? null : cn(bc)) : (idx.b >= 0 ? cn(bc) : null), c: idx.c >= 0 ? cn(row[idx.c]) : null,
+          fuel: idx.fuel >= 0 ? (t[idx.fuel] === '-' ? '' : t[idx.fuel]) : '', litres: idx.litres >= 0 ? cn(row[idx.litres]) : null, wear: idx.wear >= 0 ? cn(row[idx.wear]) : null,
+          rate: idx.rate >= 0 ? cn(row[idx.rate]) : null, basis: idx.basis >= 0 ? t[idx.basis] : '' });
+      }
+    }
+    if (!params.length && !items.length) warn.push('Labour & Plant: no sections found (Working-time parameter, On-cost, Trade, Site staff, Fuel, Plant item)');
+    return { params: params, items: items };
+  }
+  /* the v5.1 tabs from the workbook's cells: {bu, outputs, lp_params, lp_items, settings} (+ warnings) */
+  function readModel(cells, warn) {
+    var st = readSettings(cellsSheet(cells, /^settings$/i) || []);
+    var bu = cellsSheet(cells, /^build-?ups$/i), op = cellsSheet(cells, /^outputs$/i), lp = cellsSheet(cells, /^labour\s*&\s*plant$/i);
+    if (!bu) warn.push('No "Build-ups" tab in the file');
+    if (!op) warn.push('No "Outputs" tab in the file');
+    var L = lp ? readLP(lp, warn) : { params: [], items: [] };
+    return { settings: st, bu: bu ? readBuildups(bu, warn, st) : [], outputs: op ? readOutputs(op, warn) : [], lp_params: L.params, lp_items: L.items };
+  }
+
+  /* ---------- v5.1.0: past tender build-ups ---------- */
+  function tenderOf(name) {
+    var n = s(name), m;
+    if ((m = n.match(/TENDER\s+FM\s*(\d+)/i))) return 'FM ' + m[1];
+    if ((m = n.match(/\bFM[- ]OCCM[- ](\d+)/i))) return 'FM-OCCM-' + m[1];
+    if ((m = n.match(/\b(IP\d{1,3})\b/i))) return m[1].toUpperCase();
+    if ((m = n.match(/\b(T\d{1,3})\b/i))) return m[1].toUpperCase();
+    return '';
+  }
+  var TYPES = /^(labour|material|plant|subcontract|sub-?analysis|allowance|preliminar|other|supplier)/i;
+  /* formulas saved without their values (a file written by a script and never opened in Excel): nothing can be read from it */
+  function noValues(rows) { var f = 0, v = 0; (rows || []).forEach(function (r) { (r || []).forEach(function (c) { if (c && c.f) { if (c.v === undefined || c.v === null) f++; else v++; } }); }); return f > 20 && v < f * 0.1; }
+  /* priced-BQ workbook "Rate Analysis": item rows (label + description "[per unit]"), resource lines per unit, totals, ALL-IN RATE */
+  function readRateAnalysis(rows, warn) {
+    var h = findHead(rows, function (r) { return norm(r[0]) === 'code' && r.some(function (x) { return /qty \/ unit/i.test(x); }); });
+    if (h < 0) return null;
+    var H = rows[h].map(ct), cT = colOf(H, /^type$/i), cR = colOf(H, /^resource$/i), cQ = colOf(H, /^qty \/ unit/i), cU = colOf(H, /^unit$/i),
+      cP = colOf(H, /^price/i), cA = colOf(H, /^amount/i), cB = colOf(H, /^basis/i);
+    var out = [], cur = null;
+    for (var r = h + 1; r < rows.length; r++) {
+      var row = rows[r] || [], a = ct(row[0]), b = ct(row[1]), d = ct(row[cR]), amt = cn(row[cA]), q = cn(row[cQ]);
+      if (a === '' && b === '' && d === '') continue;
+      if (a !== '' && (/\[per [^\]]+\]\s*$/i.test(b) || (b !== '' && d === '' && q == null && amt == null && !TYPES.test(b)))) {
+        var m = b.match(/^(.*?)(?:\.{3})?\s*\[per ([^\]]+)\]\s*$/);
+        cur = { item: a, description: m ? m[1].replace(/\.{3}$/, '').trim() : b, unit: m ? s(m[2]) : '', rate: null, direct: null, used: null, lines: [], data: {} };
+        out.push(cur); continue;
+      }
+      if (!cur) continue;
+      if (a === '' && /^direct cost \(built up\)/i.test(d)) { cur.direct = amt; continue; }
+      if (a === '' && /quote per unit/i.test(d)) { if (amt) cur.data.subcon = amt; continue; }
+      if (a === '' && /^direct cost used/i.test(d)) { cur.used = amt; continue; }
+      if (a === '' && /^add general items/i.test(d)) { cur.data.ga = amt; continue; }
+      if (a === '' && /^add overhead/i.test(d)) { cur.data.oh = amt; continue; }
+      if (a === '' && /^add profit/i.test(d)) { cur.data.pr = amt; continue; }
+      var all = a === '' && d.match(/^all-in rate per\s+(.+?)(\s+>>\s*(.*))?$/i);
+      if (all) { cur.rate = amt; if (!cur.unit) cur.unit = s(all[1]); if (all[3]) cur.data.bill = s(all[3]); cur = null; continue; }
+      if (q == null && amt == null) continue;
+      cur.lines.push({ res: a, kind: cT >= 0 ? ct(row[cT]) : '', description: d, qty: q, unit: cU >= 0 ? ct(row[cU]) : '', price: cP >= 0 ? cn(row[cP]) : null,
+        amount: amt, basis: cB >= 0 ? ct(row[cB]) : '' });
+    }
+    var none = out.filter(function (i) { return i.rate == null; }).length;
+    if (none) warn.push(none + ' item' + (none === 1 ? '' : 's') + ' without an ALL-IN RATE line (kept, no rate)');
+    return out;
+  }
+  /* MOE FM OCCM cost proposal (FMOCCM_* sheet): items priced at the MOE SSOR (selling rates, not ARZA cost) or as Non-SOR star rates */
+  function readOccm(rows, warn) {
+    var h = findHead(rows, function (r) { return /^no\.?$/i.test(r[0]) && r.some(function (x) { return /sor rate/i.test(x); }); }, 30);
+    if (h < 0) return null;
+    var H = rows[h].map(ct), cD = colOf(H, /^description/i), cPg = colOf(H, /^ref\/?\s*pg/i), cRef = colOf(H, /^ref\/?\s*item/i), cQ = colOf(H, /^qty$/i),
+      cU = colOf(H, /^unit$/i), cR = colOf(H, /sor rate/i), cN = colOf(H, /^remarks/i);
+    var out = [];
+    for (var r = h + 1; r < rows.length; r++) {
+      var row = rows[r] || [], a = ct(row[0]), rate = cn(row[cR]);
+      if (!/^\d+(\.\d+)*[a-z]?$/i.test(a) || rate == null) continue;
+      var ref = cRef >= 0 ? ct(row[cRef]) : '', note = cN >= 0 ? ct(row[cN]) : '';
+      out.push({ item: a, description: ct(row[cD >= 0 ? cD : 1]), unit: cU >= 0 ? ct(row[cU]) : '', rate: rate, direct: null, used: null, lines: [],
+        data: { ssor_ref: ref, page: cPg >= 0 ? ct(row[cPg]) : '', qty: cQ >= 0 ? cn(row[cQ]) : null, remarks: note, nonsor: /non-?\s*sor|^\*/i.test(ref + ' ' + note) } });
+    }
+    if (!out.length) warn.push('No priced items found on the OCCM sheet');
+    return out;
+  }
+  /* a past workbook -> {tender, kind, rows, warnings, errors} */
+  function readPast(cells, fileName) {
+    var warn = [], err = [], ra = cellsSheet(cells, /^rate\s*analysis$/i), oc = cellsSheet(cells, /^fmoccm/i), rows = null, kind = '';
+    if (ra) { rows = readRateAnalysis(ra, warn); kind = 'Rate Analysis'; if (!rows) warn.push('Rate Analysis: header row with "Code" and "Qty / unit" not found'); }
+    if ((!rows || !rows.length) && oc) { rows = readOccm(oc, warn); kind = 'FM OCCM (SSOR selling rates)'; }
+    if ((ra && noValues(ra)) || (!ra && oc && noValues(oc))) return { tender: tenderOf(fileName), kind: kind, rows: [], warnings: warn,
+      errors: ['The file keeps its formulas but not their results: open it in Excel, save it, then load it again'] };
+    if (!ra && !oc) err.push('No "Rate Analysis" sheet (priced-BQ workbook) or "FMOCCM" sheet (FM OCCM cost proposal) in the file');
+    else if (!rows || !rows.length) err.push('No priced items found');
+    return { tender: tenderOf(fileName), kind: kind, rows: rows || [], warnings: warn, errors: err };
+  }
+
+  var api = { TABS: TABS, read: read, readTab: readTab, sheetsOf: sheetsOf, headerRow: headerRow, age: age, RES_CODE: RES_CODE,
+    cellsOf: cellsOf, workbookCells: workbookCells, formula: formula, readBuildups: readBuildups, readOutputs: readOutputs, readLP: readLP,
+    readSettings: readSettings, readModel: readModel, readPast: readPast, tenderOf: tenderOf, BU_CODE: BU_CODE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PricingRead = api;
 })(this);
