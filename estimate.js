@@ -8,7 +8,7 @@
  */
 (function () {
   'use strict';
-  var S = { sb: null, me: null, no: '', d: null, list: null, q: '', bill: '', view: '', pq: '' };
+  var S = { sb: null, me: null, no: '', d: null, list: null, q: '', bill: '', view: '', pq: '', pane: 'lines' };
   var $ = function (id) { return document.getElementById(id); };
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function money(v) { if (v === null || v === undefined || v === '') return '—'; var n = Number(v); return isFinite(n) ? n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : esc(v); }
@@ -123,7 +123,7 @@
     var d = S.d, t = d.tender, all = lines(), rows = shown(), w = writer();
     var below = all.filter(function (l) { return (l.flags || []).indexOf('below cost') >= 0 || /below cost\]/.test(l.note || ''); }).length;
     var costed = all.filter(function (l) { return l.margin != null; });   // margin only where both a cost and a rate are known
-    var margin = costed.reduce(function (s, l) { return s + Number(l.margin); }, 0), mAmt = costed.reduce(function (s, l) { return s + Number(l.amount); }, 0);
+    var margin = costed.reduce(function (s, l) { return s + Number(l.margin); }, 0) - (Number(d.prelims_net) || 0), mAmt = costed.reduce(function (s, l) { return s + Number(l.amount); }, 0);
     var html = '<div class="card"><div class="hd"><h2>' + esc(t.arza_no) + ' · ' + esc(t.title) + '</h2><span class="s">' + esc(t.client) + (t.client_group ? ' (' + esc(t.client_group) + ')' : '') +
       ' · ' + esc(t.status || 'no status') + (t.closing_date ? ' · closes ' + fdate(t.closing_date) : '') + (t.locked === 'Y' ? ' · 🔒 BQ locked' : '') + '</span>' +
       '<button class="btn" id="toPick" type="button">Other tender</button></div>' +
@@ -139,7 +139,7 @@
       $('main').innerHTML = html; wire(); return;
     }
     html += '<div class="tiles">' + tile(d.priced + ' / ' + all.length, 'lines priced', d.priced === all.length ? 'ok' : 'amb') + tile('B$' + money(d.total), 'estimate total', '') +
-      tile('B$' + money(d.cost), 'net cost of priced lines', '') + tile('B$' + money(margin) + (mAmt ? ' <small>(' + pctf(margin / mAmt) + ')</small>' : ''), 'margin on ' + costed.length + ' costed lines', margin < 0 ? 'red' : 'ok') +
+      tile('B$' + money(d.cost), 'net cost (priced lines + prelims)', '') + tile(pctf(d.ga) || '0%', d.prelims_mode === 'spread' ? 'prelims spread as GA% (B$' + money(d.prelims_net) + ')' : 'prelims priced in the bills (B$' + money(d.prelims_net) + ' net)', '') + tile('B$' + money(margin) + (mAmt ? ' <small>(' + pctf(margin / mAmt) + ')</small>' : ''), 'margin after prelims, on ' + costed.length + ' costed lines', margin < 0 ? 'red' : 'ok') +
       tile(below, 'below cost / SSOR below cost', below ? 'red' : '') + tile(all.filter(function (l) { return l.skind === 'ssor'; }).length, 'lines at SSOR rate', '') + '</div>';
     html += '<div class="card2"><div class="set">' +
       '<div><label for="sOh">Overhead %</label><input id="sOh" class="p" type="number" step="0.1" min="0" max="100" value="' + esc(d.oh == null ? '' : Math.round(d.oh * 10000) / 100) + '"' + (w ? '' : ' disabled') + '></div>' +
@@ -152,7 +152,12 @@
       '<button class="btn" id="bAccBu" type="button" title="Unpriced lines take their best ARZA SOR build-up when the match is 60% or more">Accept build-up matches</button>' +
       '<button class="btn" id="bAccRes" type="button" title="Unpriced lines take their best library resource when the match is 60% or more">Accept resource matches</button>' +
       (d.ssor_rule ? '<button class="btn" id="bSsor" type="button" title="Conf. C lines take the matched SSOR rate (60%+ match), never below our cost">Apply SSOR rule</button>' : '') +
-      '<span style="flex:1"></span><button class="btn pri" id="bSend" type="button">Send to tendered BQ…</button></div>';
+      '<span style="flex:1"></span><button class="btn" id="bXl" type="button">Priced BQ (Excel)</button><button class="btn pri" id="bSend" type="button">Send to tendered BQ…</button></div>';
+    if (!w) html += '<div class="acts" style="margin-bottom:12px"><button class="btn" id="bXl" type="button">Priced BQ (Excel)</button></div>';
+    html += '<div class="seg" style="margin-bottom:10px">' + [['lines', 'BQ lines'], ['bills', 'Bills & mark-up'], ['prelims', 'Prelims']].map(function (o) {
+      return '<button type="button" data-pane="' + o[0] + '"' + (S.pane === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>'; }).join('') + '</div>';
+    if (S.pane === 'bills') { $('main').innerHTML = html + billsPane(); wire(); return; }
+    if (S.pane === 'prelims') { $('main').innerHTML = html + prelimsPane(); wire(); return; }
     html += '<div class="bar"><input id="fQ" type="search" placeholder="Search item, description, basis…" value="' + esc(S.q) + '">' +
       '<select id="fB"><option value="">All bills</option>' + bills().map(function (b) { return '<option' + (b === S.bill ? ' selected' : '') + '>' + esc(b) + '</option>'; }).join('') + '</select>' +
       '<select id="fV">' + [['', 'All lines'], ['unpriced', 'Unpriced'], ['flag', 'Flagged'], ['c', 'Conf. C'], ['ssor', 'At SSOR rate']]
@@ -166,7 +171,8 @@
         (l.note ? '<div class="s">' + esc(l.note) + '</div>' : '') + '</td><td data-l="Unit">' + esc(l.unit) + '</td><td class="r" data-l="Qty">' + qtyf(l.qty) + '</td>' +
         '<td class="bas" data-l="Basis">' + basisCell(l) + '</td><td class="r" data-l="Cost B$">' + money(l.cost) + '</td>' +
         '<td class="r" data-l="Net cost">' + (l.cost != null ? money((Number(l.cost) || 0) * (l.qty == null ? 1 : Number(l.qty))) : '—') + '</td>' +
-        '<td class="r" data-l="Rate B$"><b>' + money(l.rate) + '</b>' + (l.oh_own != null || l.pr_own != null ? '<div class="s">own ' + pctf(l.oh) + ' + ' + pctf(l.pr) + '</div>' : '') + '</td>' +
+        '<td class="r" data-l="Rate B$"><b>' + money(l.rate) + '</b>' + (l.oh_own != null || l.pr_own != null ? '<div class="s">own ' + pctf(l.oh) + ' + ' + pctf(l.pr) + '</div>' : l.oh_bill != null || l.pr_bill != null ? '<div class="s">bill ' + pctf(l.oh) + ' + ' + pctf(l.pr) + '</div>' : '') +
+          (Number(l.ga) ? '<div class="s">incl. GA ' + pctf(l.ga) + '</div>' : '') + '</td>' +
         '<td class="r" data-l="Amount B$">' + money(l.amount) + '</td><td data-l="Flags">' + flagB(l) + '</td></tr>';
     });
     body += subRow();
@@ -175,11 +181,63 @@
       '<p class="s">Showing ' + rows.length + ' of ' + all.length + ' lines. Click a line to see all suggestions, type a net cost or rate, or set its own mark-up. Costs follow the rate library live until the estimate is sent and the tender submitted.</p>';
     $('main').innerHTML = html; wire();
   }
+  /* v5.3.1: mark-up per bill */
+  function billsPane() {
+    var d = S.d, w = writer();
+    return '<div class="tbl"><table><thead><tr><th>Bill</th><th class="r">Lines</th><th class="r">Net cost B$</th><th class="r">Amount B$</th><th class="r">Margin B$</th><th>Overhead %</th><th>Profit %</th><th></th></tr></thead><tbody>' +
+      (d.bills || []).map(function (b, i) {
+        var dis = w ? '' : ' disabled';
+        return '<tr><td data-l="Bill"><b>' + esc(b.bill) + '</b></td><td class="r" data-l="Lines">' + b.lines + '</td><td class="r" data-l="Net cost B$">' + money(b.cost) + '</td>' +
+          '<td class="r" data-l="Amount B$">' + money(b.amount) + '</td><td class="r" data-l="Margin B$">' + (b.amount != null && b.cost != null ? money(Number(b.amount) - Number(b.cost)) : '—') + '</td>' +
+          '<td data-l="Overhead %"><input class="p" id="bo' + i + '" type="number" step="0.1" placeholder="' + esc(Math.round(d.oh * 10000) / 100) + '" value="' + esc(b.oh == null ? '' : Math.round(b.oh * 10000) / 100) + '"' + dis + '></td>' +
+          '<td data-l="Profit %"><input class="p" id="bp' + i + '" type="number" step="0.1" placeholder="' + esc(Math.round(d.pr * 10000) / 100) + '" value="' + esc(b.pr == null ? '' : Math.round(b.pr * 10000) / 100) + '"' + dis + '></td>' +
+          '<td data-l="">' + (w ? '<button class="btn" type="button" data-bsave="' + i + '">Save</button>' : '') + '</td></tr>';
+      }).join('') + '</tbody></table></div><p class="s">Blank = the tender mark-up (shown faint). Order: a line’s own mark-up, then its bill’s, then the tender’s. Margin per bill is before prelims.</p>';
+  }
+  /* v5.3.1: itemised preliminaries (net cost), spread as GA% or priced in the client's prelims bill */
+  function prelimsPane() {
+    var d = S.d, w = writer(), dis = w ? '' : ' disabled', items = (d.prelims || []).slice();
+    if (w) for (var k = 0; k < 3; k++) items.push({ item: '', description: '', unit: '', qty: '', rate: '', note: '' });
+    return '<div class="card2"><div class="set"><div style="flex:1 1 320px"><label for="pMode">How the prelims are tendered</label><select id="pMode"' + dis + '>' +
+      [['spread', 'Spread over the rates as GA% (client BQ has no prelims bill)'], ['separate', 'Priced in the client’s prelims bill (this list is the cost check)']]
+        .map(function (o) { return '<option value="' + o[0] + '"' + (d.prelims_mode === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
+      '<span class="s" style="flex:1 1 260px">GA% = prelims net cost ÷ net cost of the cost-based lines (lines at an SSOR or typed rate do not carry it). Now ' + (pctf(d.ga) || '0%') + ' on B$' + money(d.prelims_net) + '.</span></div></div>' +
+      '<div class="tbl"><table class="ed"><thead><tr><th>Item</th><th>Description</th><th>Unit</th><th class="r">Qty</th><th class="r">Net rate B$</th><th class="r">Net cost B$</th><th>Note</th></tr></thead><tbody id="pBody">' +
+      items.map(function (x, i) {
+        return '<tr data-pi="' + i + '"><td data-l="Item"><input data-f="item" value="' + esc(x.item) + '" style="width:70px"' + dis + '></td>' +
+          '<td data-l="Description"><input data-f="description" value="' + esc(x.description) + '"' + dis + '></td><td data-l="Unit"><input data-f="unit" value="' + esc(x.unit) + '" style="width:70px"' + dis + '></td>' +
+          '<td data-l="Qty"><input class="p" data-f="qty" type="number" step="0.01" min="0" value="' + esc(x.qty) + '" style="width:80px"' + dis + '></td>' +
+          '<td data-l="Net rate B$"><input class="p" data-f="rate" type="number" step="0.01" min="0" value="' + esc(x.rate) + '" style="width:100px"' + dis + '></td>' +
+          '<td class="r" data-l="Net cost B$">' + (x.amount != null ? money(x.amount) : '') + '</td><td data-l="Note"><input data-f="note" value="' + esc(x.note) + '"' + dis + '></td></tr>';
+      }).join('') + '<tr class="tot"><td colspan="5" data-l="">Total net cost</td><td class="r" data-l="Total">' + money(d.prelims_net) + '</td><td></td></tr></tbody></table></div>' +
+      (w ? '<div class="acts" style="margin-top:10px"><button class="btn" id="pAdd" type="button">+ 5 rows</button><span style="flex:1"></span><button class="btn pri" id="pSave" type="button">Save prelims</button></div>' : '') +
+      '<p class="s">Typical items: site supervision, insurances (CAR, WC), performance bond, site office and signboard, transport, temporary water and power, safety (SHENA), testing, as-built drawings. Price each at our net cost.</p>';
+  }
+  function savePrelims() {
+    var items = [];
+    document.querySelectorAll('#pBody tr[data-pi]').forEach(function (tr) {
+      var o = {}; tr.querySelectorAll('[data-f]').forEach(function (e) { o[e.dataset.f] = e.value.trim(); });
+      if (o.description) { o.qty = o.qty === '' ? null : Number(o.qty); o.rate = o.rate === '' ? null : Number(o.rate); items.push(o); }
+    });
+    act('crm_estprelims', { mode: $('pMode').value, items: items }, function (r) { return r.items + ' prelims items saved, GA ' + (pctf(r.ga) || '0%'); });
+  }
   function refocus(id, fn) { return function () { var p = this.selectionStart; fn.call(this); var e = $(id); if (e) { e.focus(); if (p != null && e.setSelectionRange) e.setSelectionRange(p, p); } }; }
   function wire() {
     $('toPick').onclick = function () { location.hash = ''; };
     if ($('bLoad')) $('bLoad').onclick = function () { needXlsx().catch(function () {}); $('bqFile').value = ''; $('bqFile').click(); };
     if (!S.d.exists) return;
+    document.querySelectorAll('[data-pane]').forEach(function (b) { b.onclick = function () { S.pane = b.dataset.pane; drawEst(); }; });
+    document.querySelectorAll('[data-bsave]').forEach(function (b) {
+      b.onclick = function () { var i = b.dataset.bsave, oh = $('bo' + i).value.trim(), pr = $('bp' + i).value.trim();
+        act('crm_estbill', { bill: S.d.bills[i].bill, oh: oh === '' ? null : Number(oh) / 100, pr: pr === '' ? null : Number(pr) / 100 }, 'Bill ' + S.d.bills[i].bill + ' mark-up saved'); };
+    });
+    if ($('pSave')) $('pSave').onclick = savePrelims;
+    if ($('pMode') && !$('pSave')) $('pMode').disabled = true;
+    if ($('pAdd')) $('pAdd').onclick = function () {
+      var body = $('pBody'), tot = body.querySelector('tr.tot'), n = body.querySelectorAll('tr[data-pi]').length, tpl = body.querySelector('tr[data-pi]');
+      for (var k = 0; k < 5; k++) { var tr = tpl.cloneNode(true); tr.dataset.pi = n + k; tr.querySelectorAll('input').forEach(function (e) { e.value = ''; }); tr.children[5].textContent = ''; body.insertBefore(tr, tot); }
+    };
+    if (S.pane !== 'lines') return;
     $('fQ').oninput = refocus('fQ', function () { S.q = this.value; drawEst(); });
     $('fB').onchange = function () { S.bill = this.value; drawEst(); };
     $('fV').onchange = function () { S.view = this.value; drawEst(); };
@@ -188,6 +246,7 @@
     if ($('bAccRes')) $('bAccRes').onclick = function () { accept({ kind: 'res' }, 'resource'); };
     if ($('bSsor')) $('bSsor').onclick = function () { accept({ ssor: true }, 'SSOR'); };
     if ($('bSend')) $('bSend').onclick = sendDlg;
+    if ($('bXl')) $('bXl').onclick = exportXlsx;
     document.querySelectorAll('tr[data-id]').forEach(function (r) { r.onclick = function (ev) { if (ev.target.closest('.hint')) return; pick(Number(r.dataset.id)); }; });
     document.querySelectorAll('.hint').forEach(function (b) {
       b.onclick = function () { if (!writer()) { pick(Number(b.dataset.id)); return; } use(Number(b.dataset.id), b.dataset.hk, b.dataset.hr); };
@@ -304,6 +363,147 @@
           closeDlg(); toast(r.lines + ' lines loaded' + (r.kept ? ', ' + r.kept + ' priced lines kept' : '') + ', ' + r.with_hints + ' with suggestions'); return reload();
         }).catch(function (e) { busy(false); $('lGo').textContent = 'Load'; toast(errMsg(e), true); });
       };
+    }).catch(function (e) { toast(errMsg(e), true); });
+  }
+
+  /* ---------- v5.3.1: priced BQ Excel in the simple layout (Summary, B1..Bn, Rates, Prelims, Queries & checks) ---------- */
+  var XJ = null;
+  function needExcelJS() {
+    if (window.ExcelJS) return Promise.resolve(window.ExcelJS);
+    if (XJ) return XJ;
+    XJ = new Promise(function (ok, no) { var e = document.createElement('script'); e.src = 'vendor/exceljs-4.4.0.min.js'; e.onload = function () { window.ExcelJS ? ok(window.ExcelJS) : no(new Error('The Excel writer did not load')); };
+      e.onerror = function () { XJ = null; no(new Error('The Excel writer did not load - check the internet connection and try again.')); }; document.head.appendChild(e); });
+    return XJ;
+  }
+  function sheetName(b, used) { var n = String(b || 'Bill').replace(/[[\]:*?/\\]/g, '-').slice(0, 28) || 'Bill', k = n, i = 2; while (used[k.toLowerCase()]) k = n + ' ' + i++; used[k.toLowerCase()] = 1; return k; }
+  function exportXlsx() {
+    var d = S.d, t = d.tender;
+    toast('Preparing the Excel file…');
+    needExcelJS().then(function (EJ) {
+      var wb = new EJ.Workbook(); wb.creator = 'QS CRM v5.3.1'; wb.created = new Date();
+      var NAVY = 'FF2B2D9A', INT = 'FFF4F5F9', AMB = 'FFFDF1D8', GRN = 'FFE4F3EA', RED = 'FFF8E5E3', GREY = 'FFEEF0F4', M = '#,##0.00;[Red]-#,##0.00', PCT = '0.0%';
+      var bd = { style: 'thin', color: { argb: 'FFD9DDE7' } }, BOX = { top: bd, left: bd, bottom: bd, right: bd };
+      var tag = 'ARZA SDN BHD  |  ' + t.arza_no + '  |  ' + (t.client || '') + '  |  ' + (t.title || '') + '  |  ' + (d.loaded_at || '').slice(0, 10);
+      function title(ws, a, b, widths) {
+        ws.getCell('A1').value = a; ws.getCell('A1').font = { bold: true, size: 14, color: { argb: NAVY } };
+        ws.getCell('A2').value = b; ws.getCell('A2').font = { italic: true, color: { argb: 'FF4A5468' } };
+        ws.getCell('A3').value = tag; ws.getCell('A3').font = { size: 9, color: { argb: 'FF4A5468' } };
+        widths.forEach(function (w, i) { ws.getColumn(i + 1).width = w; });
+        ws.views = [{ showGridLines: false }]; ws.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 };
+      }
+      function head(ws, r, cols, internalFrom) {
+        cols.forEach(function (c, i) { var x = ws.getRow(r).getCell(i + 1); x.value = c; x.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+          x.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: internalFrom && i + 1 >= internalFrom ? 'FF6B6E8C' : NAVY } }; x.border = BOX; x.alignment = { wrapText: true, vertical: 'middle' }; });
+        ws.views = [{ showGridLines: false, state: 'frozen', ySplit: r }];
+      }
+      function cell(ws, r, c, v, o) { var x = ws.getRow(r).getCell(c); x.value = v; x.border = BOX; x.alignment = { wrapText: true, vertical: 'top' }; o = o || {};
+        if (o.fmt) x.numFmt = o.fmt; if (o.bold) x.font = { bold: true }; if (o.fill) x.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: o.fill } }; return x; }
+      function f(s, res) { return { formula: s, result: res }; }
+      var Sm = wb.addWorksheet('Summary'), R = wb.addWorksheet('Rates'), used = { summary: 1, rates: 1, prelims: 1, 'queries & checks': 1 };
+      var bl = d.bills || [], bs = bl.map(function (b) { return wb.addWorksheet(sheetName(b.bill, used)); });
+      var P = wb.addWorksheet('Prelims'), Q = wb.addWorksheet('Queries & checks');
+      // Rates: one row per BQ line
+      title(R, 'RATE ANALYSIS - one row per BQ line', 'Net cost x (1 + GA) x (1 + overhead) x (1 + profit) = rate, unless a selling rate is set (yellow). Resource detail: QS CRM Estimate page.', [12, 40, 7, 9, 30, 7, 12, 8, 8, 8, 12, 13, 13, 18]);
+      head(R, 5, ['Item', 'Description', 'Unit', 'Qty', 'Cost basis', 'Conf.', 'Net cost / unit', 'GA %', 'OH %', 'Profit %', 'Rate (B$)', 'Net cost (B$)', 'Margin (B$)', 'Flag']);
+      var r = 6, at = {}, lines = d.lines || [];
+      lines.forEach(function (l) {
+        at[l.id] = r;
+        var basis = (l.ckind ? KIND[l.ckind] + (l.cref && l.ckind !== 'past' ? ' ' + l.cref : '') + (l.basis ? ' - ' + l.basis : '') : '') + (l.skind ? (l.ckind ? ' | ' : '') + 'Selling: ' + KIND[l.skind] + (l.sref && l.skind === 'ssor' ? ' ' + l.sref : '') : '');
+        var cost = l.cost_x != null ? Number(l.cost_x) : (l.cost != null ? Number(l.cost) : null), sell = !!l.skind;
+        cell(R, r, 1, l.item_id); cell(R, r, 2, l.description + (l.note ? '  [' + l.note + ']' : '')); cell(R, r, 3, l.unit); cell(R, r, 4, l.qty == null ? null : Number(l.qty), { fmt: '#,##0.00' });
+        cell(R, r, 5, basis || 'NOT PRICED'); cell(R, r, 6, l.conf || '');
+        cell(R, r, 7, cost, { fmt: M }); cell(R, r, 8, sell ? 0 : Number(l.ga) || 0, { fmt: PCT });
+        cell(R, r, 9, Number(l.oh) || 0, { fmt: PCT, fill: l.oh_own != null || l.oh_bill != null ? AMB : null }); cell(R, r, 10, Number(l.pr) || 0, { fmt: PCT, fill: l.pr_own != null || l.pr_bill != null ? AMB : null });
+        if (sell) cell(R, r, 11, l.rate == null ? null : Number(l.rate), { fmt: M, fill: AMB });
+        else cell(R, r, 11, cost == null ? null : f('ROUND(G' + r + '*(1+H' + r + ')*(1+I' + r + ')*(1+J' + r + '),2)', l.rate == null ? undefined : Number(l.rate)), { fmt: M });
+        var q = l.qty == null ? 1 : Number(l.qty);
+        cell(R, r, 12, f('IF(G' + r + '="","",G' + r + '*' + (l.qty == null ? '1' : 'D' + r) + ')', cost == null ? '' : cost * q), { fmt: M });
+        cell(R, r, 13, f('IF(OR(G' + r + '="",K' + r + '=""),"",K' + r + '*' + (l.qty == null ? '1' : 'D' + r) + '-L' + r + ')'), { fmt: M });
+        cell(R, r, 14, f('IF(K' + r + '="","NOT PRICED",IF(AND(G' + r + '<>"",K' + r + '<G' + r + '),"BELOW COST",IF(F' + r + '="C","Conf. C - check","")))'));
+        r++;
+      });
+      var rEnd = Math.max(r - 1, 6);
+      R.addConditionalFormatting({ ref: 'N6:N' + rEnd, rules: [{ type: 'expression', formulae: ['OR($N6="BELOW COST",$N6="NOT PRICED")'], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: RED } }, font: { bold: true, color: { argb: 'FFA8322D' } } } }] });
+      R.getCell('B' + (r + 1)).value = 'Yellow = own / bill mark-up or a selling rate (SSOR, past tendered rate, typed). Everything else follows the formula.'; R.getCell('B' + (r + 1)).font = { italic: true, size: 9 };
+      // bills
+      var billTot = [];
+      bl.forEach(function (b, i) {
+        var W = bs[i], rr = 6;
+        title(W, 'BILL ' + b.bill, 'Client layout (columns A-F). Grey columns G-H are internal: hide or delete them for the client copy.', [12, 48, 10, 8, 13, 14, 13, 7]);
+        head(W, 5, ['Item', 'Description', 'Qty', 'Unit', 'Rate (B$)', 'Amount (B$)', 'Net cost (B$)', 'Conf.'], 7);
+        var heading = null;
+        lines.filter(function (l) { return l.bill === b.bill; }).forEach(function (l) {
+          if (l.heading && l.heading !== heading) { heading = l.heading; cell(W, rr, 2, heading, { bold: true }); rr++; }
+          var k = at[l.id];
+          cell(W, rr, 1, l.item || l.item_id); cell(W, rr, 2, l.description); cell(W, rr, 3, l.qty == null ? null : Number(l.qty), { fmt: '#,##0.00' }); cell(W, rr, 4, l.unit);
+          cell(W, rr, 5, f('IF(Rates!K' + k + '="","",Rates!K' + k + ')', l.rate == null ? '' : Number(l.rate)), { fmt: M });
+          cell(W, rr, 6, f('IF(E' + rr + '="","",ROUND(' + (l.qty == null ? '1' : 'C' + rr) + '*E' + rr + ',2))', l.amount == null ? '' : Number(l.amount)), { fmt: M });
+          cell(W, rr, 7, f('IF(Rates!L' + k + '="","",Rates!L' + k + ')'), { fmt: M, fill: INT }); cell(W, rr, 8, f('IF(Rates!F' + k + '="","",Rates!F' + k + ')', l.conf || ''), { fill: INT });
+          rr++;
+        });
+        cell(W, rr, 2, 'Carried to Summary', { bold: true, fill: GREY }); [1, 3, 4, 5, 8].forEach(function (c) { cell(W, rr, c, null, { fill: GREY }); });
+        cell(W, rr, 6, f('SUM(F6:F' + (rr - 1) + ')', Number(b.amount) || 0), { fmt: M, bold: true, fill: GREY }); cell(W, rr, 7, f('SUM(G6:G' + (rr - 1) + ')'), { fmt: M, bold: true, fill: GREY });
+        billTot.push({ sheet: W.name, row: rr, bill: b.bill });
+      });
+      // prelims
+      title(P, 'PRELIMINARIES / GENERAL ITEMS - net cost', d.prelims_mode === 'spread' ? 'Spread over the cost-based rates as GA% (see Rates column H).' : 'Priced in the client’s prelims bill; this list is the cost check.', [8, 42, 9, 8, 12, 14, 30]);
+      head(P, 5, ['Item', 'Description', 'Unit', 'Qty', 'Net rate', 'Net cost (B$)', 'Note']);
+      var pr = 6; (d.prelims || []).forEach(function (x) {
+        cell(P, pr, 1, x.item); cell(P, pr, 2, x.description); cell(P, pr, 3, x.unit); cell(P, pr, 4, x.qty == null ? null : Number(x.qty), { fmt: '#,##0.00' });
+        cell(P, pr, 5, x.rate == null ? null : Number(x.rate), { fmt: M }); cell(P, pr, 6, f('D' + pr + '*E' + pr, Number(x.amount) || 0), { fmt: M }); cell(P, pr, 7, x.note); pr++;
+      });
+      cell(P, pr, 2, 'Total net cost', { bold: true, fill: GREY }); cell(P, pr, 6, f('SUM(F6:F' + Math.max(pr - 1, 6) + ')', Number(d.prelims_net) || 0), { fmt: M, bold: true, fill: GREY }); var pTot = pr;
+      cell(P, pr + 2, 2, 'GA % = prelims net cost / net cost of the cost-based lines'); cell(P, pr + 2, 6, Number(d.ga) || 0, { fmt: PCT, fill: INT });
+      // summary
+      title(Sm, 'PRICED BQ - SUMMARY', 'What we tender, what it costs us, and whether it is ready to submit.', [36, 30, 18, 16]);
+      [['Project', t.title], ['Client', t.client + (t.client_group ? ' (' + t.client_group + ')' : '')], ['ARZA tender no.', t.arza_no], ['Status', t.status || ''], ['Closing', (t.closing_date || '').slice(0, 10)], ['Blank BQ file', d.file || '']]
+        .forEach(function (kv, i) { Sm.getCell('A' + (5 + i)).value = kv[0]; Sm.getCell('A' + (5 + i)).font = { bold: true }; Sm.getCell('B' + (5 + i)).value = kv[1]; });
+      var sr = 12; Sm.getCell('A' + sr).value = 'A.  TENDER SUM (goes to the client)'; Sm.getCell('A' + sr).font = { bold: true, color: { argb: NAVY } }; sr++;
+      head(Sm, sr, ['Bill', 'Sheet', 'Amount (B$)']); Sm.views = [{ showGridLines: false }]; sr++; var s1 = sr;
+      billTot.forEach(function (b) { cell(Sm, sr, 1, b.bill); cell(Sm, sr, 2, b.sheet); cell(Sm, sr, 3, f("'" + b.sheet.replace(/'/g, "''") + "'!F" + b.row), { fmt: M }); sr++; });
+      cell(Sm, sr, 1, 'TOTAL TENDER SUM', { bold: true, fill: GREY }); cell(Sm, sr, 2, null, { fill: GREY }); cell(Sm, sr, 3, f('SUM(C' + s1 + ':C' + Math.max(sr - 1, s1) + ')', Number(d.total) || 0), { fmt: M, bold: true, fill: GREY }); var sTot = sr;
+      sr += 2; Sm.getCell('A' + sr).value = 'B.  OUR NUMBERS (internal - never sent)'; Sm.getCell('A' + sr).font = { bold: true, color: { argb: NAVY } }; sr++;
+      var k0 = sr;
+      [['Net cost (priced lines + prelims)', f('SUM(Rates!L6:L' + rEnd + ')+Prelims!F' + pTot), M], ['Tender sum', f('C' + sTot), M], ['Margin (B$)', f('B' + (k0 + 1) + '-B' + k0), M],
+        ['Margin %', f('IF(B' + (k0 + 1) + '=0,0,B' + (k0 + 2) + '/B' + (k0 + 1) + ')'), PCT], ['Prelims (GA%)', f('Prelims!F' + (pTot + 2)), PCT],
+        ['Lines priced', f('COUNT(Rates!K6:K' + rEnd + ')&" of ' + lines.length + '"'), null], ['Conf. A / B / C lines', f('COUNTIF(Rates!F6:F' + rEnd + ',"A")&" / "&COUNTIF(Rates!F6:F' + rEnd + ',"B")&" / "&COUNTIF(Rates!F6:F' + rEnd + ',"C")'), null],
+        ['Open checks + open queries', null, null]].forEach(function (x) { cell(Sm, sr, 1, x[0]); cell(Sm, sr, 2, x[1], { fmt: x[2], fill: INT }); sr++; });
+      var openRow = sr - 1; sr++;
+      Sm.getCell('A' + sr).value = 'STATUS'; Sm.getCell('A' + sr).font = { bold: true };
+      Sm.mergeCells('B' + sr + ':D' + sr); Sm.getCell('B' + sr).value = f('IF(B' + openRow + '=0,"READY TO SUBMIT",B' + openRow + '&" item(s) to clear - see Queries & checks")'); Sm.getCell('B' + sr).font = { bold: true, size: 12 };
+      Sm.addConditionalFormatting({ ref: 'B' + sr, rules: [{ type: 'expression', formulae: ['$B$' + openRow + '=0'], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: GRN } } } },
+        { type: 'expression', formulae: ['$B$' + openRow + '>0'], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: AMB } } } }] });
+      // queries & checks: one status column
+      title(Q, 'QUERIES & CHECKS', 'ONE status column. A line is done only when Status = Closed. The checks in part A update by themselves.', [6, 12, 44, 30, 30, 13, 11, 26]);
+      Q.getCell('A5').value = 'A.  AUTOMATIC CHECKS'; Q.getCell('A5').font = { bold: true, color: { argb: NAVY } };
+      head(Q, 6, ['#', '', 'Check', 'Result', 'What to do', '', 'Status', '']); Q.views = [{ showGridLines: false }];
+      [['Unpriced lines', 'COUNTIF(Rates!N6:N' + rEnd + ',"NOT PRICED")', 'Price them on the QS CRM Estimate page', 1],
+        ['Lines below our cost', 'COUNTIF(Rates!N6:N' + rEnd + ',"BELOW COST")', 'Raise the rate or note why the loss is accepted', 1],
+        ['Conf. C lines (no quote, built up or over 12 months)', 'COUNTIF(Rates!F6:F' + rEnd + ',"C")', 'Get quotes for the biggest ones (sort Rates by net cost)', 0],
+        ['Excel total = QS CRM estimate total (B$' + money(d.total) + ')', 'IF(ABS(Summary!C' + sTot + '-' + (Number(d.total) || 0) + ')<0.01,0,1)', 'Should be 0. If not, a rate or quantity was changed here: re-price it on the Estimate page', 1]].forEach(function (c, i) {
+        var rr = 7 + i; cell(Q, rr, 1, i + 1); cell(Q, rr, 3, c[0]); cell(Q, rr, 4, f(c[1])); cell(Q, rr, 5, c[2]);
+        cell(Q, rr, 7, f('IF(D' + rr + '=0,"OK","' + (c[3] ? 'CHECK' : 'INFO') + '")'));
+      });
+      var qh = 13; Q.getCell('A' + (qh - 1)).value = 'B.  QUERIES TO THE CLIENT / ASSUMPTIONS'; Q.getCell('A' + (qh - 1)).font = { bold: true, color: { argb: NAVY } };
+      head(Q, qh, ['#', 'Item', 'Issue (what the document says)', 'How it is priced now', 'Ask the client', 'Risk (B$)', 'Status', 'Closed: date / by / result']); Q.views = [{ showGridLines: false }];
+      var qa = qh + 1, qb = qh + 25, qn = 0;
+      lines.filter(function (l) { return l.note && !/^\[SSOR/.test(l.note); }).slice(0, 25).forEach(function (l) {
+        var rr = qa + qn++; cell(Q, rr, 1, qn); cell(Q, rr, 2, l.item_id); cell(Q, rr, 3, l.note); cell(Q, rr, 4, (KIND[l.skind || l.ckind] || '') + (l.rate != null ? ' B$' + money(l.rate) : '')); cell(Q, rr, 7, 'Open');
+      });
+      for (var rr = qa; rr <= qb; rr++) { for (var c = 1; c <= 8; c++) Q.getRow(rr).getCell(c).border = BOX; Q.getCell('G' + rr).dataValidation = { type: 'list', allowBlank: true, formulae: ['"Open,Closed"'] }; Q.getCell('F' + rr).numFmt = M; }
+      Q.addConditionalFormatting({ ref: 'G7:G' + qb, rules: [{ type: 'cellIs', operator: 'equal', formulae: ['"Closed"'], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: GRN } } } },
+        { type: 'cellIs', operator: 'equal', formulae: ['"OK"'], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: GRN } } } },
+        { type: 'cellIs', operator: 'equal', formulae: ['"Open"'], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: AMB } } } },
+        { type: 'cellIs', operator: 'equal', formulae: ['"CHECK"'], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: AMB } } } }] });
+      cell(Q, qb + 2, 3, 'Open items (checks + queries)', { bold: true }); cell(Q, qb + 2, 4, f('COUNTIF(G7:G10,"CHECK")+COUNTIF(G' + qa + ':G' + qb + ',"Open")'), { bold: true, fill: INT });
+      Sm.getCell('B' + openRow).value = f("'Queries & checks'!D" + (qb + 2));
+      wb.calcProperties.fullCalcOnLoad = true;
+      return wb.xlsx.writeBuffer();
+    }).then(function (buf) {
+      var a = document.createElement('a'), url = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+      a.href = url; a.download = 'Priced BQ Estimate - ' + S.d.tender.arza_no + ' - ' + new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10) + '.xlsx';
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      toast('Priced BQ downloaded');
     }).catch(function (e) { toast(errMsg(e), true); });
   }
 

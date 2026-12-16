@@ -2,6 +2,13 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.3.1 — 16 Dec 2026
+
+- Estimate page: new Bills & mark-up view: overhead and profit per bill (blank = the tender mark-up). Order: a line’s own mark-up, then its bill’s, then the tender’s. Net cost, amount and margin per bill.
+- Estimate page: new Prelims view: itemise the preliminaries at net cost (supervision, insurances, bond, site office, transport, temporary services, safety, testing …). Either spread them over the rates as GA% (GA% = prelims net cost ÷ net cost of the cost-based lines; lines at an SSOR or typed rate do not carry it) or price them in the client’s prelims bill and keep the list as the cost check. The net cost and margin tiles include the prelims.
+- Estimate page: Priced BQ (Excel) downloads the estimate in the simpler layout: Summary (tender sum, our net cost, margin, one READY TO SUBMIT / items-to-clear status), one sheet per bill in the client layout with 2 grey internal columns, Rates (one row per line: basis, Conf., GA, overhead, profit, rate as a live formula), Prelims, and Queries & checks with ONE status column (Open / Closed) and automatic checks (unpriced, below cost, Conf. C, Excel total = QS CRM total).
+- Database update (runs on merge): public.est_bills, est_prelims, est.prelims_mode; crm_estbill, crm_estprelims (new), crm_estga (internal); crm_est, crm_estlj, crm_estsend changed. No Code.gs change.
+
 ## v5.3.0 — 16 Dec 2026
 
 - New Estimate page (Pricing › Estimate, or the Estimate button on a tender’s Details): load the client’s blank BQ (bill sheets B1, B2 … or a BQ / SOQ sheet) and price it from the rate library. Each line is matched word by word (and by unit) against the ARZA SOR build-ups, library resources, past tender build-ups, past tendered rates and the MOE SSOR; the best matches show beside the line and all of them in the line’s window. Nothing is priced until QS chooses.

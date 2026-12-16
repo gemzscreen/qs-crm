@@ -126,3 +126,25 @@ select pg_temp.ok((public.crm_estsend('{"arza_no":"T970","allow_unpriced":true}'
 select pg_temp.ok((select count(*) from jsonb_array_elements(public.crm_est() -> 'tenders') x where x ->> 'arza_no' = 'T970' and (x ->> 'est')::boolean) = 1
   and public.crm_est() -> 'me' ->> 'role' = 'qs' and not exists (select 1 from jsonb_array_elements(public.crm_est() -> 'tenders') x where x ->> 'status' = 'Won'),
   'tender picker lists open tenders and those with an estimate, not won ones');
+
+-- v5.3.1: mark-up per bill (line > bill > tender), itemised prelims spread as GA% over the cost-based lines
+select public.crm_estbill(jsonb_build_object('arza_no', 'T970', 'bill', 'B1', 'oh', 0.08, 'pr', 0.12));
+select pg_temp.ok((pg_temp.ln('B1.1.C') ->> 'rate')::numeric = round(7.634 * 1.08 * 1.12, 2) and (pg_temp.ln('B1.1.D') ->> 'rate')::numeric = 22.00
+  and (select (x ->> 'oh')::numeric from jsonb_array_elements(public.crm_est('{"arza_no":"T970"}') -> 'bills') x where x ->> 'bill' = 'B1') = 0.08,
+  'bill B1 mark-up 8% + 12% reprices its lines; a line with its own mark-up keeps it');
+select pg_temp.err('select public.crm_estbill(''{"arza_no":"T970","bill":"B9","oh":0.1}''::jsonb)', 'not found', 'unknown bill refused');
+select public.crm_estbill('{"arza_no":"T970","bill":"B1","oh":null,"pr":null}');
+select pg_temp.ok((pg_temp.ln('B1.1.C') ->> 'rate')::numeric = round(7.634 * 1.05 * 1.10, 2), 'blank bill mark-up falls back to the tender mark-up');
+-- cost-based lines now: A net 30 x 12 = 360, C SUB-PG 7.634 x 5 = 38.17, D M10 20 x 2 = 40 (B selling rate SSOR, B2 typed rate: not carrying GA) = 438.17
+select public.crm_estprelims('{"arza_no":"T970","items":[{"item":"P1","description":"Sample supervision","unit":"month","qty":1,"rate":40},{"item":"P2","description":"Sample insurance","unit":"item","qty":1,"rate":3.817},{"description":""}]}') as r \gset
+select pg_temp.ok((:'r'::jsonb ->> 'items')::int = 2 and round((:'r'::jsonb ->> 'ga')::numeric, 4) = round(43.817 / 438.17, 4), 'prelims saved (blank rows skipped); GA% = 43.82 / 438.17 = 10%');
+select pg_temp.ok((pg_temp.ln('B1.1.C') ->> 'rate')::numeric = round(7.634 * 1.1 * 1.05 * 1.10, 2) and (pg_temp.ln('B1.1.B') ->> 'rate')::numeric = 9
+  and (public.crm_est('{"arza_no":"T970"}') ->> 'prelims_net')::numeric = 43.82, 'GA% added to cost-based rates only; SSOR rate unchanged');
+select pg_temp.ok((public.crm_est('{"arza_no":"T970"}') ->> 'cost')::numeric = round(360 + 5 * 7.63 + 40 + 6 * 20 + 43.817, 2), 'estimate cost (unit costs to the cent) includes the prelims net cost');
+select public.crm_estprelims('{"arza_no":"T970","mode":"separate"}');
+select pg_temp.ok((pg_temp.ln('B1.1.C') ->> 'rate')::numeric = round(7.634 * 1.05 * 1.10, 2) and jsonb_array_length(public.crm_est('{"arza_no":"T970"}') -> 'prelims') = 2,
+  'separate prelims: rates without GA, list kept');
+select pg_temp.err('select public.crm_estprelims(''{"arza_no":"T970","items":[{"description":"x","qty":-1}]}''::jsonb)', 'negative', 'negative prelims refused');
+select pg_temp.as_user(3);
+select pg_temp.err('select public.crm_estbill(''{"arza_no":"T970","bill":"B1","oh":0.1}''::jsonb)', 'Read-only', 'viewer cannot set a bill mark-up');
+select pg_temp.as_user(2);
