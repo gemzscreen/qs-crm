@@ -2,6 +2,12 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.3.2 — 16 Dec 2026
+
+- Priced BQ (Excel) now follows the ARZA priced BQ standard v3: tabs in order Summary, bills, Rates, Prelims, Queries & checks, coloured by function (navy = submission, orange = how the rates are built, green = QS control); Calibri, every cell centred vertically, codes, units, Conf. and status centred, money as 1,234.00 with negatives in red brackets, total rows 12 pt bold.
+- Queries & checks: Status is now Open / Critical / Closed (green Closed and OK, yellow Open and INFO, red Critical and CHECK with white text); Critical counts as open. Summary ends with one CHECK STATUS line. The colours now also show in Excel (they could go blank before).
+- No database or Code.gs change.
+
 ## v5.3.1 — 16 Dec 2026
 
 - Estimate page: new Bills & mark-up view: overhead and profit per bill (blank = the tender mark-up). Order: a line’s own mark-up, then its bill’s, then the tender’s. Net cost, amount and margin per bill.
