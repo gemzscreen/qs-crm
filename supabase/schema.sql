@@ -8693,7 +8693,7 @@ begin
   return jsonb_build_object('id', l.id, 'item_id', l.item_id, 'bill', l.bill, 'page', l.page, 'item', l.item, 'heading', l.heading, 'description', l.description,
     'unit', l.unit, 'qty', l.qty, 'remarks', l.remarks, 'ckind', l.ckind, 'cref', l.cref, 'cnet', l.cnet, 'skind', l.skind, 'sref', l.sref, 'srate', l.srate,
     'conf', c, 'conf_own', l.conf, 'oh_own', l.oh, 'pr_own', l.pr, 'oh', oh, 'pr', pr, 'ga', ga, 'oh_bill', eb.oh, 'pr_bill', eb.pr, 'note', l.note, 'hint', l.hint,
-    'cost', round(cost, 2), 'rate', rate, 'amount', case when rate is not null then round(coalesce(l.qty, 1) * rate, 2) end,
+    'cost', round(cost, 2), 'cost_x', cost, 'rate', rate, 'amount', case when rate is not null then round(coalesce(l.qty, 1) * rate, 2) end,
     'margin', case when rate is not null and cost is not null then round(coalesce(l.qty, 1) * (rate - cost), 2) end, 'flags', to_jsonb(flags),
     'basis', case l.ckind when 'bu' then (select b.description from pricing.bu b where b.code = l.cref) when 'res' then (select r.name from pricing.resources r where r.code = l.cref)
       when 'past' then (select a.tender || ' item ' || a.item || ': ' || a.description from pricing.past a where a.id::text = l.cref) else '' end);
