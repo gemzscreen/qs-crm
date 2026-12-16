@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.1.0
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.1.1
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -7897,7 +7897,7 @@ begin
     'lp_params', coalesce((select jsonb_agg(to_jsonb(x) order by x.sort) from pricing.lp_params x), '[]'),
     'lp_items', coalesce((select jsonb_agg(to_jsonb(x) - 'data' order by x.sort) from pricing.lp_items x), '[]'),
     'past', coalesce((select jsonb_agg(jsonb_build_object('tender', a.tender, 'item', a.item, 'description', a.description, 'unit', a.unit, 'rate', a.rate,
-        'direct', a.direct, 'kind', a.kind, 'file', a.file, 'promoted_to', a.promoted_to) order by a.tender, a.sort) from pricing.past a), '[]'));
+        'direct', a.direct, 'kind', a.kind, 'file', a.file, 'promoted_to', a.promoted_to) order by pricing.natkey(a.tender), a.sort) from pricing.past a), '[]'));
 end $$;
 
 do $$
@@ -7968,6 +7968,10 @@ do $$ begin
   execute 'alter table pricing.lp_items enable row level security'; execute 'alter table pricing.past enable row level security';
 end $$;
 revoke all on all tables in schema pricing from public, anon, authenticated;
+
+-- v5.1.1: tender labels in natural order (T1, T2 ... T10, FM 1 ... FM 10), not text order (T1, T10, T2)
+create or replace function pricing.natkey(t text) returns text language sql immutable as
+$$ select regexp_replace(coalesce(t, ''), '[0-9]+', '', 'g') || lpad(coalesce(substring(coalesce(t, '') from '[0-9]+'), ''), 8, '0') || coalesce(t, '') $$;
 
 -- ---------- spreadsheet arithmetic ----------
 create or replace function pricing.xl_roundup(x numeric, n numeric default 0) returns numeric language sql immutable as
@@ -8176,12 +8180,12 @@ begin
   perform crm_needs('pricing', 'read');
   if w = array[''] then w := array[]::text[]; end if;
   return jsonb_build_object(
-    'tenders', coalesce((select jsonb_agg(x order by x ->> 'tender') from (select jsonb_build_object('tender', tender, 'file', max(file), 'kind', max(kind), 'items', count(*),
+    'tenders', coalesce((select jsonb_agg(x order by pricing.natkey(x ->> 'tender')) from (select jsonb_build_object('tender', tender, 'file', max(file), 'kind', max(kind), 'items', count(*),
         'promoted', count(*) filter (where promoted_to <> ''), 'loaded_at', crm_ftz(max(loaded_at)), 'loaded_by', max(loaded_by)) x from pricing.past group by tender) q), '[]'),
-    'items', case when t = '' and cardinality(w) = 0 then '[]'::jsonb else coalesce((select jsonb_agg(to_jsonb(x) - 'loaded_at' order by x.tender, x.sort) from (
+    'items', case when t = '' and cardinality(w) = 0 then '[]'::jsonb else coalesce((select jsonb_agg(to_jsonb(x) - 'loaded_at' order by pricing.natkey(x.tender), x.sort) from (
         select * from pricing.past a where (t = '' or a.tender = t)
           and (cardinality(w) = 0 or (select bool_and(strpos(lower(a.tender || ' ' || a.item || ' ' || a.description || ' ' || a.lines::text), x) > 0) from unnest(w) x))
-        order by a.tender, a.sort limit 200) x), '[]') end);
+        order by pricing.natkey(a.tender), a.sort limit 200) x), '[]') end);
 end $$;
 /* for the QS CRM bell (writers): rates moved > 15% not checked yet, build-ups with errors */
 create or replace function public.crm_pralerts(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$

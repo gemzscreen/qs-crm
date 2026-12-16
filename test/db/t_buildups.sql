@@ -188,6 +188,12 @@ select pg_temp.ok((public.crm_prpast() -> 'tenders' -> 0 ->> 'items')::int = 2 a
   and jsonb_array_length(public.crm_prpast('{"q":"paint"}') -> 'items') = 1, 'past build-ups: tenders, items, search');
 select public.crm_prpastload('{"tender":"T99","file":"rev3.xlsx","rows":[{"item":"2.1","description":"Clear site","unit":"m2","rate":4.5,"lines":[{"res":"M10","qty":0.1,"price":9},{"res":"Z99","qty":1,"price":2.5}]}]}');
 select pg_temp.ok((select count(*) from pricing.past where tender = 'T99') = 1, 'loading a tender again replaces it');
+-- v5.1.1: tenders in natural order (T2 before T10, FM 2 before FM 10)
+select public.crm_prpastload('{"tender":"T10","rows":[{"item":"1","rate":1}]}'), public.crm_prpastload('{"tender":"T2","rows":[{"item":"1","rate":1}]}'),
+  public.crm_prpastload('{"tender":"FM 10","rows":[{"item":"1","rate":1}]}'), public.crm_prpastload('{"tender":"FM 2","rows":[{"item":"1","rate":1}]}');
+select pg_temp.ok((select string_agg(x ->> 'tender', ',' order by o) from jsonb_array_elements(public.crm_prpast() -> 'tenders') with ordinality e(x, o)) = 'FM 2,FM 10,T2,T10,T99',
+  'tenders listed in natural order');
+delete from pricing.past where tender in ('T10', 'T2', 'FM 10', 'FM 2');
 select (select id from pricing.past where tender = 'T99' and item = '2.1') as pid \gset
 select public.crm_prpromote(jsonb_build_object('id', :pid, 'code', 'EX-001', 'trade', 'Site works'));
 select pg_temp.ok(pg_temp.rate('EX-001') = round((0.1 * 20 + 2.5) * 1.06 * 1.04, 2) and (select source from pricing.bu where code = 'EX-001') ~ 'T99 item 2.1'
