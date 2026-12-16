@@ -380,12 +380,16 @@
     var d = S.d, t = d.tender;
     toast('Preparing the Excel file…');
     needExcelJS().then(function (EJ) {
-      var wb = new EJ.Workbook(); wb.creator = 'QS CRM v5.3.1'; wb.created = new Date();
-      var NAVY = 'FF2B2D9A', INT = 'FFF4F5F9', AMB = 'FFFDF1D8', GRN = 'FFE4F3EA', RED = 'FFF8E5E3', GREY = 'FFEEF0F4', M = '#,##0.00;[Red]-#,##0.00', PCT = '0.0%';
+      var wb = new EJ.Workbook(); wb.creator = 'QS CRM v5.3.2'; wb.created = new Date();
+      var NAVY = 'FF1F3864', INT = 'FFF4F5F9', AMB = 'FFFFF2CC', GRN = 'FFE2F0D9', RED = 'FFF8E5E3', GREY = 'FFEEF0F4', M = '#,##0.00_);[Red](#,##0.00)', PCT = '0.0%';
+      // ARZA priced BQ standard v3 (Gemz 16 Dec 2026): tab colour by function, Calibri, vertical centre, Open / Critical / Closed
+      var TABC = { sub: 'FF1F3864', price: 'FFC55A11', qs: 'FF548235' }, HEADC = { sub: 'FF1F3864', price: 'FFA3480E', qs: 'FF3F6B28' };
+      var ST_OK = 'FF92D050', ST_OPEN = 'FFFFFF00', ST_CRIT = 'FFFF0000', grpOf = function (ws) { return ws.name === 'Rates' || ws.name === 'Prelims' ? 'price' : ws.name === 'Queries & checks' ? 'qs' : 'sub'; };
+      function sfill(c) { return { type: 'pattern', pattern: 'solid', fgColor: { argb: c }, bgColor: { argb: c } }; }
       var bd = { style: 'thin', color: { argb: 'FFD9DDE7' } }, BOX = { top: bd, left: bd, bottom: bd, right: bd };
       var tag = 'ARZA SDN BHD  |  ' + t.arza_no + '  |  ' + (t.client || '') + '  |  ' + (t.title || '') + '  |  ' + (d.loaded_at || '').slice(0, 10);
       function title(ws, a, b, widths) {
-        ws.getCell('A1').value = a; ws.getCell('A1').font = { bold: true, size: 14, color: { argb: NAVY } };
+        ws.getCell('A1').value = a; ws.getCell('A1').font = { bold: true, size: 15, color: { argb: HEADC[grpOf(ws)] } }; ws.getRow(1).height = 19.5; ws.properties.tabColor = { argb: TABC[grpOf(ws)] };
         ws.getCell('A2').value = b; ws.getCell('A2').font = { italic: true, color: { argb: 'FF4A5468' } };
         ws.getCell('A3').value = tag; ws.getCell('A3').font = { size: 9, color: { argb: 'FF4A5468' } };
         widths.forEach(function (w, i) { ws.getColumn(i + 1).width = w; });
@@ -393,15 +397,15 @@
       }
       function head(ws, r, cols, internalFrom) {
         cols.forEach(function (c, i) { var x = ws.getRow(r).getCell(i + 1); x.value = c; x.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-          x.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: internalFrom && i + 1 >= internalFrom ? 'FF6B6E8C' : NAVY } }; x.border = BOX; x.alignment = { wrapText: true, vertical: 'middle' }; });
+          x.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: internalFrom && i + 1 >= internalFrom ? 'FF6B6E8C' : HEADC[grpOf(ws)] } }; x.border = BOX; x.alignment = { wrapText: true, vertical: 'middle', horizontal: 'center' }; });
         ws.views = [{ showGridLines: false, state: 'frozen', ySplit: r }];
       }
-      function cell(ws, r, c, v, o) { var x = ws.getRow(r).getCell(c); x.value = v; x.border = BOX; x.alignment = { wrapText: true, vertical: 'top' }; o = o || {};
+      function cell(ws, r, c, v, o) { var x = ws.getRow(r).getCell(c); x.value = v; x.border = BOX; x.alignment = { wrapText: true, vertical: 'middle', horizontal: o && o.al }; o = o || {};
         if (o.fmt) x.numFmt = o.fmt; if (o.bold) x.font = { bold: true }; if (o.fill) x.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: o.fill } }; return x; }
       function f(s, res) { return { formula: s, result: res }; }
-      var Sm = wb.addWorksheet('Summary'), R = wb.addWorksheet('Rates'), used = { summary: 1, rates: 1, prelims: 1, 'queries & checks': 1 };
+      var Sm = wb.addWorksheet('Summary'), used = { summary: 1, rates: 1, prelims: 1, 'queries & checks': 1 };
       var bl = d.bills || [], bs = bl.map(function (b) { return wb.addWorksheet(sheetName(b.bill, used)); });
-      var P = wb.addWorksheet('Prelims'), Q = wb.addWorksheet('Queries & checks');
+      var R = wb.addWorksheet('Rates'), P = wb.addWorksheet('Prelims'), Q = wb.addWorksheet('Queries & checks');
       // Rates: one row per BQ line
       title(R, 'RATE ANALYSIS - one row per BQ line', 'Net cost x (1 + GA) x (1 + overhead) x (1 + profit) = rate, unless a selling rate is set (yellow). Resource detail: QS CRM Estimate page.', [12, 40, 7, 9, 30, 7, 12, 8, 8, 8, 12, 13, 13, 18]);
       head(R, 5, ['Item', 'Description', 'Unit', 'Qty', 'Cost basis', 'Conf.', 'Net cost / unit', 'GA %', 'OH %', 'Profit %', 'Rate (B$)', 'Net cost (B$)', 'Margin (B$)', 'Flag']);
@@ -469,13 +473,14 @@
         ['Lines priced', f('COUNT(Rates!K6:K' + rEnd + ')&" of ' + lines.length + '"'), null], ['Conf. A / B / C lines', f('COUNTIF(Rates!F6:F' + rEnd + ',"A")&" / "&COUNTIF(Rates!F6:F' + rEnd + ',"B")&" / "&COUNTIF(Rates!F6:F' + rEnd + ',"C")'), null],
         ['Open checks + open queries', null, null]].forEach(function (x) { cell(Sm, sr, 1, x[0]); cell(Sm, sr, 2, x[1], { fmt: x[2], fill: INT }); sr++; });
       var openRow = sr - 1; sr++;
-      Sm.getCell('A' + sr).value = 'STATUS'; Sm.getCell('A' + sr).font = { bold: true };
+      cell(Sm, sr, 1, 'CHECK  STATUS >>>', { bold: true, al: 'right' }); [2, 3, 4].forEach(function (c) { cell(Sm, sr, c, null); });
       Sm.mergeCells('B' + sr + ':D' + sr); Sm.getCell('B' + sr).value = f('IF(B' + openRow + '=0,"READY TO SUBMIT",B' + openRow + '&" item(s) to clear - see Queries & checks")'); Sm.getCell('B' + sr).font = { bold: true, size: 12 };
-      Sm.addConditionalFormatting({ ref: 'B' + sr, rules: [{ type: 'expression', formulae: ['$B$' + openRow + '=0'], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: GRN } } } },
-        { type: 'expression', formulae: ['$B$' + openRow + '>0'], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: AMB } } } }] });
+      Sm.getCell('B' + sr).alignment = { horizontal: 'center', vertical: 'middle' };
+      Sm.addConditionalFormatting({ ref: 'B' + sr, rules: [{ type: 'expression', formulae: ['$B$' + openRow + '=0'], style: { fill: sfill(GRN), font: { bold: true, color: { argb: 'FF375623' } } } },
+        { type: 'expression', formulae: ['$B$' + openRow + '>0'], style: { fill: sfill(AMB), font: { bold: true, color: { argb: 'FFFF0000' } } } }] });
       // queries & checks: one status column
-      title(Q, 'QUERIES & CHECKS', 'ONE status column. A line is done only when Status = Closed. The checks in part A update by themselves.', [6, 12, 44, 30, 30, 13, 11, 26]);
-      Q.getCell('A5').value = 'A.  AUTOMATIC CHECKS'; Q.getCell('A5').font = { bold: true, color: { argb: NAVY } };
+      title(Q, 'QUERIES & CHECKS', 'ONE status column: Open / Critical / Closed. A line is done only when Status = Closed. The checks in part A update by themselves.', [6, 12, 44, 30, 30, 13, 11, 26]);
+      Q.getCell('A5').value = 'A.  AUTOMATIC CHECKS'; Q.getCell('A5').font = { bold: true, color: { argb: HEADC.qs } };
       head(Q, 6, ['#', '', 'Check', 'Result', 'What to do', '', 'Status', '']); Q.views = [{ showGridLines: false }];
       [['Unpriced lines', 'COUNTIF(Rates!N6:N' + rEnd + ',"NOT PRICED")', 'Price them on the QS CRM Estimate page', 1],
         ['Lines below our cost', 'COUNTIF(Rates!N6:N' + rEnd + ',"BELOW COST")', 'Raise the rate or note why the loss is accepted', 1],
@@ -484,19 +489,31 @@
         var rr = 7 + i; cell(Q, rr, 1, i + 1); cell(Q, rr, 3, c[0]); cell(Q, rr, 4, f(c[1])); cell(Q, rr, 5, c[2]);
         cell(Q, rr, 7, f('IF(D' + rr + '=0,"OK","' + (c[3] ? 'CHECK' : 'INFO') + '")'));
       });
-      var qh = 13; Q.getCell('A' + (qh - 1)).value = 'B.  QUERIES TO THE CLIENT / ASSUMPTIONS'; Q.getCell('A' + (qh - 1)).font = { bold: true, color: { argb: NAVY } };
+      var qh = 13; Q.getCell('A' + (qh - 1)).value = 'B.  QUERIES TO THE CLIENT / ASSUMPTIONS'; Q.getCell('A' + (qh - 1)).font = { bold: true, color: { argb: HEADC.qs } };
       head(Q, qh, ['#', 'Item', 'Issue (what the document says)', 'How it is priced now', 'Ask the client', 'Risk (B$)', 'Status', 'Closed: date / by / result']); Q.views = [{ showGridLines: false }];
       var qa = qh + 1, qb = qh + 25, qn = 0;
       lines.filter(function (l) { return l.note && !/^\[SSOR/.test(l.note); }).slice(0, 25).forEach(function (l) {
         var rr = qa + qn++; cell(Q, rr, 1, qn); cell(Q, rr, 2, l.item_id); cell(Q, rr, 3, l.note); cell(Q, rr, 4, (KIND[l.skind || l.ckind] || '') + (l.rate != null ? ' B$' + money(l.rate) : '')); cell(Q, rr, 7, 'Open');
       });
-      for (var rr = qa; rr <= qb; rr++) { for (var c = 1; c <= 8; c++) Q.getRow(rr).getCell(c).border = BOX; Q.getCell('G' + rr).dataValidation = { type: 'list', allowBlank: true, formulae: ['"Open,Closed"'] }; Q.getCell('F' + rr).numFmt = M; }
-      Q.addConditionalFormatting({ ref: 'G7:G' + qb, rules: [{ type: 'cellIs', operator: 'equal', formulae: ['"Closed"'], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: GRN } } } },
-        { type: 'cellIs', operator: 'equal', formulae: ['"OK"'], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: GRN } } } },
-        { type: 'cellIs', operator: 'equal', formulae: ['"Open"'], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: AMB } } } },
-        { type: 'cellIs', operator: 'equal', formulae: ['"CHECK"'], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: AMB } } } }] });
-      cell(Q, qb + 2, 3, 'Open items (checks + queries)', { bold: true }); cell(Q, qb + 2, 4, f('COUNTIF(G7:G10,"CHECK")+COUNTIF(G' + qa + ':G' + qb + ',"Open")'), { bold: true, fill: INT });
+      for (var rr = qa; rr <= qb; rr++) { for (var c = 1; c <= 8; c++) Q.getRow(rr).getCell(c).border = BOX; Q.getCell('G' + rr).dataValidation = { type: 'list', allowBlank: true, formulae: ['"Open,Critical,Closed"'] }; Q.getCell('F' + rr).numFmt = M; }
+      Q.addConditionalFormatting({ ref: 'G7:G' + qb, rules: [['"Closed"', ST_OK, 'FF000000'], ['"OK"', ST_OK, 'FF000000'], ['"Open"', ST_OPEN, 'FF000000'], ['"INFO"', ST_OPEN, 'FF000000'],
+        ['"Critical"', ST_CRIT, 'FFFFFFFF'], ['"CHECK"', ST_CRIT, 'FFFFFFFF']].map(function (x) { return { type: 'cellIs', operator: 'equal', formulae: [x[0]], style: { fill: sfill(x[1]), font: { bold: true, color: { argb: x[2] } } } }; }) });
+      cell(Q, qb + 2, 3, 'Open items (checks + queries)', { bold: true }); cell(Q, qb + 2, 4, f('COUNTIF(G7:G10,"CHECK")+COUNTIF(G' + qa + ':G' + qb + ',"Open")+COUNTIF(G' + qa + ':G' + qb + ',"Critical")'), { bold: true, fill: INT });
       Sm.getCell('B' + openRow).value = f("'Queries & checks'!D" + (qb + 2));
+      // house style: Calibri everywhere, codes / units / conf. / status centred, totals 12 pt bold
+      wb.eachSheet(function (ws) {
+        ws.eachRow(function (row, rn) {
+          row.eachCell(function (x, cn) {
+            var ft = x.font || {}, al = x.alignment || {}, v = x.value, h = al.horizontal;
+            if (rn > 4 && h == null && typeof v === 'string' && v.length <= 9 && v.trim().indexOf(' ') < 0) h = 'center';
+            if (rn > 4 && ws.name === 'Queries & checks' && (cn === 4 || cn === 7) && v != null && !/^[A-Z]\.  /.test(String(v))) h = 'center';
+            x.alignment = { wrapText: al.wrapText, vertical: 'middle', horizontal: h };
+            var big = x.fill && x.fill.fgColor && x.fill.fgColor.argb === GREY && v != null && rn > 5;
+            x.font = { name: 'Calibri', bold: ft.bold || big, italic: ft.italic, size: big ? 12 : ft.size, color: ft.color };
+          });
+        });
+      });
+      Q.getCell('A5').alignment = { horizontal: 'left', vertical: 'middle' }; Q.getCell('A' + (qh - 1)).alignment = { horizontal: 'left', vertical: 'middle' };
       wb.calcProperties.fullCalcOnLoad = true;
       return wb.xlsx.writeBuffer();
     }).then(function (buf) {
