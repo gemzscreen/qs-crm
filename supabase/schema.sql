@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.1.1
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.2.0
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -7897,7 +7897,11 @@ begin
     'lp_params', coalesce((select jsonb_agg(to_jsonb(x) order by x.sort) from pricing.lp_params x), '[]'),
     'lp_items', coalesce((select jsonb_agg(to_jsonb(x) - 'data' order by x.sort) from pricing.lp_items x), '[]'),
     'past', coalesce((select jsonb_agg(jsonb_build_object('tender', a.tender, 'item', a.item, 'description', a.description, 'unit', a.unit, 'rate', a.rate,
-        'direct', a.direct, 'kind', a.kind, 'file', a.file, 'promoted_to', a.promoted_to) order by pricing.natkey(a.tender), a.sort) from pricing.past a), '[]'));
+        'direct', a.direct, 'kind', a.kind, 'file', a.file, 'promoted_to', a.promoted_to) order by pricing.natkey(a.tender), a.sort) from pricing.past a), '[]'),
+    -- v5.2.0
+    'past_bq', coalesce((select jsonb_agg(jsonb_build_object('tender', b.tender, 'bill', b.bill, 'page', b.page, 'item', b.item, 'heading', b.heading,
+        'description', b.description, 'qty', b.qty, 'unit', b.unit, 'rate', b.rate, 'amount', b.amount, 'remarks', b.remarks, 'win_rate', b.win_rate,
+        'win_note', b.win_note, 'file', b.file) order by pricing.natkey(b.tender), b.sort) from pricing.past_bq b), '[]'));
 end $$;
 
 do $$
@@ -8173,20 +8177,6 @@ begin
     'sor', (select to_jsonb(s) from pricing.sor s where s.code = b.code),
     'log', coalesce((select jsonb_agg(to_jsonb(l) - 'data' order by l.id desc) from (select * from pricing.log where code = b.code order by id desc limit 50) l), '[]'));
 end $$;
-/* past tender build-ups: the loaded tenders, and the items of one tender or those matching a search (200 at most) */
-create or replace function public.crm_prpast(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
-declare t text := btrim(coalesce(p ->> 'tender', '')); w text[] := regexp_split_to_array(lower(btrim(coalesce(p ->> 'q', ''))), '\s+');
-begin
-  perform crm_needs('pricing', 'read');
-  if w = array[''] then w := array[]::text[]; end if;
-  return jsonb_build_object(
-    'tenders', coalesce((select jsonb_agg(x order by pricing.natkey(x ->> 'tender')) from (select jsonb_build_object('tender', tender, 'file', max(file), 'kind', max(kind), 'items', count(*),
-        'promoted', count(*) filter (where promoted_to <> ''), 'loaded_at', crm_ftz(max(loaded_at)), 'loaded_by', max(loaded_by)) x from pricing.past group by tender) q), '[]'),
-    'items', case when t = '' and cardinality(w) = 0 then '[]'::jsonb else coalesce((select jsonb_agg(to_jsonb(x) - 'loaded_at' order by pricing.natkey(x.tender), x.sort) from (
-        select * from pricing.past a where (t = '' or a.tender = t)
-          and (cardinality(w) = 0 or (select bool_and(strpos(lower(a.tender || ' ' || a.item || ' ' || a.description || ' ' || a.lines::text), x) > 0) from unnest(w) x))
-        order by pricing.natkey(a.tender), a.sort limit 200) x), '[]') end);
-end $$;
 /* for the QS CRM bell (writers): rates moved > 15% not checked yet, build-ups with errors */
 create or replace function public.crm_pralerts(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
 begin
@@ -8361,24 +8351,6 @@ declare me profiles := crm_needs('pricing', 'write');
 begin
   return crm_out(crm_prcalc(true, 'recalculated by ' || crm_prme()));
 end $$;
-/* load past build-ups of one tender (replaces that tender's earlier load): p = {tender, file, kind, rows: [{item, description, unit, rate,
-   direct, used, lines: [{res, kind, description, qty, unit, price, amount, basis}], data}]} */
-create or replace function public.crm_prpastload(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
-declare me profiles := crm_needs('pricing', 'write'); t text := btrim(coalesce(p ->> 'tender', '')); n int; was int;
-begin
-  if t = '' then raise exception 'Give the tender (e.g. T19, FM 3)'; end if;
-  if jsonb_typeof(p -> 'rows') is distinct from 'array' or jsonb_array_length(p -> 'rows') = 0 then raise exception 'No priced items found in the file'; end if;
-  select count(*) into was from pricing.past where tender = t;
-  delete from pricing.past where tender = t;
-  insert into pricing.past (tender, file, kind, item, description, unit, rate, direct, used, lines, data, sort, loaded_by)
-  select t, coalesce(p ->> 'file', ''), coalesce(nullif(p ->> 'kind', ''), 'Rate Analysis'), coalesce(x ->> 'item', ''), coalesce(x ->> 'description', ''),
-    coalesce(x ->> 'unit', ''), crm_prnum(x -> 'rate'), crm_prnum(x -> 'direct'), crm_prnum(x -> 'used'), coalesce(x -> 'lines', '[]'), coalesce(x -> 'data', '{}'),
-    o::int, crm_prme()
-  from jsonb_array_elements(p -> 'rows') with ordinality e(x, o);
-  get diagnostics n = row_count;
-  perform crm_log('pricing', null, 'Past build-ups ' || t || ' loaded: ' || n || ' items' || case when was > 0 then ' (replaced ' || was || ')' else '' end);
-  return crm_out(jsonb_build_object('tender', t, 'items', n, 'replaced', was));
-end $$;
 /* turn a past item into a library build-up (fixed quantities, Conf. C as a past rate): p = {id, code, trade, replace} */
 create or replace function public.crm_prpromote(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
 declare me profiles := crm_needs('pricing', 'write'); a pricing.past; v_code text := upper(btrim(coalesce(p ->> 'code', ''))); out jsonb; ln jsonb;
@@ -8416,5 +8388,192 @@ begin
   for f in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'pricing' loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
+  end loop;
+end $$;
+
+
+-- =====================================================================================================
+-- v5.2.0 Tender analysis (rate library): past BQ lines, tender results, winning rates, top-50 refresh list, health
+--   * pricing.past_bq = the priced bill lines (B1, B2 ...) of each past tender workbook, loaded with its build-ups (crm_prpastload).
+--   * Results are entered by hand in QS CRM (Tenders: winner, winning sum); the rate library only reads them (match on the T number).
+--     A winning rate per BQ line is optional (crm_prwin) and survives a reload of the same tender (same bill + item + description).
+--   * Pricing viewers see BQ lines and rates but not tender sums, winners or winning rates.
+--   * Top-50 refresh list: resources ranked by what they cost across the past build-ups ("Net amount for bill", else amount);
+--     due for refresh when the price is stale (> 6 months), undated, Conf. C or has no valid quote.
+--   * OCCM close-out is NOT part of the rate library (FM side only).
+-- =====================================================================================================
+create table if not exists pricing.past_bq (
+  id bigserial primary key, tender text not null default '', file text not null default '', bill text not null default '', page text not null default '',
+  item text not null default '', heading text not null default '', description text not null default '', qty numeric, unit text not null default '',
+  rate numeric, amount numeric, remarks text not null default '', win_rate numeric, win_note text not null default '', sort int not null default 0,
+  loaded_at timestamptz not null default now(), loaded_by text not null default ''
+);
+create index if not exists pricing_past_bq_tender on pricing.past_bq (tender);
+do $$ begin execute 'alter table pricing.past_bq enable row level security'; end $$;
+revoke all on all tables in schema pricing from public, anon, authenticated;
+
+/* the QS CRM tender of a past-tender label (T19 = T19 or T019); null for FM / IP labels */
+create or replace function public.crm_prtender(p_t text) returns public.tenders language sql stable security definer set search_path = public as $$
+  select t.* from tenders t where p_t ~* '^T\d+$' and t.arza_no ~* '^T\d+$' and substring(t.arza_no from 2)::int = substring(p_t from 2)::int
+  order by t.updated_at desc limit 1
+$$;
+/* tender result as the rate library shows it (sums and winner only for those who may see tender sums) */
+create or replace function public.crm_prresult(p_t text, p_full boolean) returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare t tenders := crm_prtender(p_t);
+begin
+  if t.arza_no is null then return null; end if;
+  return jsonb_build_object('arza_no', t.arza_no, 'title', coalesce(nullif(t.title_en, ''), t.title), 'client', t.client, 'closing_date', t.closing_date, 'status', t.status)
+    || case when p_full then jsonb_build_object('our_sum', t.our_sum, 'winner', t.winner, 'winning_sum', t.winning_sum, 'diff_pct', t.diff_pct, 'result_date', t.result_date)
+       else '{}'::jsonb end;
+end $$;
+
+/* past tenders: the loaded tenders (build-ups + BQ lines + QS CRM result), and the build-up items of one tender or those matching a search (200 at most) */
+create or replace function public.crm_prpast(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare me profiles := crm_needs('pricing', 'read'); v_full boolean := me.role <> 'prv';
+  t text := btrim(coalesce(p ->> 'tender', '')); w text[] := regexp_split_to_array(lower(btrim(coalesce(p ->> 'q', ''))), '\s+');
+begin
+  if w = array[''] then w := array[]::text[]; end if;
+  return jsonb_build_object('full', v_full,
+    'tenders', coalesce((select jsonb_agg(jsonb_build_object('tender', k.tender,
+        'file', coalesce((select max(file) from pricing.past where tender = k.tender), (select max(file) from pricing.past_bq where tender = k.tender)),
+        'kind', coalesce((select max(kind) from pricing.past where tender = k.tender), 'BQ lines'),
+        'items', (select count(*) from pricing.past where tender = k.tender),
+        'promoted', (select count(*) from pricing.past where tender = k.tender and promoted_to <> ''),
+        'bq', (select count(*) from pricing.past_bq where tender = k.tender),
+        'bq_sum', (select round(sum(amount), 2) from pricing.past_bq where tender = k.tender),
+        'wins', case when v_full then (select count(*) from pricing.past_bq where tender = k.tender and win_rate is not null) end,
+        'loaded_at', crm_ftz(greatest((select max(loaded_at) from pricing.past where tender = k.tender), (select max(loaded_at) from pricing.past_bq where tender = k.tender))),
+        'loaded_by', coalesce((select max(loaded_by) from pricing.past where tender = k.tender), (select max(loaded_by) from pricing.past_bq where tender = k.tender)),
+        'result', crm_prresult(k.tender, v_full)) order by pricing.natkey(k.tender))
+      from (select tender from pricing.past union select tender from pricing.past_bq) k), '[]'),
+    'items', case when t = '' and cardinality(w) = 0 then '[]'::jsonb else coalesce((select jsonb_agg(to_jsonb(x) - 'loaded_at' order by pricing.natkey(x.tender), x.sort) from (
+        select * from pricing.past a where (t = '' or a.tender = t)
+          and (cardinality(w) = 0 or (select bool_and(strpos(lower(a.tender || ' ' || a.item || ' ' || a.description || ' ' || a.lines::text), x) > 0) from unnest(w) x))
+        order by pricing.natkey(a.tender), a.sort limit 200) x), '[]') end);
+end $$;
+
+/* past BQ lines: one tender, or a word search across all tenders (300 lines at most). p = {tender, q} */
+create or replace function public.crm_prbq(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare me profiles := crm_needs('pricing', 'read'); v_full boolean := me.role <> 'prv';
+  t text := btrim(coalesce(p ->> 'tender', '')); w text[] := regexp_split_to_array(lower(btrim(coalesce(p ->> 'q', ''))), '\s+'); n int;
+begin
+  if w = array[''] then w := array[]::text[]; end if;
+  if t = '' and cardinality(w) = 0 then return jsonb_build_object('full', v_full, 'total', 0, 'lines', '[]'::jsonb); end if;
+  select count(*) into n from pricing.past_bq b where (t = '' or b.tender = t)
+    and (cardinality(w) = 0 or (select bool_and(strpos(lower(b.tender || ' ' || b.bill || ' ' || b.item || ' ' || b.heading || ' ' || b.description || ' ' || b.unit || ' ' || b.remarks), x) > 0) from unnest(w) x));
+  return jsonb_build_object('full', v_full, 'total', n, 'lines', coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'tender', x.tender, 'bill', x.bill, 'page', x.page,
+      'item', x.item, 'heading', x.heading, 'description', x.description, 'qty', x.qty, 'unit', x.unit, 'rate', x.rate, 'amount', x.amount, 'remarks', x.remarks)
+      || case when v_full then jsonb_build_object('win_rate', x.win_rate, 'win_note', x.win_note,
+           'win_diff', case when coalesce(x.win_rate, 0) > 0 and x.rate is not null then round((x.rate / x.win_rate - 1) * 100, 1) end) else '{}'::jsonb end
+      order by pricing.natkey(x.tender), x.sort) from (
+    select * from pricing.past_bq b where (t = '' or b.tender = t)
+      and (cardinality(w) = 0 or (select bool_and(strpos(lower(b.tender || ' ' || b.bill || ' ' || b.item || ' ' || b.heading || ' ' || b.description || ' ' || b.unit || ' ' || b.remarks), x) > 0) from unnest(w) x))
+    order by pricing.natkey(b.tender), b.sort limit 300) x), '[]'));
+end $$;
+
+/* top-N resources by what they cost across the past build-ups, with their library price, age, Conf. and best valid quote. p = {n (default 50)} */
+create or replace function public.crm_prtop(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare me profiles := crm_needs('pricing', 'read'); n int := least(greatest(coalesce(crm_prnum(p -> 'n'), 50)::int, 1), 500); tot numeric; out jsonb;
+begin
+  with u as (
+    select upper(l ->> 'res') code, a.tender, l ->> 'description' d,
+      coalesce(crm_prnum(l -> 'bill_amount'), crm_prnum(l -> 'amount') * coalesce(crm_prnum(a.data -> 'bill_qty'), 1)) v
+    from pricing.past a cross join lateral jsonb_array_elements(a.lines) l
+    where coalesce(l ->> 'res', '') <> '' and exists (select 1 from pricing.resources r where r.code = upper(l ->> 'res'))),
+  t as (select code, sum(v) value, count(distinct tender) tenders, (array_agg(tender order by pricing.natkey(tender) desc))[1] last_tender,
+      mode() within group (order by d) past_name from u group by code having sum(v) > 0)
+  select sum(value), coalesce(jsonb_agg(z order by (z ->> 'rank')::int) filter (where (z ->> 'rank')::int <= n), '[]') into tot, out from (
+    select t.value, jsonb_build_object('rank', row_number() over (order by t.value desc, t.code), 'code', r.code, 'grp', r.grp, 'name', r.name, 'unit', r.unit,
+      'price', r.price, 'conf', r.conf, 'price_date', r.price_date, 'age', crm_prage(r.price_date), 'best', crm_prbest(r.code),
+      'value', round(t.value, 2), 'tenders', t.tenders, 'last_tender', t.last_tender, 'past_name', t.past_name,
+      'refresh', crm_prage(r.price_date) <> '' or r.conf = 'C' or crm_prbest(r.code) is null) z
+    from t join pricing.resources r on r.code = t.code) q;
+  select coalesce(jsonb_agg(x || jsonb_build_object('share', case when tot > 0 then round((x ->> 'value')::numeric / tot * 100, 1) end) order by (x ->> 'rank')::int), '[]')
+    into out from jsonb_array_elements(out) x;
+  return jsonb_build_object('n', n, 'total', round(coalesce(tot, 0), 2), 'tenders', (select count(distinct tender) from pricing.past where jsonb_array_length(lines) > 0), 'rows', out);
+end $$;
+
+/* rate library health for the QS CRM dashboard */
+create or replace function public.crm_prhealth(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare me profiles := crm_needs('pricing', 'read'); top jsonb;
+begin
+  top := crm_prtop(jsonb_build_object('n', 50));
+  return jsonb_build_object(
+    'resources', (select count(*) from pricing.resources),
+    'priced', (select count(*) from pricing.resources where price is not null),
+    'fresh', (select count(*) from pricing.resources where price is not null and crm_prage(price_date) = ''),
+    'amber', (select count(*) from pricing.resources where price is not null and crm_prage(price_date) = 'amber'),
+    'red', (select count(*) from pricing.resources where price is not null and crm_prage(price_date) = 'red'),
+    'nodate', (select count(*) from pricing.resources where price is not null and crm_prage(price_date) = 'nodate'),
+    'conf', jsonb_build_object('A', (select count(*) from pricing.resources where conf = 'A'), 'B', (select count(*) from pricing.resources where conf = 'B'),
+      'C', (select count(*) from pricing.resources where conf = 'C')),
+    'quotes_valid', (select count(*) from pricing.quotes q where crm_prvalid(q)),
+    'quotes_expiring', (select count(*) from pricing.quotes q where crm_prvalid(q) and coalesce(q.valid_until, q.quote_date + 30) <= crm_today() + 30),
+    'build_ups', (select count(*) from pricing.bu), 'bu_errors', (select count(*) from pricing.bu where err <> ''),
+    'moved', (select count(*) from pricing.bu where moved_from is not null),
+    'past_tenders', (select count(*) from (select tender from pricing.past union select tender from pricing.past_bq) k),
+    'top', jsonb_array_length(top -> 'rows'),
+    'refresh_due', (select count(*) from jsonb_array_elements(top -> 'rows') x where (x ->> 'refresh')::boolean),
+    'import', (select v from pricing.meta where k = 'import'), 'calc', (select v from pricing.meta where k = 'calc'));
+end $$;
+
+/* load one past tender workbook (replaces that tender's earlier load): p = {tender, file, kind, rows: [build-up items as v5.1], bq: [{bill, page, item,
+   heading, description, qty, unit, rate, amount, remarks}]}. Winning rates already entered are kept on lines with the same bill + item + description. */
+create or replace function public.crm_prpastload(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare me profiles := crm_needs('pricing', 'write'); t text := btrim(coalesce(p ->> 'tender', '')); n int := 0; nb int := 0; was int; wasb int; kept int := 0; wins jsonb;
+  r jsonb := case when jsonb_typeof(p -> 'rows') = 'array' then p -> 'rows' else '[]' end; b jsonb := case when jsonb_typeof(p -> 'bq') = 'array' then p -> 'bq' else '[]' end;
+begin
+  if t = '' then raise exception 'Give the tender (e.g. T19, FM 3)'; end if;
+  if jsonb_array_length(r) = 0 and jsonb_array_length(b) = 0 then raise exception 'No priced items found in the file'; end if;
+  select count(*) into was from pricing.past where tender = t;
+  select count(*) into wasb from pricing.past_bq where tender = t;
+  select coalesce(jsonb_object_agg(bill || '|' || item || '|' || left(description, 80), jsonb_build_object('r', win_rate, 'n', win_note)), '{}') into wins
+    from pricing.past_bq where tender = t and (win_rate is not null or win_note <> '');
+  delete from pricing.past where tender = t;
+  delete from pricing.past_bq where tender = t;
+  insert into pricing.past (tender, file, kind, item, description, unit, rate, direct, used, lines, data, sort, loaded_by)
+  select t, coalesce(p ->> 'file', ''), coalesce(nullif(p ->> 'kind', ''), 'Rate Analysis'), coalesce(x ->> 'item', ''), coalesce(x ->> 'description', ''),
+    coalesce(x ->> 'unit', ''), crm_prnum(x -> 'rate'), crm_prnum(x -> 'direct'), crm_prnum(x -> 'used'), coalesce(x -> 'lines', '[]'), coalesce(x -> 'data', '{}'),
+    o::int, crm_prme()
+  from jsonb_array_elements(r) with ordinality e(x, o);
+  get diagnostics n = row_count;
+  insert into pricing.past_bq (tender, file, bill, page, item, heading, description, qty, unit, rate, amount, remarks, sort, loaded_by)
+  select t, coalesce(p ->> 'file', ''), coalesce(x ->> 'bill', ''), coalesce(x ->> 'page', ''), coalesce(x ->> 'item', ''), left(coalesce(x ->> 'heading', ''), 300),
+    coalesce(x ->> 'description', ''), crm_prnum(x -> 'qty'), coalesce(x ->> 'unit', ''), crm_prnum(x -> 'rate'), crm_prnum(x -> 'amount'), coalesce(x ->> 'remarks', ''),
+    o::int, crm_prme()
+  from jsonb_array_elements(b) with ordinality e(x, o);
+  get diagnostics nb = row_count;
+  update pricing.past_bq q set win_rate = crm_prnum(wins -> (q.bill || '|' || q.item || '|' || left(q.description, 80)) -> 'r'),
+      win_note = coalesce(wins -> (q.bill || '|' || q.item || '|' || left(q.description, 80)) ->> 'n', '')
+   where q.tender = t and wins ? (q.bill || '|' || q.item || '|' || left(q.description, 80));
+  get diagnostics kept = row_count;
+  perform crm_log('pricing', null, 'Past tender ' || t || ' loaded: ' || n || ' build-ups, ' || nb || ' BQ lines'
+    || case when was + wasb > 0 then ' (replaced ' || was || ' + ' || wasb || ')' else '' end || case when kept > 0 then ', ' || kept || ' winning rates kept' else '' end);
+  return crm_out(jsonb_build_object('tender', t, 'items', n, 'bq', nb, 'replaced', was, 'replaced_bq', wasb, 'wins_kept', kept));
+end $$;
+
+/* winning rate of one past BQ line (from the tender result, entered by hand): p = {id, win_rate (blank = clear), win_note} */
+create or replace function public.crm_prwin(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare me profiles := crm_needs('pricing', 'write'); b pricing.past_bq; v numeric := crm_prnum(p -> 'win_rate');
+begin
+  if v is not null and v < 0 then raise exception 'The winning rate cannot be negative'; end if;
+  update pricing.past_bq set win_rate = v, win_note = left(btrim(coalesce(p ->> 'win_note', '')), 300) where id = crm_prnum(p -> 'id') returning * into b;
+  if not found then raise exception 'BQ line not found'; end if;
+  perform crm_log('pricing', null, 'Winning rate ' || b.tender || ' ' || b.bill || ' item ' || b.item || ': ' || coalesce(v::text, 'cleared'));
+  return crm_out(jsonb_build_object('id', b.id, 'win_rate', b.win_rate, 'win_note', b.win_note,
+    'win_diff', case when coalesce(b.win_rate, 0) > 0 and b.rate is not null then round((b.rate / b.win_rate - 1) * 100, 1) end));
+end $$;
+
+do $$
+declare f record;
+begin
+  for f in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where n.nspname = 'public' and p.proname in ('crm_prtender', 'crm_prresult') loop
+    execute format('revoke all on function %s from public, anon, authenticated', f.sig);
+  end loop;
+  for f in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where n.nspname = 'public' and p.proname in ('crm_prpast', 'crm_prbq', 'crm_prtop', 'crm_prhealth', 'crm_prpastload', 'crm_prwin') loop
+    execute format('revoke all on function %s from public, anon', f.sig);
+    execute format('grant execute on function %s to authenticated', f.sig);
   end loop;
 end $$;

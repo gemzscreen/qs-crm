@@ -1,5 +1,5 @@
 /**
- * QS CRM — Google Drive file service (Apps Script), v5.1.0
+ * QS CRM — Google Drive file service (Apps Script), v5.2.0
  * From v2.1.0 the data lives in Supabase. This script only:
  *   - stores tender files in Google Drive (one sub-folder per tender) and returns the links;
  *   - optionally creates sign-in accounts for the Users page (needs the Supabase service key);
@@ -28,6 +28,7 @@
  *     are in its File › Version history. The backup is one-way (Supabase -> sheet); prices typed into the sheet are NOT read back.
  *   - v5.1.0: the backup also writes the rate library build-ups: Build-ups (every line with its rate totals), Outputs, Labour & Plant
  *     (inputs and the worked-out man-day / staff / plant rates), Past tenders and Settings. Paste, save and deploy a new version.
+ *   - v5.2.0: the backup also writes "Past BQ lines" (the priced bill lines of every past tender, with the winning rates entered).
  *   - v4.0.0: follows the role matrix that crm_me returns (me.perms): tender files = Tenders writers; Procurement files
  *     (quotes, the boss's award approval, value-log evidence, logo) = RFQ / QS Performance writers incl. Procurement;
  *     masterlist reading = BQ Library or RFQ readers (not Project engineers); masterlist changes = rate-proposal writers.
@@ -214,12 +215,15 @@ function pricingNightly() {
     pricingWrite_(ss, 'Labour & Plant', lp.map(function (r) { var a = r.slice(); while (a.length < w) a.push(''); return a; })); }
   pricingTab_(ss, 'Past tenders', d.past, [['Tender', 'tender'], ['Item', 'item'], ['Description', 'description'], ['Unit', 'unit'], ['Direct cost (B$)', 'direct'],
     ['Rate (B$)', 'rate'], ['Kind', 'kind'], ['File', 'file'], ['Promoted to', 'promoted_to']]);
+  // v5.2.0: past BQ lines with the winning rates entered from the tender results
+  pricingTab_(ss, 'Past BQ lines', d.past_bq, [['Tender', 'tender'], ['Bill', 'bill'], ['Page', 'page'], ['Item', 'item'], ['Heading', 'heading'], ['Description', 'description'],
+    ['Qty', 'qty'], ['Unit', 'unit'], ['Rate (B$)', 'rate'], ['Amount (B$)', 'amount'], ['Remarks', 'remarks'], ['Winning rate (B$)', 'win_rate'], ['Winning rate note', 'win_note'], ['File', 'file']]);
   var st = d.settings || {};
   pricingWrite_(ss, 'Settings', [['Setting', 'Value'], ['Default overhead (head office)', st.oh], ['Default profit', st.pr], ['Price base of the library', st.price_base || '']]);
   pricingWrite_(ss, 'About', [['ARZA Pricing Backup - read only'], ['Copied from QS CRM (Supabase, schema pricing) at ' + d.at + ' by the nightly job.'],
     ['Change prices in QS CRM › Rate library, not here: this sheet is overwritten every night. Older days: File › Version history.'],
     ['Counts: ' + (d.resources || []).length + ' resources, ' + (d.quotes || []).length + ' quotes, ' + (d.suppliers || []).length + ' suppliers, ' +
-      (d.sor || []).length + ' ARZA SOR rates, ' + bu.length + ' build-ups, ' + (d.outputs || []).length + ' Outputs keys, ' + (d.past || []).length + ' past tender items, ' +
+      (d.sor || []).length + ' ARZA SOR rates, ' + bu.length + ' build-ups, ' + (d.outputs || []).length + ' Outputs keys, ' + (d.past || []).length + ' past tender items, ' + (d.past_bq || []).length + ' past BQ lines, ' +
       (d.log || []).length + ' log lines']]);
   var first = ss.getSheets()[0]; if (first.getName() === 'Sheet1' && first.getLastRow() === 0) ss.deleteSheet(first);
   Logger.log('Rate library backed up: ' + (d.resources || []).length + ' resources, ' + (d.quotes || []).length + ' quotes.');
@@ -283,7 +287,7 @@ function jiraFetch_() {
 
 function doGet() {
   var p = PropertiesService.getScriptProperties();
-  return json_({ ok: true, app: 'QS CRM file service', version: '5.1.0', supabase: !!p.getProperty('SUPABASE_URL'), drive: !!p.getProperty('DRIVE_ROOT_ID'),
+  return json_({ ok: true, app: 'QS CRM file service', version: '5.2.0', supabase: !!p.getProperty('SUPABASE_URL'), drive: !!p.getProperty('DRIVE_ROOT_ID'),
     users: !!p.getProperty('SUPABASE_SERVICE'), masterlist: !!mlIdSafe_(), jira: !!p.getProperty('JIRA_TOKEN') });
 }
 
@@ -310,7 +314,7 @@ var ACTIONS = {
   ping: function (req, me) {
     var p = PropertiesService.getScriptProperties(), ml = '', mlid = mlIdSafe_();
     if (mlid) { try { ml = SpreadsheetApp.openById(mlid).getName(); } catch (e) { ml = 'cannot open (' + String(e.message || e).slice(0, 80) + ')'; } }
-    return { email: me.email, role: me.role, drive: !!p.getProperty('DRIVE_ROOT_ID'), masterlist: !!mlid, ml_name: ml, users: !!p.getProperty('SUPABASE_SERVICE'), jira: !!p.getProperty('JIRA_TOKEN'), version: '5.1.0' };
+    return { email: me.email, role: me.role, drive: !!p.getProperty('DRIVE_ROOT_ID'), masterlist: !!mlid, ml_name: ml, users: !!p.getProperty('SUPABASE_SERVICE'), jira: !!p.getProperty('JIRA_TOKEN'), version: '5.2.0' };
   },
 
   /* v4.8.0: "Sync Jira" in the weekly report - read Jira now, store it with the user's own session (QS / admin) */
