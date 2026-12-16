@@ -2,6 +2,14 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.3.0 — 16 Dec 2026
+
+- New Estimate page (Pricing › Estimate, or the Estimate button on a tender’s Details): load the client’s blank BQ (bill sheets B1, B2 … or a BQ / SOQ sheet) and price it from the rate library. Each line is matched word by word (and by unit) against the ARZA SOR build-ups, library resources, past tender build-ups, past tendered rates and the MOE SSOR; the best matches show beside the line and all of them in the line’s window. Nothing is priced until QS chooses.
+- Each line has a cost basis (build-up, resource, past build-up or a typed net cost) and the rate = net cost × (1 + overhead) × (1 + profit), with the tender mark-up (library default unless changed) and an own mark-up per line; or a selling rate (SSOR item, past tendered rate or a typed rate). Costs follow the rate library live. Totals, net cost and margin per bill; below-cost, no-cost and no-quantity lines are flagged. Accept build-up / resource matches of 60%+ in one go.
+- SSOR rule (MOE / JKR tenders, decided 16 Dec 2026): Apply SSOR rule gives Conf. C lines the matched SSOR rate, never below our cost; those are flagged and keep our rate. Conf. A and B lines are never replaced.
+- Reloading a revised blank BQ (addendum) keeps the cost basis, rates and mark-up of lines with the same item ID. Send to tendered BQ writes the priced lines into the tender’s Tendered BQ and our tender sum (refused once revisions exist). The estimate is frozen when the tender is Submitted (or later) or its BQ is locked.
+- Database update (runs on merge): public.est, est_lines; crm_est, crm_estload, crm_esthints, crm_estsuggest, crm_estline, crm_estset, crm_estaccept, crm_estsend (new); crm_estmatch, crm_estlj and helpers (internal). No Code.gs change.
+
 ## v5.2.0 — 16 Dec 2026
 
 - Rate library › Past tenders (v5.2 tender analysis): loading a past tender workbook now also reads its priced bill sheets (B1, B2 …; internal pricing: the “… Priced” sheet; FM OCCM: the measured items) as BQ lines with their headings, and keeps each Rate Analysis line’s net amount for the bill. Totals and carried-forward lines are left out, so each tender’s BQ total matches its Summary sheet. Several workbooks can be picked and loaded at once.

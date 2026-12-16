@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-BBH8gxBnW8+iVHrAJg7xfVh87ZkvjKYESNOEzQWjqVU=' 'sha256-uriYN6ffgivSxJZOZN4SpV4lYHntvr3lYMi25x2TNTo=' 'sha256-LRUW1TyW7aNHEnGB+A4AcIwuUVxusFh0iJiyFo8RKQc=' 'sha256-EIv3+k9DiSqbYb+K1lGiBECnwIDYEj3RVZfjiJsp0l0=' 'sha256-ouGz4T8UVL7o43QSRdpv6feYxUtQTyXoaUSfpRZMFeg=' 'sha256-Ogm8WN9evIZH3c+KlMsrt/eD4j8cIl1dQYhRO/rm6SE=' 'sha256-eKPFcmINUczlQ9U8/2IOk2v7OfWA9N5xcX/6qLbX6r0=' 'sha256-xgF2qFywCm8kswKReCIBo78oswv5/WvyFDO2eo2Kvoo=' 'sha256-6MVmCQo1AfQMFrRgR0tr+8u4IbQMn1OHr2DH4g6Q+g8=' 'sha256-pyKv4pQluJIapmLknZNUAT/3Gn1w356Q7f0UNzFUqi8=' 'sha256-xYbAnYNeJ4Ljb+RyV4hbkcmw2jZg+NJf+pBLWBZHc2k=' 'sha256-d2OCwzSaZ8F/AqraPg9XnbhYmXbvT86ndT9DQotLTzY=' 'sha256-R9Pef9JirvV6bGvMkrn3gC/Ul873xX7dOSR1bu6A4PM=' 'sha256-uaWIfRNDEliG8cjyZ3B98ZWxS+aN/b5kuSRu22V4Qh4=' 'sha256-mDfhgWFK73cOFCe/DPRmySl+LpLx40Fpi6SZEYQLfQY=' 'sha256-GxTuwd0HmNI3KCR3MvOnFsr9gi7vUda2P/lU+7pzavs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://script.google.com https://script.googleusercontent.com https://dns.google https://cloudflare-dns.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-BBH8gxBnW8+iVHrAJg7xfVh87ZkvjKYESNOEzQWjqVU=' 'sha256-uriYN6ffgivSxJZOZN4SpV4lYHntvr3lYMi25x2TNTo=' 'sha256-LRUW1TyW7aNHEnGB+A4AcIwuUVxusFh0iJiyFo8RKQc=' 'sha256-EIv3+k9DiSqbYb+K1lGiBECnwIDYEj3RVZfjiJsp0l0=' 'sha256-ouGz4T8UVL7o43QSRdpv6feYxUtQTyXoaUSfpRZMFeg=' 'sha256-Ogm8WN9evIZH3c+KlMsrt/eD4j8cIl1dQYhRO/rm6SE=' 'sha256-eKPFcmINUczlQ9U8/2IOk2v7OfWA9N5xcX/6qLbX6r0=' 'sha256-xgF2qFywCm8kswKReCIBo78oswv5/WvyFDO2eo2Kvoo=' 'sha256-6MVmCQo1AfQMFrRgR0tr+8u4IbQMn1OHr2DH4g6Q+g8=' 'sha256-pyKv4pQluJIapmLknZNUAT/3Gn1w356Q7f0UNzFUqi8=' 'sha256-xYbAnYNeJ4Ljb+RyV4hbkcmw2jZg+NJf+pBLWBZHc2k=' 'sha256-d2OCwzSaZ8F/AqraPg9XnbhYmXbvT86ndT9DQotLTzY=' 'sha256-R9Pef9JirvV6bGvMkrn3gC/Ul873xX7dOSR1bu6A4PM=' 'sha256-uaWIfRNDEliG8cjyZ3B98ZWxS+aN/b5kuSRu22V4Qh4=' 'sha256-8atJTQtNt4e9q12+uLJ3cMAlKTMGoBNUcpdc5k5nnzM=' 'sha256-GxTuwd0HmNI3KCR3MvOnFsr9gi7vUda2P/lU+7pzavs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://script.google.com https://script.googleusercontent.com https://dns.google https://cloudflare-dns.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="description" content="ARZA SDN BHD QS CRM — tenders, contract BQ, pricing, procurement and projects.">
 <meta name="theme-color" content="#1f1f8a">
@@ -537,6 +537,7 @@ table.pft td:first-child{width:56%}
       <div class="ddm">
         <a href="#" data-v="library"><b>BQ Library</b><span>Every priced line, rate history</span></a>
         <a href="pricing.html" id="navRateLib" class="hidden"><b>Rate library</b><span>Resource prices, build-ups, quotes and suppliers (own page)</span></a>
+        <a href="estimate.html" id="navEstimate" class="hidden"><b>Estimate</b><span>Price a client's blank BQ from the rate library (own page)</span></a>
         <a href="#" data-v="master"><b>Masterlist</b><span>Rates and resources from the pricing sheet</span></a>
         <a href="#" data-v="qprices"><b>Quote prices</b><span>Price history per material from supplier quotes</span></a>
         <a href="#" data-v="rateprops"><b>Rate proposals <em class="nbadge hidden" id="nbProps"></em></b><span>Awarded prices to update the masterlist</span></a>
@@ -659,7 +660,7 @@ table.pft td:first-child{width:56%}
 <footer class="foot">
   <div class="fl"><span class="conn hidden" id="conn"><i></i><span></span></span><span class="fclock" id="fclock"></span></div>
   <div class="fc"><b>QS CRM ARZA SDN BHD</b> — Powered by <a href="https://darkwizlab.com" target="_blank" rel="noopener">Darkwiz Lab</a> 2026</div>
-  <div class="fr"><button id="btnVer" class="ver" title="What's new">v5.2.0</button></div>
+  <div class="fr"><button id="btnVer" class="ver" title="What's new">v5.3.0</button></div>
 </footer>
 
 <div class="modal hidden" id="verModal" role="dialog" aria-label="Change log"><div class="box">
@@ -3809,8 +3810,15 @@ table.pft td:first-child{width:56%}
 (function(){
 'use strict';
 /* ---------- version & user ---------- */
-var APP = { name:'ARZA QS CRM SYSTEM', version:'5.2.0', user:'Gemz' };
+var APP = { name:'ARZA QS CRM SYSTEM', version:'5.3.0', user:'Gemz' };
 var CHANGELOG = [
+  { v:'5.3.0', date:'16 Dec 2026', items:[
+    'New Estimate page (Pricing \u203a Estimate, or the Estimate button on a tender\u2019s Details): load the client\u2019s blank BQ (bill sheets B1, B2 \u2026 or a BQ / SOQ sheet) and price it from the rate library. Each line is matched word by word (and by unit) against the ARZA SOR build-ups, library resources, past tender build-ups, past tendered rates and the MOE SSOR; the best matches show beside the line and all of them in the line\u2019s window. Nothing is priced until QS chooses.',
+    'Each line has a cost basis (build-up, resource, past build-up or a typed net cost) and the rate = net cost \u00d7 (1 + overhead) \u00d7 (1 + profit), with the tender mark-up (library default unless changed) and an own mark-up per line; or a selling rate (SSOR item, past tendered rate or a typed rate). Costs follow the rate library live. Totals, net cost and margin per bill; below-cost, no-cost and no-quantity lines are flagged. Accept build-up / resource matches of 60%+ in one go.',
+    'SSOR rule (MOE / JKR tenders, decided 16 Dec 2026): Apply SSOR rule gives Conf. C lines the matched SSOR rate, never below our cost; those are flagged and keep our rate. Conf. A and B lines are never replaced.',
+    'Reloading a revised blank BQ (addendum) keeps the cost basis, rates and mark-up of lines with the same item ID. Send to tendered BQ writes the priced lines into the tender\u2019s Tendered BQ and our tender sum (refused once revisions exist). The estimate is frozen when the tender is Submitted (or later) or its BQ is locked.',
+    'Database update (runs on merge): public.est, est_lines; crm_est, crm_estload, crm_esthints, crm_estsuggest, crm_estline, crm_estset, crm_estaccept, crm_estsend (new); crm_estmatch, crm_estlj and helpers (internal). No Code.gs change.'
+  ]},
   { v:'5.2.0', date:'16 Dec 2026', items:[
     'Rate library \u203a Past tenders (v5.2 tender analysis): loading a past tender workbook now also reads its priced bill sheets (B1, B2 \u2026; internal pricing: the \u201c\u2026 Priced\u201d sheet; FM OCCM: the measured items) as BQ lines with their headings, and keeps each Rate Analysis line\u2019s net amount for the bill. Totals and carried-forward lines are left out, so each tender\u2019s BQ total matches its Summary sheet. Several workbooks can be picked and loaded at once.',
     'Past tenders shows each tender\u2019s QS CRM result beside its BQ total: title, client, status, our sum, winner, winning sum and the difference (enter the result in QS CRM Tenders as before). A Build-ups / BQ lines switch searches either across all tenders. QS can enter the winning rate of a BQ line (with its source) when the winner\u2019s rates are known; our rate against it is shown in %, and reloading the tender keeps it. Pricing viewers see BQ rates but no tender sums, winners or winning rates.',
@@ -4426,6 +4434,7 @@ function enter(){
   $('btnNew').classList.toggle('hidden', ro()); $('btnImport').classList.toggle('hidden', ro());
   $('navUsers').classList.toggle('hidden', !isAdmin()); applyMenus();
   $('navRateLib').classList.toggle('hidden', !(S.me&&S.me.perms&&S.me.perms.indexOf('pricing.read')>=0));
+  $('navEstimate').classList.toggle('hidden', !(S.me&&S.me.perms&&S.me.perms.indexOf('pricing.read')>=0&&S.me.perms.indexOf('tender.read')>=0));   // v5.3.0
   $('bell').classList.toggle('hidden', fileMode()||!S.me); NT.items=[]; notifDraw();
   clearInterval(NT.timer); if(!fileMode()) NT.timer=setInterval(function(){ if(S.me&&!document.hidden) notifLoad(); }, 300000);   // every 5 minutes
   if(!fileMode()){ if(can('rfq')) prLoad().catch(function(){}); setsLoad().catch(function(){}); }   // review-queue badge, letterhead, Drive link (quietly)
@@ -4656,6 +4665,7 @@ function drawTab(){
       btns='<button class="btn" id="bCancel">Cancel</button><button class="btn pri" id="bSave">'+(t._new?'Create tender':'Save changes')+'</button>';
       if(!t._new) btns = (locked ? '<button class="btn warn" id="bUnlock">Unlock BQ…</button>' : '<button class="btn" id="bLock">Lock BQ (submitted)</button>') + btns;
     }
+    if(!t._new && S.me && S.me.perms && S.me.perms.indexOf('pricing.read')>=0) btns='<a class="btn" href="estimate.html#'+encodeURIComponent(t.arza_no)+'" title="Price the client\'s blank BQ from the rate library (v5.3)">Estimate</a>'+btns;   // v5.3.0
     f.innerHTML='<span class="msg">'+(t._new?'':'Updated '+esc(fmtDate(t.updated_at)))+'</span>'+btns;
     if($('bSave')) $('bSave').onclick=save;
     if($('bCancel')) $('bCancel').onclick=cancel;
