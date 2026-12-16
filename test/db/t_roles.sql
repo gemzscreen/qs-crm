@@ -20,7 +20,7 @@ select pg_temp.ok(public.crm_can('viewer', 'perf', 'verify') and public.crm_can(
 select pg_temp.ok(public.crm_can('pm', 'tender', 'read') and not public.crm_can('pm', 'rfq', 'read') and not public.crm_can('pm', 'rates', 'read') and not public.crm_can('pm', 'perf', 'read'), 'Project manager: no RFQ group, no QS Performance');
 select pg_temp.ok(public.crm_can('pm', 'project', 'write') and not public.crm_can('pm', 'project', 'writeall') and public.crm_can('pm', 'project', 'readall'), 'Project manager reads all projects, writes assigned ones');
 select pg_temp.ok(not exists (select 1 from public.crm_perms() where role = 'site' and (area <> 'project' and area <> 'dash' or action in ('money', 'readall', 'writeall'))), 'Project engineer: own projects only, no money');
-select pg_temp.ok((select jsonb_agg(x order by x) from jsonb_array_elements_text(public.crm_perms_of('proc')) x) = '["rfq.award", "rfq.read", "rfq.write"]', 'Procurement: RFQ read, write, award only');
+select pg_temp.ok((select jsonb_agg(x order by x) from jsonb_array_elements_text(public.crm_perms_of('proc')) x) = '["pricing.read", "rfq.award", "rfq.read", "rfq.write"]', 'Procurement: RFQ read, write, award + rate library look-up (v5.0.0)');
 select pg_temp.ok(public.crm_role_label('proc') = 'Procurement' and public.crm_role_label('site') = 'Project engineer' and public.crm_area_label('rfq') = 'RFQs and suppliers', 'role and area labels');
 select pg_temp.ok(public.crm_log_ok('pm', 'T901') and public.crm_log_ok('pm', 'P01') and not public.crm_log_ok('pm', 'RFQ-2611-003') and not public.crm_log_ok('site', 'T901') and public.crm_log_ok('viewer', 'SUP-0001'), 'activity-log lines per role');
 

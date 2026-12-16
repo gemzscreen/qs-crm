@@ -1,5 +1,5 @@
 /**
- * QS CRM — Google Drive file service (Apps Script), v4.8.1
+ * QS CRM — Google Drive file service (Apps Script), v5.0.0
  * From v2.1.0 the data lives in Supabase. This script only:
  *   - stores tender files in Google Drive (one sub-folder per tender) and returns the links;
  *   - optionally creates sign-in accounts for the Users page (needs the Supabase service key);
@@ -22,6 +22,10 @@
  *     "Sync Jira" button (action jiraSync) does the same at once with the user's own session. Read only - nothing is written to Jira.
  *   - v4.8.1: the sync also reads the Jira field OFFICE (FM-WORKS / HQ-WORKS, field id in JIRA_OFFICE_FIELD below, default
  *     customfield_10077); the weekly QS FM report shows only the items whose OFFICE is FM-WORKS.
+ *   - v5.0.0: nightly backup of the rate library (Supabase schema "pricing") into the Google Sheet "ARZA Pricing Backup".
+ *     setPricingBackup() creates the sheet (in the Drive of the account that runs it), runs a first backup and installs a daily
+ *     trigger (pricingNightly, 1-2 am). Needs the secret key from setSupabase(). The sheet is overwritten each night: older days
+ *     are in its File › Version history. The backup is one-way (Supabase -> sheet); prices typed into the sheet are NOT read back.
  *   - v4.0.0: follows the role matrix that crm_me returns (me.perms): tender files = Tenders writers; Procurement files
  *     (quotes, the boss's award approval, value-log evidence, logo) = RFQ / QS Performance writers incl. Procurement;
  *     masterlist reading = BQ Library or RFQ readers (not Project engineers); masterlist changes = rate-proposal writers.
@@ -36,6 +40,7 @@
  *     "An unknown error has occurred" = several Google accounts signed in -> use an Incognito window with one account.
  *  2b. setMasterlist(): MASTERLIST_LINK is filled in. Run it once (allow Sheets access); it checks the ARZA SOR / Resources tabs.
  *  2c. (optional, v4.8.0) setJira(): paste the Jira site, email and API token, run once, put the PASTE- placeholders back, save.
+ *  2d. (v5.0.0) setPricingBackup(): run once (allow Sheets access). Logs the backup sheet link.
  *  3. Deploy › New deployment › Web app › Execute as: Me › Who has access: Anyone › Deploy.
  *     Copy the /exec URL into QS CRM › Admin Settings › Connections (saved in the database for every user).
  *  After editing this file: Deploy › Manage deployments › Edit › Version: New version.
@@ -147,6 +152,73 @@ function jiraHourly() {
   if (res.getResponseCode() >= 300) throw new Error('Supabase answered ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 300));
   Logger.log('Jira synced: ' + res.getContentText());
 }
+/* ---------- v5.0.0 rate library backup ---------- */
+function setPricingBackup() {
+  var p = PropertiesService.getScriptProperties();
+  if (!p.getProperty('SUPABASE_SERVICE')) throw new Error('Run setSupabase() with the secret key first: the backup reads the rate library with it.');
+  var id = p.getProperty('PRICING_BACKUP_ID'), ss = null;
+  if (id) { try { ss = SpreadsheetApp.openById(id); } catch (e) { ss = null; } }
+  if (!ss) { ss = SpreadsheetApp.create('ARZA Pricing Backup'); p.setProperty('PRICING_BACKUP_ID', ss.getId()); }
+  pricingNightly();
+  if (!ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'pricingNightly'; })) {
+    ScriptApp.newTrigger('pricingNightly').timeBased().everyDays(1).atHour(1).inTimezone('Asia/Brunei').create();
+    Logger.log('Nightly rate library backup installed (about 1 am Brunei time).');
+  }
+  Logger.log('Backup sheet: ' + ss.getUrl());
+}
+/* the daily trigger: Supabase (crm_prbackup, secret key only) -> one tab per table, overwritten */
+function pricingNightly() {
+  var p = PropertiesService.getScriptProperties(), service = p.getProperty('SUPABASE_SERVICE'), id = p.getProperty('PRICING_BACKUP_ID');
+  if (!service || !id) { Logger.log('Rate library backup skipped: run setPricingBackup() (needs the secret key from setSupabase()).'); return; }
+  var res = UrlFetchApp.fetch(p.getProperty('SUPABASE_URL') + '/rest/v1/rpc/crm_prbackup', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: adminHeaders_(service), payload: JSON.stringify({ p: {} })
+  });
+  if (res.getResponseCode() >= 300) throw new Error('Supabase answered ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 300));
+  var d = JSON.parse(res.getContentText()), ss = SpreadsheetApp.openById(id);
+  var best = function (r, k) { return r.best ? r.best[k] : ''; };
+  pricingTab_(ss, 'Resources', d.resources, [['Code', 'code'], ['Group', 'grp'], ['Resource', 'name'], ['Unit', 'unit'], ['Price (B$)', 'price'], ['Conf.', 'conf'],
+    ['Price date', 'price_date'], ['Price age', 'age'], ['Source / basis', 'source'], ['Best valid quote (B$)', function (r) { return best(r, 'price'); }],
+    ['Best quote basis', function (r) { return best(r, 'basis'); }], ['Best quote ID', function (r) { return best(r, 'quote_id'); }],
+    ['Updated at', 'updated_at'], ['Updated by', 'updated_by']]);
+  pricingTab_(ss, 'Quotes', d.quotes, [['Quote ID', 'id'], ['Supplier ID', 'supplier_id'], ['Supplier', 'supplier'], ['Res code', 'code'], ['Item (as written)', 'item'],
+    ['Unit (as quoted)', 'unit'], ['Currency', 'currency'], ['Unit price (quoted)', 'price_quoted'], ['FX to B$', 'fx'], ['Unit price (B$)', 'price'],
+    ['Quote date', 'quote_date'], ['Valid until', 'valid_until'], ['Status', 'status'], ['Compliant', 'compliant']]);
+  pricingTab_(ss, 'Suppliers', d.suppliers, [['Supplier ID', 'id'], ['Supplier', 'name'], ['Country', 'country'], ['Specialty', 'specialty'], ['Contact', 'contact'],
+    ['Email', 'email'], ['Phone/WhatsApp', 'phone']]);
+  pricingTab_(ss, 'ARZA SOR', d.sor, [['Code', 'code'], ['Trade', 'trade'], ['Description', 'description'], ['Unit', 'unit'], ['Net cost now (B$)', 'net_cost'],
+    ['All-in @ default mark-up (B$)', 'all_in'], ['SSOR ref', 'ssor_ref']]);
+  pricingTab_(ss, 'Log', d.log, [['Logged at', 'at'], ['Date', 'on_text'], ['Code', 'code'], ['Resource / item', 'item'], ['Unit', 'unit'], ['Old price (B$)', 'old_price'],
+    ['New price (B$)', 'new_price'], ['Source', 'source'], ['Link / reference', 'link'], ['Updated by', 'by_name'], ['Notes', 'note']]);
+  var lp = d.lp || [], w = lp.reduce(function (m, r) { return Math.max(m, r.length); }, 1);
+  pricingWrite_(ss, 'Labour & Plant', lp.map(function (r) { var a = r.slice(); while (a.length < w) a.push(''); return a; }));
+  pricingWrite_(ss, 'About', [['ARZA Pricing Backup - read only'], ['Copied from QS CRM (Supabase, schema pricing) at ' + d.at + ' by the nightly job.'],
+    ['Change prices in QS CRM › Rate library, not here: this sheet is overwritten every night. Older days: File › Version history.'],
+    ['Counts: ' + (d.resources || []).length + ' resources, ' + (d.quotes || []).length + ' quotes, ' + (d.suppliers || []).length + ' suppliers, ' +
+      (d.sor || []).length + ' ARZA SOR rates, ' + (d.log || []).length + ' log lines']]);
+  var first = ss.getSheets()[0]; if (first.getName() === 'Sheet1' && first.getLastRow() === 0) ss.deleteSheet(first);
+  Logger.log('Rate library backed up: ' + (d.resources || []).length + ' resources, ' + (d.quotes || []).length + ' quotes.');
+}
+/* rows (objects) -> key columns + every masterlist column kept in data (by header) */
+function pricingTab_(ss, name, rows, cols) {
+  rows = rows || [];
+  var extra = [], have = cols.map(function (c) { return c[0]; });
+  rows.forEach(function (r) { Object.keys(r.data || {}).forEach(function (k) { if (have.indexOf(k) < 0 && extra.indexOf(k) < 0) extra.push(k); }); });
+  var head = have.concat(extra);
+  var out = [head].concat(rows.map(function (r) {
+    return cols.map(function (c) { var v = typeof c[1] === 'function' ? c[1](r) : r[c[1]]; return v == null ? '' : v; })
+      .concat(extra.map(function (k) { var v = (r.data || {})[k]; return v == null ? '' : v; }));
+  }));
+  pricingWrite_(ss, name, out);
+}
+function pricingWrite_(ss, name, values) {
+  var sh = ss.getSheetByName(name) || ss.insertSheet(name);
+  sh.clearContents();
+  if (!values.length) return;
+  var w = values.reduce(function (m, r) { return Math.max(m, r.length); }, 1);
+  values = values.map(function (r) { var a = r.map(function (v) { return typeof v === 'object' && v !== null ? JSON.stringify(v) : v; }); while (a.length < w) a.push(''); return a; });
+  sh.getRange(1, 1, values.length, w).setNumberFormat('@').setValues(values);
+  sh.setFrozenRows(1);
+}
 /* v4.8.1: the id of the Jira custom field OFFICE (a labels field holding FM-WORKS or HQ-WORKS). Jira › Settings › Work items › Fields
    shows the id; if the field is ever re-created, change it here, paste, save and deploy a new version. */
 var JIRA_OFFICE_FIELD = 'customfield_10077';
@@ -185,7 +257,7 @@ function jiraFetch_() {
 
 function doGet() {
   var p = PropertiesService.getScriptProperties();
-  return json_({ ok: true, app: 'QS CRM file service', version: '4.8.1', supabase: !!p.getProperty('SUPABASE_URL'), drive: !!p.getProperty('DRIVE_ROOT_ID'),
+  return json_({ ok: true, app: 'QS CRM file service', version: '5.0.0', supabase: !!p.getProperty('SUPABASE_URL'), drive: !!p.getProperty('DRIVE_ROOT_ID'),
     users: !!p.getProperty('SUPABASE_SERVICE'), masterlist: !!mlIdSafe_(), jira: !!p.getProperty('JIRA_TOKEN') });
 }
 
@@ -212,7 +284,7 @@ var ACTIONS = {
   ping: function (req, me) {
     var p = PropertiesService.getScriptProperties(), ml = '', mlid = mlIdSafe_();
     if (mlid) { try { ml = SpreadsheetApp.openById(mlid).getName(); } catch (e) { ml = 'cannot open (' + String(e.message || e).slice(0, 80) + ')'; } }
-    return { email: me.email, role: me.role, drive: !!p.getProperty('DRIVE_ROOT_ID'), masterlist: !!mlid, ml_name: ml, users: !!p.getProperty('SUPABASE_SERVICE'), jira: !!p.getProperty('JIRA_TOKEN'), version: '4.8.1' };
+    return { email: me.email, role: me.role, drive: !!p.getProperty('DRIVE_ROOT_ID'), masterlist: !!mlid, ml_name: ml, users: !!p.getProperty('SUPABASE_SERVICE'), jira: !!p.getProperty('JIRA_TOKEN'), version: '5.0.0' };
   },
 
   /* v4.8.0: "Sync Jira" in the weekly report - read Jira now, store it with the user's own session (QS / admin) */

@@ -6,7 +6,7 @@
  *   node scripts/version.mjs notes [x.y.z]    release notes (markdown) for one version, from the CHANGELOG in index.html
  *   node scripts/version.mjs changelog        write CHANGELOG.md from index.html
  *   node scripts/version.mjs bump x.y.z       set VERSION + APP.version + version button (then add the CHANGELOG entry in index.html)
- *   node scripts/version.mjs csp              write the Content-Security-Policy of index.html and quote.html (hashes of their inline scripts);
+ *   node scripts/version.mjs csp              write the Content-Security-Policy of index.html, quote.html and pricing.html (hashes of their inline scripts);
  *                                             changelog and bump run it too, check fails when it is out of date (v4.1.1)
  */
 import fs from 'fs'; import vm from 'vm'; import os from 'os'; import path from 'path'; import crypto from 'crypto'; import { execFileSync } from 'child_process';
@@ -35,7 +35,7 @@ function headerVersion(file, re) { if (!fs.existsSync(path.join(root, file))) re
 /* v4.1.1 Content-Security-Policy (meta tag; GitHub Pages cannot send headers). Scripts: this site's files + the exact inline scripts
    (sha256 of each, incl. the print-window snippet written into pop-ups, which inherit the policy). Connections: Supabase, the Apps Script
    file service (script.google.com redirects to script.googleusercontent.com) and the DNS-over-HTTPS look-ups of the supplier e-mail check. */
-const CSP_PAGES = ['index.html', 'quote.html'];
+const CSP_PAGES = ['index.html', 'quote.html', 'pricing.html'];   // v5.0.0: + the rate library page
 function inlineScripts(h) {
   const out = [...h.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]);
   for (const m of h.matchAll(/'<script>([^'<]*)<\\\/script>/g)) out.push(m[1]);   // '<script>…<\/script>' strings inside the app (print pop-ups)
@@ -89,7 +89,7 @@ else if (cmd === 'check') {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'qscrm-'));
   const blocks = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
   blocks.forEach((b, i) => fs.writeFileSync(path.join(tmp, `inline${i}.js`), b));
-  const files = blocks.map((_, i) => path.join(tmp, `inline${i}.js`)).concat(['config.js'].concat(fs.existsSync(path.join(root, 'src')) ? fs.readdirSync(path.join(root, 'src')).map(f => 'src/' + f) : []).map(f => path.join(root, f)));
+  const files = blocks.map((_, i) => path.join(tmp, `inline${i}.js`)).concat(['config.js', 'pricing.js'].concat(fs.existsSync(path.join(root, 'src')) ? fs.readdirSync(path.join(root, 'src')).map(f => 'src/' + f) : []).map(f => path.join(root, f)));
   for (const f of files) { try { execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' }); } catch (e) { errs.push('Syntax error in ' + path.basename(f) + ': ' + String(e.stderr).split('\n').slice(0, 4).join(' ')); } }
   if (errs.length) { console.error('Version / build check FAILED:\n - ' + errs.join('\n - ')); process.exit(1); }
   console.log(`OK: v${v} — index.html, changelog, CHANGELOG.md${sv ? ', schema.sql v' + sv : ''}${gv ? ', Code.gs v' + gv : ''}; ${files.length} scripts pass the syntax check`);
