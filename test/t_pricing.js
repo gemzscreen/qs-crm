@@ -141,7 +141,7 @@ const RA = [row(['RATE ANALYSIS']), row([]), row(['Code', 'Type', 'Resource', 'Q
 const pa = P.readPast({ 'Rate Analysis': RA }, 'T19 priced BQ.xlsx');
 eq([pa.tender, pa.kind, pa.errors, pa.rows.length], ['T19', 'Rate Analysis', [], 2], 'past: Rate Analysis read');
 eq([pa.rows[0].item, pa.rows[0].description, pa.rows[0].unit, pa.rows[0].rate, pa.rows[0].used, pa.rows[0].data.bill, pa.rows[0].lines.length], ['B1.1', 'Sample excavation', 'm3', 38.59, 35, 'B1 item 1', 2], 'past item, lines, bill ref');
-eq(pa.warnings, ['1 item without an ALL-IN RATE line (kept, no rate)'], 'item without a rate warned');
+eq(pa.warnings, ['1 item without an ALL-IN RATE line (kept, no rate)', 'No priced bill sheets (B1, B2 ...) found: only the build-ups are loaded'], 'item without a rate warned');
 const OC = [row(['FM OCCM']), row(['No.', 'Description', 'Ref/pg', 'Ref/item', 'Qty', 'Unit', 'SoR Rate B$', 'Remarks']),
   row(['1', 'Sample SSOR item', '12', 'M146', 10, 'm2', 25.5, '']), row(['2', 'Sample star item', '', 'Non-SOR', 1, 'nr', 100, '3 quotes']), row(['', 'Total', '', '', '', '', 355, ''])];
 const po = P.readPast({ FMOCCM_0046: OC }, 'TENDER FM 1 rev3.xlsx');
@@ -149,6 +149,25 @@ eq([po.tender, po.kind, po.rows.map(r => [r.item, r.rate, r.data.ssor_ref, r.dat
 const stub = [row(['Code', 'Type', 'Resource', 'Qty / unit', 'Amount (B$)'])].concat(Array.from({ length: 25 }, (_, i) => [C('M' + i), C('Material'), C('x'), { v: undefined, w: '', f: 'k_A' }, { v: undefined, w: '', f: 'D2*2' }]));
 eq(P.readPast({ 'Rate Analysis': stub }, 'T20.xlsx').errors, ['The file keeps its formulas but not their results: open it in Excel, save it, then load it again'], 'past: formulas without results refused');
 eq(P.readPast({ Sheet1: [] }, 'a.xlsx').errors.length, 1, 'past: no known sheet');
+
+/* v5.2.0: past BQ lines from the bill sheets */
+const HEAD = ['Page', 'Item', 'Description', 'Qty', 'Unit', 'Rate (B$)', 'Amount (B$)', 'Remarks'];
+const B1 = [row(['PRICED QUOTATION']), row([]), row(HEAD), row(['1', '', 'PRELIMINARIES']), row(['1', 'A', 'Sample prelims sum', 'Sum', 'Lump', 500, 500, 'own']),
+  row(['1', 'B', 'SAMPLE WORKS']), row(['1', 'i', 'Sample screed 13mm', 20, 'm²', 8, 160, '']), row(['1', 'ii', 'Sample screed 25mm', 10, 'm²', 9.5, 95, '']),
+  row(['1', '', 'Electrical  [lump sum for c-d]', 'Sum', 'Lump', 300, 300, '']), row(['1', 'c', 'Sample socket']), row([]),
+  row(['', '', '(PAGE 1) TOTAL - Bring forward to Summary', '', '', '', 1055, '']), row(['', '', 'Amount carried to total (page 1 of 1)', '', '', '', 1055, ''])];
+const PRE = [row(['Item', 'Description', 'Qty', 'Unit', 'Rate', 'Amount', 'Basis']), row(['1', 'Site office', 1, 'month', 800, 800, ''])];
+const RA2 = [row(['Code', 'Type', 'Resource', 'Qty / unit', 'Unit', 'Price (B$)', 'Amount (B$)', 'Basis', 'Bill qty', 'Resource qty for bill', 'Net amount for bill (B$)', 'Cost type']),
+  row(['i', 'Sample screed 13mm [per m2]']), row(['M10', 'Material', 'Cement', 0.2, 'bag', 9, 1.8, '', 20, 4, 36, 'Material']),
+  row(['', '', 'ALL-IN RATE per m2 >> B1 item i', '', '', '', 8, ''])];
+const pb = P.readPast({ B1: B1, Prelims: PRE, Summary: [row(HEAD), row(['1', 'B1', 'x', '', '', '', 1055])], 'Rate Analysis': RA2 }, 'T22 rev4.xlsx');
+eq(pb.bq.map(l => [l.bill, l.item, l.heading, l.qty, l.unit, l.rate, l.amount]), [['B1', 'A', 'PRELIMINARIES', null, 'Lump', 500, 500], ['B1', 'i', 'SAMPLE WORKS', 20, 'm²', 8, 160],
+  ['B1', 'ii', 'SAMPLE WORKS', 10, 'm²', 9.5, 95], ['B1', '', 'SAMPLE WORKS', null, 'Lump', 300, 300]], 'BQ lines: priced lines with headings, totals and Prelims/Summary left out');
+eq(Math.round(pb.bq.reduce((a, l) => a + l.amount, 0) * 100) / 100, 1055, 'BQ lines add up to the bill total');
+eq([pb.rows[0].lines[0].bill_amount, pb.rows[0].data.bill_qty], [36, 20], 'Rate Analysis line keeps its net amount for the bill');
+const pi = P.readPast({ 'Page 5 Priced': [row(['Page', 'Item', 'Description', 'Qty', 'Unit', 'Net cost', 'Rate', 'Amount', 'Remarks']), row(['5/8', 'J1', 'Sample tank', 1, 'nr', 900, 1000, 1000, ''])] }, 'IP26 rev0.xlsx');
+eq([pi.tender, pi.kind, pi.errors, pi.bq.map(l => [l.bill, l.item, l.rate])], ['IP26', 'BQ lines', [], [['Page 5', 'J1', 1000]]], 'internal pricing sheet read as BQ lines');
+eq(po.bq.map(l => [l.bill, l.item, l.amount]), [['OCCM', '1', 255], ['OCCM', '2', 100]], 'OCCM items become BQ lines');
 
 console.log(`t_pricing: ${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

@@ -3,12 +3,13 @@
  * suppliers and load the masterlist; Management, project managers, Procurement and Pricing viewers (ARZA admin staff) look prices up.
  * v5.1.0: Build-ups (rate analysis that recalculates when a price, an Outputs key, a labour / plant input or the mark-up changes; rates that
  * move more than 15% are flagged until QS checks them), live ARZA SOR, Outputs, Labour & Plant and past tender build-ups.
+ * v5.2.0: tender analysis: past BQ lines with the QS CRM tender results and winning rates, and the top-50 refresh list.
  * Same Supabase sign-in as QS CRM (a user signed in there is signed in here). All data through the crm_pr* functions.
  */
 (function () {
   'use strict';
   var S = { sb: null, me: null, lib: null, tab: 'res', q: '', grp: '', age: '', conf: '', quotes: null, sor: null, qq: '', qvalid: false, sq: '',
-    bus: null, bq: '', bt: '', bf: '', oq: '', kq: '', past: null, pitems: null, pt: '', pq: '' };
+    bus: null, bq: '', bt: '', bf: '', oq: '', kq: '', past: null, pitems: null, pt: '', pq: '', pv: 'bu', pbq: null, top: null, tdue: false };
   var $ = function (id) { return document.getElementById(id); };
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function safeUrl(u) { u = String(u || '').trim(); return /^https?:\/\//i.test(u) ? u : ''; }
@@ -53,7 +54,7 @@
   /* ---------- load ---------- */
   function load() {
     return rpc('crm_prlist').then(function (d) {
-      S.lib = d; S.me = d.me; S.quotes = null; S.sor = null; S.bus = null; S.past = null;
+      S.lib = d; S.me = d.me; S.quotes = null; S.sor = null; S.bus = null; S.past = null; S.top = null;
       $('login').hidden = true; $('app').hidden = false;
       $('who').textContent = (S.me.full_name || S.me.email || '') + ' · ' + roleName(S.me.role);
       $('toCrm').hidden = S.me.role === 'prv';
@@ -68,7 +69,7 @@
   function roleName(r) { return { admin: 'Admin', qs: 'QS', viewer: 'Management', pm: 'Project manager', proc: 'Procurement', prv: 'Pricing viewer' }[r] || r; }
   function setTab(t) { S.tab = t; document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.t === t); }); draw(); }
   function draw() {
-    var m = { res: drawRes, bu: drawBu, out: drawOut, lp: drawLp, past: drawPast, quo: drawQuotes, sup: drawSup, sor: drawSor, log: drawLog, imp: drawImport }[S.tab] || drawRes;
+    var m = { res: drawRes, bu: drawBu, out: drawOut, lp: drawLp, past: drawPast, top: drawTop, quo: drawQuotes, sup: drawSup, sor: drawSor, log: drawLog, imp: drawImport }[S.tab] || drawRes;
     m();
   }
 
@@ -597,61 +598,147 @@
     });
   }
 
-  /* ---------- v5.1.0: past tender build-ups (reference, Conf. C) ---------- */
+  /* ---------- v5.1.0 / v5.2.0: past tenders (build-ups + BQ lines + QS CRM results; reference, Conf. C) ---------- */
+  function nat(a, b) { return String(a).localeCompare(String(b), 'en', { numeric: true, sensitivity: 'base' }); }
+  function pctd(v) { return v == null || v === '' ? '' : (Number(v) > 0 ? '+' : '') + Number(v).toFixed(1) + '%'; }
   function drawPast() {
-    if (!S.past) { $('main').innerHTML = '<p class="s">Loading…</p>'; rpc('crm_prpast').then(function (d) { S.past = d; S.pitems = null; drawPast(); }).catch(function (e) { toast(errMsg(e), true); }); return; }
-    var nat = function (a, b) { return String(a).localeCompare(String(b), 'en', { numeric: true, sensitivity: 'base' }); };
+    if (!S.past) { $('main').innerHTML = '<p class="s">Loading…</p>'; rpc('crm_prpast').then(function (d) { S.past = d; S.pitems = null; S.pbq = null; drawPast(); }).catch(function (e) { toast(errMsg(e), true); }); return; }
+    var full = S.past.full !== false, bqv = S.pv === 'bq';
     var T = (S.past.tenders || []).slice().sort(function (a, b) { return nat(a.tender, b.tender); });
-    if ((S.pt || S.pq) && !S.pitems) {
-      rpc('crm_prpast', { tender: S.pt, q: S.pq }).then(function (d) { S.pitems = d.items; drawPast(); }).catch(function (e) { toast(errMsg(e), true); });
-    }
-    var items = S.pitems || [];
-    $('main').innerHTML = (writer() ? '<details class="card2"' + (T.length ? '' : ' open') + '><summary><b>Load a past tender workbook</b></summary><ol class="s">' +
-        '<li>Take the priced workbook from the tender folder in Dropbox (the one with the "Rate Analysis" sheet; FM OCCM files: the FMOCCM sheet).</li>' +
-        '<li>If it was made by a script, open it in Excel and save it once, so the formula results are stored.</li><li>Pick it here, check the tender name and the counts, then Load. Loading the same tender again replaces it.</li></ol>' +
-        '<input type="file" id="paFile" accept=".xlsx,.xlsm,.xls"><div id="paOut"></div></details>' : '') +
-      '<div class="tiles">' + tile(T.length, 'tenders loaded', '') + tile(T.reduce(function (a, t) { return a + Number(t.items); }, 0), 'past items', '') +
-        tile(T.reduce(function (a, t) { return a + Number(t.promoted); }, 0), 'promoted to build-ups', '') + '</div>' +
-      (T.length ? '<div class="tbl"><table><thead><tr><th>Tender</th><th>Kind</th><th class="r">Items</th><th class="r">Promoted</th><th>File</th><th>Loaded</th></tr></thead><tbody>' +
-        T.map(function (t) { return '<tr class="click" data-t="' + esc(t.tender) + '"' + (t.tender === S.pt ? ' style="outline:2px solid var(--pri)"' : '') + '><td data-l="Tender"><b>' + esc(t.tender) + '</b></td><td data-l="Kind">' + esc(t.kind) + '</td>' +
-          '<td class="r" data-l="Items">' + esc(t.items) + '</td><td class="r" data-l="Promoted">' + esc(t.promoted || '') + '</td><td data-l="File" class="s">' + esc(t.file) + '</td><td data-l="Loaded" class="s">' + esc(t.loaded_at) + ' · ' + esc(t.loaded_by) + '</td></tr>'; }).join('') +
-        '</tbody></table></div>' : '<p class="s">No past tenders loaded yet.</p>') +
-      '<div class="bar"><input id="pQ" type="search" placeholder="Search all past items: description, resource, tender…" value="' + esc(S.pq) + '">' +
+    if ((S.pt || S.pq) && !bqv && !S.pitems) rpc('crm_prpast', { tender: S.pt, q: S.pq }).then(function (d) { S.pitems = d.items; drawPast(); }).catch(function (e) { toast(errMsg(e), true); });
+    if ((S.pt || S.pq) && bqv && !S.pbq) rpc('crm_prbq', { tender: S.pt, q: S.pq }).then(function (d) { S.pbq = d; drawPast(); }).catch(function (e) { toast(errMsg(e), true); });
+    var items = S.pitems || [], sum = function (k) { return T.reduce(function (a, t) { return a + Number(t[k] || 0); }, 0); };
+    var R = function (t) { return t.result || {}; };
+    $('main').innerHTML = (writer() ? '<details class="card2"' + (T.length ? '' : ' open') + '><summary><b>Load past tender workbooks</b></summary><ol class="s">' +
+        '<li>Take the priced workbooks from the tender folders in Dropbox (the ones with the "Rate Analysis" sheet and the bill sheets B1, B2 …; internal pricing: the "… Priced" sheet; FM OCCM files: the FMOCCM sheet).</li>' +
+        '<li>If one was made by a script, open it in Excel and save it once, so the formula results are stored.</li>' +
+        '<li>Pick one or several here (Ctrl / Shift to select more), check the tender names and the counts, then Load. Loading a tender again replaces it; winning rates already entered are kept.</li></ol>' +
+        '<input type="file" id="paFile" accept=".xlsx,.xlsm,.xls" multiple><div id="paOut"></div></details>' : '') +
+      '<div class="tiles">' + tile(T.length, 'tenders loaded', '') + tile(sum('items'), 'past build-ups', '') + tile(sum('bq'), 'past BQ lines', '') +
+        tile(sum('promoted'), 'promoted to build-ups', '') + (full ? tile(sum('wins'), 'winning rates entered', '') : '') + '</div>' +
+      (T.length ? '<div class="tbl"><table><thead><tr><th>Tender</th><th>Title / client</th><th class="r">Build-ups</th><th class="r">BQ lines</th><th class="r">BQ total B$</th><th>Status</th>' +
+        (full ? '<th class="r">Our sum B$</th><th>Winner</th><th class="r">Winning sum B$</th><th class="r">Diff</th>' : '') + '<th>Loaded</th></tr></thead><tbody>' +
+        T.map(function (t) { var r = R(t); return '<tr class="click" data-t="' + esc(t.tender) + '"' + (t.tender === S.pt ? ' style="outline:2px solid var(--pri)"' : '') + '><td data-l="Tender"><b>' + esc(t.tender) + '</b></td>' +
+          '<td data-l="Title / client">' + (r.arza_no ? esc(r.title) + '<div class="s">' + esc(r.client || '') + (r.closing_date ? ' · closed ' + fdate(r.closing_date) : '') + '</div>' : '<span class="s">' + esc(t.kind) + (/^T\d+$/i.test(t.tender) ? ' · not in QS CRM Tenders' : '') + '</span>') + '</td>' +
+          '<td class="r" data-l="Build-ups">' + esc(t.items || '') + (Number(t.promoted) ? '<div class="s">' + esc(t.promoted) + ' promoted</div>' : '') + '</td><td class="r" data-l="BQ lines">' + esc(t.bq || '') + '</td>' +
+          '<td class="r" data-l="BQ total B$">' + (t.bq_sum != null ? money(t.bq_sum) : '') + '</td><td data-l="Status">' + (r.status ? '<span class="b ' + (r.status === 'Won' ? 'ok' : r.status === 'Lost' ? 'red' : 'grey') + '">' + esc(r.status) + '</span>' : '') + '</td>' +
+          (full ? '<td class="r" data-l="Our sum B$">' + (r.our_sum != null ? money(r.our_sum) : '') + '</td><td data-l="Winner">' + esc(r.winner || '') + '</td>' +
+            '<td class="r" data-l="Winning sum B$">' + (r.winning_sum != null ? money(r.winning_sum) : '') + '</td><td class="r" data-l="Diff">' + pctd(r.diff_pct) + '</td>' : '') +
+          '<td data-l="Loaded" class="s">' + esc(t.loaded_at) + ' · ' + esc(t.loaded_by) + '</td></tr>'; }).join('') +
+        '</tbody></table></div><p class="s">Status, sums and winners come from QS CRM Tenders (enter the result there). Diff = our sum against the winning sum.</p>' : '<p class="s">No past tenders loaded yet.</p>') +
+      '<div class="bar"><span class="seg"><button type="button" data-pv="bu"' + (bqv ? '' : ' class="on"') + '>Build-ups</button><button type="button" data-pv="bq"' + (bqv ? ' class="on"' : '') + '>BQ lines</button></span>' +
+        '<input id="pQ" type="search" placeholder="' + (bqv ? 'Search all past BQ lines: description, heading, unit, tender…' : 'Search all past build-ups: description, resource, tender…') + '" value="' + esc(S.pq) + '">' +
         (S.pt ? '<span class="pill">' + esc(S.pt) + ' <a href="#" id="pClr" title="Show all tenders">×</a></span>' : '') + '</div>' +
-      (S.pt || S.pq ? (S.pitems ? '<div class="tbl"><table><thead><tr><th>Tender</th><th>Item</th><th>Description</th><th>Unit</th><th class="r">Direct cost B$</th><th class="r">Rate B$</th><th class="r">Lines</th><th>Promoted</th></tr></thead><tbody>' +
+      (!(S.pt || S.pq) ? '<p class="s">Pick a tender or search to see its ' + (bqv ? 'BQ lines' : 'build-ups') + '.</p>' : bqv ? bqTable(full) :
+        (S.pitems ? '<div class="tbl"><table><thead><tr><th>Tender</th><th>Item</th><th>Description</th><th>Unit</th><th class="r">Direct cost B$</th><th class="r">Rate B$</th><th class="r">Lines</th><th>Promoted</th></tr></thead><tbody>' +
         items.map(function (a) { return '<tr class="click" data-pa="' + esc(a.id) + '"><td data-l="Tender">' + esc(a.tender) + '</td><td data-l="Item">' + esc(a.item) + '</td><td data-l="Description">' + esc(a.description) + '</td>' +
           '<td data-l="Unit">' + esc(a.unit) + '</td><td class="r" data-l="Direct cost B$">' + money(a.used != null ? a.used : a.direct) + '</td><td class="r" data-l="Rate B$"><b>' + money(a.rate) + '</b></td>' +
           '<td class="r" data-l="Lines">' + (a.lines || []).length + '</td><td data-l="Promoted">' + (a.promoted_to ? '<span class="b ok">' + esc(a.promoted_to) + '</span>' : '') + '</td></tr>'; }).join('') +
         '</tbody></table></div><p class="s">' + items.length + ' item(s)' + (items.length >= 200 ? ' (first 200: narrow the search)' : '') + '. Past rates are reference only (Conf. C, dated by the tender) until promoted to a library build-up.</p>'
-        : '<p class="s">Loading…</p>') : '<p class="s">Pick a tender or search to see its items.</p>');
-    document.querySelectorAll('tr[data-t]').forEach(function (tr) { tr.onclick = function () { S.pt = tr.dataset.t === S.pt ? '' : tr.dataset.t; S.pq = ''; S.pitems = null; drawPast(); }; });
-    if ($('pClr')) $('pClr').onclick = function (e) { e.preventDefault(); S.pt = ''; S.pitems = null; drawPast(); };
-    $('pQ').oninput = function () { S.pq = this.value; clearTimeout(redrawT); redrawT = setTimeout(function () { S.pitems = null; var p = $('pQ').selectionStart; drawPast(); $('pQ').focus(); try { $('pQ').setSelectionRange(p, p); } catch (e) {} }, 350); };
+        : '<p class="s">Loading…</p>'));
+    document.querySelectorAll('tr[data-t]').forEach(function (tr) { tr.onclick = function () { S.pt = tr.dataset.t === S.pt ? '' : tr.dataset.t; S.pq = ''; S.pitems = null; S.pbq = null; drawPast(); }; });
+    document.querySelectorAll('button[data-pv]').forEach(function (b) { b.onclick = function () { S.pv = b.dataset.pv; S.pitems = null; S.pbq = null; drawPast(); }; });
+    if ($('pClr')) $('pClr').onclick = function (e) { e.preventDefault(); S.pt = ''; S.pitems = null; S.pbq = null; drawPast(); };
+    $('pQ').oninput = function () { S.pq = this.value; clearTimeout(redrawT); redrawT = setTimeout(function () { if (!$('pQ') || S.tab !== 'past') return; S.pitems = null; S.pbq = null; var p = $('pQ').selectionStart; drawPast(); $('pQ').focus(); try { $('pQ').setSelectionRange(p, p); } catch (e) {} }, 350); };
     document.querySelectorAll('tr[data-pa]').forEach(function (tr) { tr.onclick = function () { pastItem(items.filter(function (a) { return String(a.id) === tr.dataset.pa; })[0]); }; });
-    if ($('paFile')) $('paFile').onchange = function () { pastLoad(this.files[0]); };
+    document.querySelectorAll('tr[data-bq]').forEach(function (tr) { tr.onclick = function () { bqWin(((S.pbq && S.pbq.lines) || []).filter(function (l) { return String(l.id) === tr.dataset.bq; })[0]); }; });
+    if ($('paFile')) $('paFile').onchange = function () { pastLoad(Array.prototype.slice.call(this.files)); };
   }
-  function pastLoad(f) {
-    if (!f) return;
-    $('paOut').innerHTML = '<p class="s">Reading ' + esc(f.name) + '…</p>';
-    needXlsx().then(function () { return f.arrayBuffer(); }).then(function (buf) {
-      var wb = window.XLSX.read(buf, { type: 'array', cellDates: false, cellFormula: true, sheetStubs: true });
-      var r = window.PricingRead.readPast(window.PricingRead.workbookCells(window.XLSX, wb), f.name);
-      var nl = r.rows.reduce(function (a, x) { return a + (x.lines || []).length; }, 0);
-      $('paOut').innerHTML = '<div class="grid"><div><label for="paT">Tender</label><input id="paT" value="' + esc(r.tender) + '" placeholder="e.g. T19, FM 3"></div>' +
-        '<div><label>Read as</label><div>' + esc(r.kind || '—') + '</div></div></div>' +
-        '<table class="mini"><tbody><tr><td>Priced items</td><td class="r"><b>' + r.rows.length + '</b></td></tr><tr><td>Resource lines</td><td class="r"><b>' + nl + '</b></td></tr></tbody></table>' +
-        (r.errors.length ? '<div class="note bad">' + r.errors.map(esc).join('<br>') + '</div>' : '') +
-        (r.warnings.length ? '<details class="note w"><summary>' + r.warnings.length + ' warning(s)</summary>' + r.warnings.map(esc).join('<br>') + '</details>' : '') +
-        (r.errors.length || !r.rows.length ? '' : '<button class="btn pri" id="paGo">Load ' + r.rows.length + ' items</button>');
+  function bqTable(full) {
+    if (!S.pbq) return '<p class="s">Loading…</p>';
+    var L = S.pbq.lines || [], w = writer() && full;
+    return '<div class="tbl"><table><thead><tr><th>Tender</th><th>Bill</th><th>Item</th><th>Description</th><th class="r">Qty</th><th>Unit</th><th class="r">Rate B$</th><th class="r">Amount B$</th>' +
+      (full ? '<th class="r">Winning rate B$</th><th class="r">Ours vs winner</th>' : '') + '</tr></thead><tbody>' +
+      L.map(function (l) { return '<tr' + (w ? ' class="click" data-bq="' + esc(l.id) + '" title="Enter the winning rate"' : '') + '><td data-l="Tender">' + esc(l.tender) + '</td><td data-l="Bill">' + esc(l.bill) + (l.page ? '<div class="s">p. ' + esc(l.page) + '</div>' : '') + '</td>' +
+        '<td data-l="Item"><b>' + esc(l.item) + '</b></td><td data-l="Description">' + (l.heading ? '<div class="s">' + esc(l.heading) + '</div>' : '') + esc(l.description) + (l.remarks ? '<div class="s">' + esc(l.remarks) + '</div>' : '') + '</td>' +
+        '<td class="r" data-l="Qty">' + num(l.qty, 2) + '</td><td data-l="Unit">' + esc(l.unit) + '</td><td class="r" data-l="Rate B$"><b>' + money(l.rate) + '</b></td><td class="r" data-l="Amount B$">' + money(l.amount) + '</td>' +
+        (full ? '<td class="r" data-l="Winning rate B$">' + (l.win_rate != null ? money(l.win_rate) : '') + (l.win_note ? '<div class="s">' + esc(l.win_note) + '</div>' : '') + '</td>' +
+          '<td class="r" data-l="Ours vs winner">' + (l.win_diff != null ? '<span class="b ' + (Math.abs(l.win_diff) > 15 ? 'red' : Math.abs(l.win_diff) > 5 ? 'amb' : 'ok') + '">' + pctd(l.win_diff) + '</span>' : '') + '</td>' : '') + '</tr>'; }).join('') +
+      '</tbody></table></div><p class="s">' + L.length + ' of ' + esc(S.pbq.total) + ' line(s)' + (S.pbq.total > L.length ? ' (first 300: narrow the search)' : '') + '. Rates as tendered (our selling rates, OHP included).' +
+      (w ? ' Click a line to enter the winning rate from the tender result.' : '') + '</p>';
+  }
+  function bqWin(l) {
+    if (!l) return;
+    dialog('<h2>' + esc(l.tender) + ' ' + esc(l.bill) + ' item ' + esc(l.item) + '</h2><p>' + (l.heading ? '<span class="s">' + esc(l.heading) + '</span><br>' : '') + esc(l.description) + '</p>' +
+      '<div class="kv"><div><span>Our rate</span><b>B$ ' + money(l.rate) + (l.unit ? ' / ' + esc(l.unit) : '') + '</b></div><div><span>Qty</span>' + num(l.qty, 2) + '</div><div><span>Our amount</span>B$ ' + money(l.amount) + '</div></div>' +
+      '<div class="grid"><div><label for="wR">Winning rate B$ (blank = none)</label><input id="wR" inputmode="decimal" value="' + (l.win_rate != null ? esc(l.win_rate) : '') + '"></div>' +
+      '<div><label for="wN">Source / note</label><input id="wN" value="' + esc(l.win_note || '') + '" placeholder="e.g. tender opening 12 Jan, winner\'s priced BQ"></div></div>' +
+      '<p class="s">Enter only a rate you have seen (the winner\'s priced BQ or the opening schedule). The tender result itself (winner, winning sum) is entered in QS CRM Tenders.</p>' +
+      '<button class="btn pri" id="wGo">Save</button>', function () {
+      $('wGo').onclick = function () {
+        rpc('crm_prwin', { id: l.id, win_rate: $('wR').value.trim(), win_note: $('wN').value }).then(function (r) {
+          l.win_rate = r.win_rate; l.win_note = r.win_note; l.win_diff = r.win_diff; closeDialog(); toast('Winning rate saved'); S.past = null; S.pbq = null; drawPast();
+        }).catch(function (e) { toast(errMsg(e), true); });
+      };
+    });
+  }
+  function pastLoad(files) {
+    if (!files || !files.length) return;
+    $('paOut').innerHTML = '<p class="s">Reading ' + files.length + ' file(s)…</p>';
+    needXlsx().then(function () {
+      return Promise.all(files.map(function (f) { return f.arrayBuffer().then(function (buf) {
+        try { var wb = window.XLSX.read(buf, { type: 'array', cellDates: false, cellFormula: true, sheetStubs: true });
+          var r = window.PricingRead.readPast(window.PricingRead.workbookCells(window.XLSX, wb), f.name); r.file = f.name; return r; }
+        catch (e) { return { file: f.name, tender: '', kind: '', rows: [], bq: [], warnings: [], errors: [errMsg(e)] }; }
+      }); }));
+    }).then(function (rs) {
+      var ok = function (r) { return !r.errors.length && (r.rows.length || r.bq.length); };
+      $('paOut').innerHTML = '<div class="tbl"><table class="mini"><thead><tr><th>File</th><th>Tender</th><th>Read as</th><th class="r">Build-ups</th><th class="r">Resource lines</th><th class="r">BQ lines</th><th class="r">BQ total B$</th><th>Check</th></tr></thead><tbody>' +
+        rs.map(function (r, i) { var nl = r.rows.reduce(function (a, x) { return a + (x.lines || []).length; }, 0), bs = r.bq.reduce(function (a, x) { return a + (Number(x.amount) || 0); }, 0);
+          return '<tr><td data-l="File" class="s">' + esc(r.file) + '</td><td data-l="Tender"><input class="paT" data-i="' + i + '" value="' + esc(r.tender) + '" placeholder="e.g. T19" style="width:90px"></td><td data-l="Read as">' + esc(r.kind || '—') + '</td>' +
+            '<td class="r" data-l="Build-ups">' + r.rows.length + '</td><td class="r" data-l="Resource lines">' + nl + '</td><td class="r" data-l="BQ lines">' + r.bq.length + '</td><td class="r" data-l="BQ total B$">' + (r.bq.length ? money(bs) : '') + '</td>' +
+            '<td data-l="Check">' + (r.errors.length ? '<span class="b red">' + r.errors.map(esc).join('<br>') + '</span>' : '<span class="b ok">OK</span>') +
+              (r.warnings.length ? '<details class="s"><summary>' + r.warnings.length + ' warning(s)</summary>' + r.warnings.map(esc).join('<br>') + '</details>' : '') + '</td></tr>'; }).join('') +
+        '</tbody></table></div><p class="s">Check each BQ total against the Summary sheet of its workbook before loading.</p>' +
+        (rs.filter(ok).length ? '<button class="btn pri" id="paGo">Load ' + rs.filter(ok).length + ' workbook(s)</button>' : '');
       if ($('paGo')) $('paGo').onclick = function () {
-        var t = $('paT').value.trim(), was = (S.past.tenders || []).filter(function (x) { return x.tender === t; })[0];
-        if (was && !window.confirm(t + ' is already loaded (' + was.items + ' items). Replace it?')) return;
-        this.disabled = true;
-        rpc('crm_prpastload', { tender: t, file: f.name, kind: r.kind, rows: r.rows }).then(function (d) {
-          toast(d.tender + ': ' + d.items + ' past items loaded' + (d.replaced ? ' (replaced ' + d.replaced + ')' : '')); S.past = null; S.pt = d.tender; S.pq = ''; drawPast();
-        }).catch(function (e) { toast(errMsg(e), true); if ($('paGo')) $('paGo').disabled = false; });
+        var todo = rs.map(function (r, i) { r.tender = document.querySelector('.paT[data-i="' + i + '"]').value.trim(); return r; }).filter(ok);
+        if (todo.some(function (r) { return !r.tender; })) return toast('Give every workbook its tender (e.g. T19, FM 3)', true);
+        var have = todo.filter(function (r) { return (S.past.tenders || []).some(function (x) { return x.tender === r.tender; }); }).map(function (r) { return r.tender; });
+        if (have.length && !window.confirm('Already loaded: ' + have.join(', ') + '. Replace ' + (have.length === 1 ? 'it' : 'them') + '? (Winning rates already entered are kept.)')) return;
+        var b = this, done = [], fail = [];
+        b.disabled = true;
+        todo.reduce(function (p, r) { return p.then(function () { b.textContent = 'Loading ' + r.tender + '…';
+          return rpc('crm_prpastload', { tender: r.tender, file: r.file, kind: r.kind, rows: r.rows, bq: r.bq })
+            .then(function (d) { done.push(d.tender + ' (' + d.items + ' build-ups, ' + d.bq + ' BQ lines' + (d.wins_kept ? ', ' + d.wins_kept + ' winning rates kept' : '') + ')'); })
+            .catch(function (e) { fail.push(r.tender + ': ' + errMsg(e)); }); }); }, Promise.resolve()).then(function () {
+          toast((done.length ? 'Loaded ' + done.join('; ') : 'Nothing loaded') + (fail.length ? '. Failed: ' + fail.join('; ') : ''), !!fail.length);
+          S.past = null; S.pt = todo.length === 1 ? todo[0].tender : ''; S.pq = ''; drawPast();
+        });
       };
     }).catch(function (e) { $('paOut').innerHTML = '<div class="note bad">' + esc(errMsg(e)) + '</div>'; });
+  }
+
+  /* ---------- v5.2.0: top-50 refresh list (resources that carry the most value across the past build-ups) ---------- */
+  function drawTop() {
+    if (!S.top) { $('main').innerHTML = '<p class="s">Loading…</p>'; rpc('crm_prtop', { n: 50 }).then(function (d) { S.top = d; drawTop(); }).catch(function (e) { toast(errMsg(e), true); }); return; }
+    var rows = (S.top.rows || []).filter(function (r) { return !S.tdue || r.refresh; }), due = (S.top.rows || []).filter(function (r) { return r.refresh; }).length;
+    $('main').innerHTML = '<h3>Top ' + esc(S.top.n) + ' refresh list</h3><p class="s">Resources ranked by what they cost across the ' + esc(S.top.tenders) + ' past tender(s) with build-ups (net amount for the bill quantity). ' +
+        'Refresh these monthly: get quotes for the ones marked <b>Refresh</b> (price over 6 months old, no date, Conf. C or no valid quote).</p>' +
+      '<div class="tiles">' + tile((S.top.rows || []).length, 'resources on the list', '') + tile(due, 'due for refresh', due ? 'amb' : '') + tile('B$ ' + money(S.top.total), 'value in past build-ups', '') + '</div>' +
+      '<div class="bar"><label class="chk"><input type="checkbox" id="tDue"' + (S.tdue ? ' checked' : '') + '> Only those due for refresh</label><button class="btn" id="tXl" type="button">Download Excel</button></div>' +
+      (rows.length ? '<div class="tbl"><table><thead><tr><th class="r">#</th><th>Code</th><th>Resource</th><th>Unit</th><th class="r">Library price B$</th><th>Conf.</th><th>Price date</th><th>Best valid quote</th>' +
+        '<th class="r">Value B$</th><th class="r">Share</th><th class="r">Tenders</th><th>Refresh</th></tr></thead><tbody>' +
+        rows.map(function (r) { var b = r.best;
+          return '<tr class="click" data-code="' + esc(r.code) + '"><td class="r" data-l="#">' + esc(r.rank) + '</td><td data-l="Code"><b>' + esc(r.code) + '</b></td><td data-l="Resource">' + esc(r.name) +
+            (r.past_name && r.past_name.toLowerCase() !== String(r.name).toLowerCase() ? '<div class="s" title="Description in the past workbooks: check the code means the same resource">past: ' + esc(r.past_name) + '</div>' : '') + '</td>' +
+            '<td data-l="Unit">' + esc(r.unit) + '</td><td class="r" data-l="Library price B$"><b>' + money(r.price) + '</b></td><td data-l="Conf."><span class="c c' + esc(r.conf) + '">' + esc(r.conf) + '</span></td>' +
+            '<td data-l="Price date">' + fdate(r.price_date) + ' ' + ageBadge(r.age) + '</td><td data-l="Best valid quote">' + (b ? money(b.price) + '<div class="s">' + esc(b.basis) + '</div>' : '<span class="s">none</span>') + '</td>' +
+            '<td class="r" data-l="Value B$">' + money(r.value) + '</td><td class="r" data-l="Share">' + esc(r.share) + '%</td><td class="r" data-l="Tenders">' + esc(r.tenders) + '<div class="s">last ' + esc(r.last_tender) + '</div></td>' +
+            '<td data-l="Refresh">' + (r.refresh ? '<span class="b amb">Refresh</span>' : '<span class="b ok">OK</span>') + '</td></tr>'; }).join('') +
+        '</tbody></table></div>' : '<p class="s">' + (S.top.rows && S.top.rows.length ? 'Nothing due for refresh.' : 'No past build-ups with library resource codes yet: load the past tender workbooks under Past tenders.') + '</p>');
+    $('tDue').onchange = function () { S.tdue = this.checked; drawTop(); };
+    $('tXl').onclick = function () {
+      needXlsx().then(function (X) {
+        var aoa = [['Rank', 'Code', 'Resource', 'Unit', 'Library price B$', 'Conf.', 'Price date', 'Age', 'Best valid quote B$', 'Quote basis', 'Value in past build-ups B$', 'Share %', 'Tenders', 'Last tender', 'Refresh', 'New quote B$', 'Supplier', 'Quote date', 'Notes']]
+          .concat(rows.map(function (r) { return [r.rank, r.code, r.name, r.unit, r.price, r.conf, r.price_date || '', { red: 'over 12 months', amber: 'over 6 months', nodate: 'no date' }[r.age] || '',
+            r.best ? r.best.price : '', r.best ? r.best.basis : '', r.value, r.share, r.tenders, r.last_tender, r.refresh ? 'Refresh' : 'OK', '', '', '', '']; }));
+        var ws = X.utils.aoa_to_sheet(aoa), wb = X.utils.book_new();
+        ws['!cols'] = [6, 9, 44, 8, 12, 6, 11, 14, 12, 26, 14, 8, 8, 10, 9, 12, 22, 11, 24].map(function (w) { return { wch: w }; });
+        X.utils.book_append_sheet(wb, ws, 'Top ' + S.top.n);
+        X.writeFile(wb, 'ARZA rate library top ' + S.top.n + ' refresh list ' + today() + '.xlsx');
+      }).catch(function (e) { toast(errMsg(e), true); });
+    };
   }
   function pastItem(a) {
     if (!a) return;
@@ -743,6 +830,7 @@
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('dlg').hidden) closeDialog(); });
     document.querySelectorAll('#tabs button').forEach(function (b) { b.onclick = function () { setTab(b.dataset.t); }; });
     if (location.hash === '#moved' || location.hash === '#bu') { S.tab = 'bu'; S.bf = location.hash === '#moved' ? 'moved' : ''; document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.t === 'bu'); }); }
+    else if (/^#(top|past|quo|res)$/.test(location.hash)) { S.tab = location.hash.slice(1); document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.t === S.tab); }); }
     $('main').addEventListener('click', function (e) { var tr = e.target.closest && e.target.closest('tr[data-code]'); if (tr) openItem(tr.dataset.code); });
     document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[href="#"]'); if (a) e.preventDefault(); }, true);
     try {

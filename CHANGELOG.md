@@ -2,6 +2,15 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.2.0 — 16 Dec 2026
+
+- Rate library › Past tenders (v5.2 tender analysis): loading a past tender workbook now also reads its priced bill sheets (B1, B2 …; internal pricing: the “… Priced” sheet; FM OCCM: the measured items) as BQ lines with their headings, and keeps each Rate Analysis line’s net amount for the bill. Totals and carried-forward lines are left out, so each tender’s BQ total matches its Summary sheet. Several workbooks can be picked and loaded at once.
+- Past tenders shows each tender’s QS CRM result beside its BQ total: title, client, status, our sum, winner, winning sum and the difference (enter the result in QS CRM Tenders as before). A Build-ups / BQ lines switch searches either across all tenders. QS can enter the winning rate of a BQ line (with its source) when the winner’s rates are known; our rate against it is shown in %, and reloading the tender keeps it. Pricing viewers see BQ rates but no tender sums, winners or winning rates.
+- New tab Refresh list: the top 50 resources by what they cost across the past build-ups, with library price, Conf., price date, best valid quote, share and the tenders that used them. Marked Refresh when the price is over 6 months old, undated, Conf. C or has no valid quote. Download it to Excel as the monthly quote-request list.
+- Dashboard: new Rate library health box (prices up to date, Conf. A / B / C, valid quotes and those expiring within 30 days, top-50 due for refresh, build-ups moved or with errors, past tenders); each figure opens the rate library.
+- Database update (runs on merge): pricing.past_bq; crm_prbq, crm_prwin, crm_prtop, crm_prhealth (new), crm_prtender, crm_prresult (internal); crm_prpast, crm_prpastload, crm_prbackup changed.
+- Code.gs CHANGED (v5.2.0): the nightly backup also writes a “Past BQ lines” tab. Paste the new Code.gs, save, Deploy › Manage deployments › Edit › New version.
+
 ## v5.1.1 — 16 Dec 2026
 
 - Rate library tables: codes and IDs (Q-00001, SUP-0001, build-up codes), amounts and dates stay on one line; descriptions take the remaining width and wrap.

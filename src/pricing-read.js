@@ -302,7 +302,7 @@
     var h = findHead(rows, function (r) { return norm(r[0]) === 'code' && r.some(function (x) { return /qty \/ unit/i.test(x); }); });
     if (h < 0) return null;
     var H = rows[h].map(ct), cT = colOf(H, /^type$/i), cR = colOf(H, /^resource$/i), cQ = colOf(H, /^qty \/ unit/i), cU = colOf(H, /^unit$/i),
-      cP = colOf(H, /^price/i), cA = colOf(H, /^amount/i), cB = colOf(H, /^basis/i);
+      cP = colOf(H, /^price/i), cA = colOf(H, /^amount/i), cB = colOf(H, /^basis/i), cBQ = colOf(H, /^bill qty/i), cNB = colOf(H, /^net amount for bill/i);
     var out = [], cur = null;
     for (var r = h + 1; r < rows.length; r++) {
       var row = rows[r] || [], a = ct(row[0]), b = ct(row[1]), d = ct(row[cR]), amt = cn(row[cA]), q = cn(row[cQ]);
@@ -322,8 +322,12 @@
       var all = a === '' && d.match(/^all-in rate per\s+(.+?)(\s+>>\s*(.*))?$/i);
       if (all) { cur.rate = amt; if (!cur.unit) cur.unit = s(all[1]); if (all[3]) cur.data.bill = s(all[3]); cur = null; continue; }
       if (q == null && amt == null) continue;
-      cur.lines.push({ res: a, kind: cT >= 0 ? ct(row[cT]) : '', description: d, qty: q, unit: cU >= 0 ? ct(row[cU]) : '', price: cP >= 0 ? cn(row[cP]) : null,
-        amount: amt, basis: cB >= 0 ? ct(row[cB]) : '' });
+      var ln = { res: a, kind: cT >= 0 ? ct(row[cT]) : '', description: d, qty: q, unit: cU >= 0 ? ct(row[cU]) : '', price: cP >= 0 ? cn(row[cP]) : null,
+        amount: amt, basis: cB >= 0 ? ct(row[cB]) : '' };
+      /* v5.2.0: what the line costs for the whole bill quantity (feeds the top-50 refresh list) */
+      if (cNB >= 0 && cn(row[cNB]) != null) ln.bill_amount = cn(row[cNB]);
+      if (cBQ >= 0 && cn(row[cBQ]) != null && cur.data.bill_qty == null) cur.data.bill_qty = cn(row[cBQ]);
+      cur.lines.push(ln);
     }
     var none = out.filter(function (i) { return i.rate == null; }).length;
     if (none) warn.push(none + ' item' + (none === 1 ? '' : 's') + ' without an ALL-IN RATE line (kept, no rate)');
@@ -346,21 +350,60 @@
     if (!out.length) warn.push('No priced items found on the OCCM sheet');
     return out;
   }
-  /* a past workbook -> {tender, kind, rows, warnings, errors} */
+  /* ---------- v5.2.0: past BQ lines (the priced bill sheets of the same workbook) ---------- */
+  var TOTAL = /\b(carried|carry|brought|bring)\b.*\bforward\b|^\(?page[^)]*\)?\s*(amount|total)\b|^(sub-?)?total\b|\btotal\b.*\b(forward|summary|carried)\b|collection/i;
+  /* one bill sheet: header row with Item, Description, Rate and Amount; heading rows (no rate, no amount) give the context of the lines below */
+  function readBill(rows, bill) {
+    var h = findHead(rows, function (r) { return colOf(r, /^item$/i) >= 0 && colOf(r, /^description/i) >= 0 && colOf(r, /^rate/i) >= 0 && colOf(r, /^amount/i) >= 0; }, 20);
+    if (h < 0) return null;
+    var H = rows[h].map(ct), cPg = colOf(H, /^page$/i), cI = colOf(H, /^item$/i), cD = colOf(H, /^description/i), cQ = colOf(H, /^qty|^quantity/i),
+      cU = colOf(H, /^unit$/i), cR = colOf(H, /^rate/i), cA = colOf(H, /^amount/i), cN = colOf(H, /^remarks/i);
+    var out = [], head = '';
+    for (var r = h + 1; r < rows.length; r++) {
+      var row = rows[r] || [], it = ct(row[cI]), d = ct(row[cD]), rate = cn(row[cR]), amt = cn(row[cA]);
+      if (it === '' && d === '') continue;
+      if (it === '' && (TOTAL.test(d) || (rate == null && amt != null))) continue;
+      if (rate == null && amt == null) { if (d !== '' && d.length <= 200) head = d; continue; }
+      out.push({ bill: bill, page: cPg >= 0 ? ct(row[cPg]) : '', item: it, heading: head, description: d,
+        qty: cQ >= 0 ? cn(row[cQ]) : null, unit: cU >= 0 ? ct(row[cU]) : '', rate: rate, amount: amt, remarks: cN >= 0 ? ct(row[cN]) : '' });
+    }
+    return out;
+  }
+  /* all bill sheets of a priced-BQ workbook: sheets named B1, B2 ... or "... Priced" (internal pricing); never Prelims, Rate Analysis or Summary */
+  function readBQ(cells) {
+    var out = [];
+    Object.keys(cells || {}).forEach(function (n) {
+      var name = s(n);
+      if (!/^B\d+[a-z]?$/i.test(name) && !/priced/i.test(name)) return;
+      var lines = readBill(cells[n], name.replace(/\s*priced\s*/i, ' ').trim() || name);
+      if (lines) out = out.concat(lines);
+    });
+    return out;
+  }
+  /* MOE FM OCCM: the measured items are the BQ lines (SSOR selling rates) */
+  function occmBQ(rows) {
+    return (rows || []).map(function (i) { var q = i.data.qty; return { bill: 'OCCM', page: i.data.page || '', item: i.item, heading: '', description: i.description,
+      qty: q, unit: i.unit, rate: i.rate, amount: q != null && i.rate != null ? Math.round(q * i.rate * 100) / 100 : null, remarks: i.data.remarks || '' }; });
+  }
+
+  /* a past workbook -> {tender, kind, rows, bq, warnings, errors} */
   function readPast(cells, fileName) {
     var warn = [], err = [], ra = cellsSheet(cells, /^rate\s*analysis$/i), oc = cellsSheet(cells, /^fmoccm/i), rows = null, kind = '';
     if (ra) { rows = readRateAnalysis(ra, warn); kind = 'Rate Analysis'; if (!rows) warn.push('Rate Analysis: header row with "Code" and "Qty / unit" not found'); }
     if ((!rows || !rows.length) && oc) { rows = readOccm(oc, warn); kind = 'FM OCCM (SSOR selling rates)'; }
-    if ((ra && noValues(ra)) || (!ra && oc && noValues(oc))) return { tender: tenderOf(fileName), kind: kind, rows: [], warnings: warn,
+    if ((ra && noValues(ra)) || (!ra && oc && noValues(oc))) return { tender: tenderOf(fileName), kind: kind, rows: [], bq: [], warnings: warn,
       errors: ['The file keeps its formulas but not their results: open it in Excel, save it, then load it again'] };
-    if (!ra && !oc) err.push('No "Rate Analysis" sheet (priced-BQ workbook) or "FMOCCM" sheet (FM OCCM cost proposal) in the file');
-    else if (!rows || !rows.length) err.push('No priced items found');
-    return { tender: tenderOf(fileName), kind: kind, rows: rows || [], warnings: warn, errors: err };
+    var bq = oc && /OCCM/.test(kind) ? occmBQ(rows) : readBQ(cells);
+    if (!ra && !oc && !bq.length) err.push('No "Rate Analysis" sheet (priced-BQ workbook), bill sheets (B1, B2 ...) or "FMOCCM" sheet (FM OCCM cost proposal) in the file');
+    else if ((!rows || !rows.length) && !bq.length) err.push('No priced items found');
+    else if (!rows || !rows.length) warn.push('No build-ups found: only the ' + bq.length + ' BQ lines are loaded');
+    else if (!bq.length && kind === 'Rate Analysis') warn.push('No priced bill sheets (B1, B2 ...) found: only the build-ups are loaded');
+    return { tender: tenderOf(fileName), kind: kind || 'BQ lines', rows: rows || [], bq: bq, warnings: warn, errors: err };
   }
 
   var api = { TABS: TABS, read: read, readTab: readTab, sheetsOf: sheetsOf, headerRow: headerRow, age: age, RES_CODE: RES_CODE,
     cellsOf: cellsOf, workbookCells: workbookCells, formula: formula, readBuildups: readBuildups, readOutputs: readOutputs, readLP: readLP,
-    readSettings: readSettings, readModel: readModel, readPast: readPast, tenderOf: tenderOf, BU_CODE: BU_CODE };
+    readSettings: readSettings, readModel: readModel, readPast: readPast, readBQ: readBQ, readBill: readBill, tenderOf: tenderOf, BU_CODE: BU_CODE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PricingRead = api;
 })(this);
