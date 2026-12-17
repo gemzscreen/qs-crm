@@ -2,6 +2,16 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.6.0 — 17 Dec 2026
+
+- FM › Collections (new tab): the claims & collections page for top management, read-only for Management. Benchmark (contract less B1 ÷ contract months × months elapsed) against claimed, LADs, certified and paid, for the contract year and to date; outstanding; the last update date.
+- Where the money sits now: prepared / on hold, submitted with JPPE, returned to ARZA, certified not invoiced, invoiced unpaid, with the claims late in each stage. Overdue by age from the first submission: 0–30, 31–60, 61–90 and over 90 days.
+- Money held up and why: every unpaid claim, late ones first, with days in stage, days since first submission, amount, reason, next action and owner. QS / admin can set the next action and owner per claim (blank = the default for the stage).
+- Monthly PDF (1 page, A4 landscape) for the management meeting, and Excel export (summary + held-up list). Cycle times: submission to certificate, certificate to payment.
+- Alert days per FM contract (FM › Claims › FM BQ & set-up): returned 14, with JPPE 30, certified not invoiced 14, invoiced not paid 60 by default. The bell uses them and adds certified claims not invoiced.
+- Dashboard: FM claims “With the client” and “Outstanding” open the Collections tab.
+- Database update (runs on merge): fm_claims next_action, action_by; fm_terms alert days; crm_fmcollect, crm_fmclaimnext (new); crm_fmalerts, crm_fmsetup, crm_fmclaims changed. No Code.gs change.
+
 ## v5.5.0 — 17 Dec 2026
 
 - FM › Claims: claims now follow MOE’s real path. New steps: OIC verified, and Returned by the client (the reason is required; type “No reason given” if JPPE gave none). A returned claim comes back as the next revision with its lines open for correction, then goes back with Submit (resubmission). The number of returns and the first submission date are kept, so days waiting count from the first submission.

@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.5.0
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.6.0
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -5837,14 +5837,18 @@ begin
       'nonsor', (select count(distinct o.id) from occm o join occm_lines l on l.occm_id = o.id where o.arza_no = pr.arza_no and o.status in ('Draft', 'Submitted', 'Rejected')
         and l.kind = 'item' and l.basis = 'Non-SOR' and (select count(*) from occm_quotes q where q.line_id = l.id) < 3),
       -- v5.5.0 FM claims: returned 14+ days and not resubmitted; with the client 30+ days in the same stage; on hold
-      'cl_returned14', (select count(*) from fm_claims c where c.arza_no = pr.arza_no and c.status = 'Returned' and crm_today() - c.stage_on >= 14),
-      'cl_client30', (select count(*) from fm_claims c where c.arza_no = pr.arza_no and c.status in ('Submitted', 'OIC verified', 'LADs agreed') and crm_today() - c.stage_on >= 30),
-      'cl_hold', (select count(*) from fm_claims c where c.arza_no = pr.arza_no and c.hold_reason is not null)) x
-    from projects pr join tenders t on t.arza_no = pr.arza_no
+      -- v5.6.0: the days come from the contract's claim set-up (alert days), default 14 / 30 / 14
+      'cl_returned14', (select count(*) from fm_claims c where c.arza_no = pr.arza_no and c.status = 'Returned' and crm_today() - c.stage_on >= coalesce(ft.alert_returned, 14)),
+      'cl_client30', (select count(*) from fm_claims c where c.arza_no = pr.arza_no and c.status in ('Submitted', 'OIC verified', 'LADs agreed') and crm_today() - c.stage_on >= coalesce(ft.alert_client, 30)),
+      'cl_hold', (select count(*) from fm_claims c where c.arza_no = pr.arza_no and c.hold_reason is not null),
+      'cl_invoice', (select count(*) from fm_claims c join claims k on k.id = c.claim_id where c.arza_no = pr.arza_no and c.status = 'Certified' and k.status in ('Draft', 'Submitted')
+        and crm_today() - c.stage_on >= coalesce(ft.alert_invoice, 14)),
+      'd_returned', coalesce(ft.alert_returned, 14), 'd_client', coalesce(ft.alert_client, 30), 'd_invoice', coalesce(ft.alert_invoice, 14)) x
+    from projects pr join tenders t on t.arza_no = pr.arza_no left join fm_terms ft on ft.arza_no = pr.arza_no
     where pr.ptype = 'Term contract' and pr.status not in ('Archived', 'Cancelled') and crm_project_ok(pr.arza_no, 'money')
       and (exists (select 1 from occm o where o.arza_no = pr.arza_no) or exists (select 1 from fm_claims c where c.arza_no = pr.arza_no))) q
     where (x ->> 'late_submit')::int + (x ->> 'waiting30')::int + (x ->> 'cpc30')::int + (x ->> 'nonsor')::int
-      + (x ->> 'cl_returned14')::int + (x ->> 'cl_client30')::int + (x ->> 'cl_hold')::int > 0), '[]');
+      + (x ->> 'cl_returned14')::int + (x ->> 'cl_client30')::int + (x ->> 'cl_hold')::int + (x ->> 'cl_invoice')::int > 0), '[]');
 end $$;
 
 -- =====================================================================================================
@@ -5945,6 +5949,13 @@ alter table public.fm_claims add column if not exists hold_on date;
 alter table public.fm_claims add column if not exists stage_on date;          -- date the claim entered its current status
 alter table public.fm_claims add column if not exists doc_override text;      -- submitted with required documents missing: the reason given
 alter table public.fm_claims add column if not exists bills_text text;        -- past claims (totals only): the bills covered, e.g. "C1, C7"
+-- v5.6.0 Claims & collections: the QS's next action and who owns it (shown to management); alert days per stage on the contract
+alter table public.fm_claims add column if not exists next_action text;
+alter table public.fm_claims add column if not exists action_by text;
+alter table public.fm_terms add column if not exists alert_returned int not null default 14;   -- returned, not resubmitted
+alter table public.fm_terms add column if not exists alert_client int not null default 30;     -- with JPPE in one stage (submitted / OIC verified / LADs agreed)
+alter table public.fm_terms add column if not exists alert_invoice int not null default 14;    -- certified, net invoice not uploaded to TAFIS
+alter table public.fm_terms add column if not exists alert_pay int not null default 60;        -- invoiced (TAFIS), not paid
 alter table public.fm_claims drop constraint if exists fm_claims_status_check;
 alter table public.fm_claims add constraint fm_claims_status_check check (status in ('Draft', 'Submitted', 'Returned', 'OIC verified', 'LADs agreed', 'Certified'));
 update public.fm_claims set first_sub_on = submitted_on where first_sub_on is null and submitted_on is not null;
@@ -6071,7 +6082,8 @@ declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles :=
 begin
   select * into t from fm_terms where arza_no = v_no;
   return jsonb_build_object('arza_no', v_no, 'today', crm_fd(crm_today()),
-    'terms', jsonb_build_object('lad_pct', coalesce(t.lad_pct, 15), 'lad_from', coalesce(t.lad_from, 'month'), 'months', coalesce(t.months, 60), 'round_bills', array_to_string(coalesce(t.round_bills, '{C1}'), ', '), 'invoice_to', t.invoice_to, 'bank', t.bank, 'signatory', t.signatory, 'notes', t.notes, 'bill_names', coalesce(t.bill_names, '{}')),
+    'terms', jsonb_build_object('lad_pct', coalesce(t.lad_pct, 15), 'lad_from', coalesce(t.lad_from, 'month'), 'months', coalesce(t.months, 60), 'round_bills', array_to_string(coalesce(t.round_bills, '{C1}'), ', '),
+      'alert_returned', coalesce(t.alert_returned, 14), 'alert_client', coalesce(t.alert_client, 30), 'alert_invoice', coalesce(t.alert_invoice, 14), 'alert_pay', coalesce(t.alert_pay, 60), 'invoice_to', t.invoice_to, 'bank', t.bank, 'signatory', t.signatory, 'notes', t.notes, 'bill_names', coalesce(t.bill_names, '{}')),
     'project', (select jsonb_build_object('title', tt.title, 'client', tt.client, 'contract_no', coalesce(pr.contract_no, tt.tender_ref)) from projects pr join tenders tt on tt.arza_no = pr.arza_no where pr.arza_no = v_no),
     'bq', jsonb_build_object('items', (select count(*) from fm_items where arza_no = v_no), 'total', (select coalesce(sum(amount), 0) from fm_items where arza_no = v_no),
       'monthly', (select coalesce(sum(rate), 0) from fm_items where arza_no = v_no and basis = 'Monthly' and active),
@@ -6132,6 +6144,9 @@ begin
     if coalesce(t ->> 'lad_from', 'month') not in ('month', 'priority') then raise exception 'LADs count from the month or the priority'; end if;
     if coalesce(t ->> 'months', '') <> '' and ((t ->> 'months') !~ '^\d{1,3}$' or (t ->> 'months')::int < 1) then raise exception 'Contract months must be a whole number'; end if;
     if coalesce(t ->> 'round_bills', '') <> '' and (t ->> 'round_bills') !~ '^\s*[A-Za-z]\d{1,2}(\s*,\s*[A-Za-z]\d{1,2})*\s*$' then raise exception 'Rounded bills: list bill codes like C1, C2'; end if;
+    foreach u in array array['alert_returned', 'alert_client', 'alert_invoice', 'alert_pay'] loop   -- v5.6.0
+      if coalesce(t ->> u, '') <> '' and ((t ->> u) !~ '^\d{1,3}$' or (t ->> u)::int < 1) then raise exception 'Alert days must be a whole number from 1 to 999'; end if;
+    end loop;
     insert into fm_terms (arza_no, lad_pct, lad_from, months, round_bills, invoice_to, bank, signatory, notes, updated_by)
       values (v_no, coalesce(nullif(t ->> 'lad_pct', '')::numeric, 15), coalesce(nullif(t ->> 'lad_from', ''), 'month'), coalesce(nullif(t ->> 'months', '')::int, 60),
         case when t ? 'round_bills' then coalesce(string_to_array(upper(regexp_replace(coalesce(t ->> 'round_bills', ''), '\s', '', 'g')), ','), '{}') else '{C1}' end,
@@ -6140,6 +6155,8 @@ begin
       on conflict (arza_no) do update set lad_pct = excluded.lad_pct, lad_from = excluded.lad_from, months = excluded.months,
         round_bills = case when t ? 'round_bills' then excluded.round_bills else fm_terms.round_bills end, invoice_to = excluded.invoice_to, bank = excluded.bank, signatory = excluded.signatory,
         notes = excluded.notes, updated_at = now(), updated_by = me.id;
+    update fm_terms set alert_returned = coalesce(nullif(t ->> 'alert_returned', '')::int, alert_returned), alert_client = coalesce(nullif(t ->> 'alert_client', '')::int, alert_client),
+      alert_invoice = coalesce(nullif(t ->> 'alert_invoice', '')::int, alert_invoice), alert_pay = coalesce(nullif(t ->> 'alert_pay', '')::int, alert_pay) where arza_no = v_no;
     perform crm_log('project', v_no, 'FM claim set-up saved (LAD ' || coalesce(nullif(t ->> 'lad_pct', ''), '15') || '%)');
   end if;
   if p ? 'active' then
@@ -6792,6 +6809,127 @@ begin
     'owed', coalesce((select sum(o.owed) from unnest(nos) n cross join lateral crm_fmowed(n) o), 0),
     'owed_60', coalesce((select sum(o.owed) from unnest(nos) n cross join lateral crm_fmowed(n) o where o.age > 60), 0),
     'report', (select jsonb_build_object('status', w.status, 'week_start', crm_fd(w.week_start)) from fm_weekly w where w.arza_no = nos[1] and w.week_start = ws));
+end $$;
+
+/* v5.6.0: FM › Collections - the read-only management page of one FM contract.
+   Benchmark = (contract sum less bill B1 provisional / PC sums) ÷ contract months × months elapsed (from commencement, else the first claim month),
+   for the current contract year (12 months from commencement) and to date. Claimed = gross of claims sent (not Draft); LADs = agreed, else computed,
+   on claims at LADs agreed / Certified; Certified = certified amounts; Paid = payments on the linked contract claims FM-nn.
+   Where the money sits: one bucket per unpaid claim - prepared / on hold (gross), with JPPE (gross), returned (gross), certified not invoiced (certified),
+   invoiced in TAFIS not paid (net less paid). Ageing counts from the first submission. Held-up list: every unpaid claim, late ones first
+   (days in stage at or over the contract's alert days), with the reason, next action and owner (the QS may override the default next action / owner). */
+create or replace function public.crm_fmcollect(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public set timezone to 'Asia/Brunei' as $$
+declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles; t fm_terms; mo int; st date; asof date := crm_today(); cs numeric; pv numeric; pl numeric;
+  m_all int; yr int; cy0 date; cy1 date; m_cy int; a_ret int; a_cli int; a_inv int; a_pay int; r jsonb;
+begin
+  me := crm_fmneed(v_no, 'read');
+  select * into t from fm_terms where arza_no = v_no;
+  mo := coalesce(t.months, 60);
+  a_ret := coalesce(t.alert_returned, 14); a_cli := coalesce(t.alert_client, 30); a_inv := coalesce(t.alert_invoice, 14); a_pay := coalesce(t.alert_pay, 60);
+  select coalesce(sum(amount), 0), coalesce(sum(amount) filter (where bill = 'B1'), 0) into cs, pv from fm_items where arza_no = v_no and active;
+  pl := case when mo > 0 then round((cs - pv) / mo, 2) else 0 end;
+  st := date_trunc('month', coalesce((select commencement_date from projects where arza_no = v_no), (select min(period) from fm_claims where arza_no = v_no), asof))::date;
+  m_all := (extract(year from age(date_trunc('month', asof)::date, st)) * 12 + extract(month from age(date_trunc('month', asof)::date, st)))::int + 1;
+  m_all := least(greatest(m_all, 0), mo);
+  yr := greatest(m_all - 1, 0) / 12;
+  cy0 := (st + make_interval(months => yr * 12))::date; cy1 := (cy0 + interval '12 months' - interval '1 day')::date;
+  m_cy := greatest(m_all - yr * 12, 0);
+  with
+  c as (select f.*, crm_fmclaim_tot(f.id) tt, k.status k_status, k.net k_net, k.tafis_on k_tafis, k.claim_no k_no,
+          coalesce((select sum(amount) from payments y where y.claim_id = k.id and y.kind = 'Payment'), 0) k_paid,
+          (select max(paid_on) from payments y where y.claim_id = k.id and y.kind = 'Payment') k_paid_on,
+          (select count(*) from fm_claim_docs d where d.claim_id = f.id and d.required and not d.got) docs_missing
+        from fm_claims f left join claims k on k.id = f.claim_id where f.arza_no = v_no),
+  x as (select c.*, (tt ->> 'gross')::numeric gross, case when status in ('LADs agreed', 'Certified') then coalesce(lad_agreed, (tt ->> 'lad')::numeric, 0) else 0 end lad,
+          case when k_status = 'Paid' then 'paid'
+               when status = 'Draft' or (hold_reason is not null and status <> 'Certified') then 'prep'
+               when status = 'Returned' then 'returned'
+               when status in ('Submitted', 'OIC verified', 'LADs agreed') then 'jppe'
+               when k_status in ('Uploaded to TAFIS', 'Part paid') then 'inv'
+               else 'cert' end bucket
+        from c),
+  y as (select x.*,
+          case bucket when 'paid' then 0 when 'inv' then greatest(coalesce(k_net, certified, gross) - k_paid, 0) when 'cert' then coalesce(certified, gross) else gross end amt,
+          case when bucket = 'inv' then asof - coalesce(k_tafis, stage_on)
+               when bucket = 'prep' and hold_reason is not null then asof - hold_on
+               when bucket = 'paid' then null else asof - stage_on end days,
+          case when bucket in ('paid') or status = 'Draft' then null else asof - coalesce(first_sub_on, submitted_on) end age,
+          status <> 'Draft' and coalesce(first_sub_on, submitted_on) is not null sent
+        from x),
+  z as (select y.*,
+          case bucket when 'returned' then days >= a_ret when 'jppe' then days >= a_cli when 'cert' then days >= a_inv when 'inv' then days >= a_pay else false end late,
+          case bucket when 'prep' then case when hold_reason is not null then 'On hold' else 'Being prepared' end
+                      when 'jppe' then case status when 'Submitted' then 'Submitted, with OIC' else status end
+                      when 'returned' then 'Returned' when 'cert' then 'Certified, not invoiced' when 'inv' then k_status else 'Paid' end stage,
+          case bucket when 'prep' then coalesce(hold_reason, case when docs_missing > 0 then docs_missing || ' required document' || case when docs_missing > 1 then 's' else '' end || ' missing' else 'Being prepared' end)
+                      when 'returned' then coalesce(return_reason, 'Returned by JPPE')
+                      when 'jppe' then case status when 'Submitted' then 'Waiting for OIC verification' when 'OIC verified' then 'Waiting for the LADs and the certificate' else 'Waiting for the certificate' end
+                        || case when doc_override is not null then ' (sent without all documents: ' || doc_override || ')' else '' end
+                      when 'cert' then 'Net invoice not yet uploaded to TAFIS'
+                      when 'inv' then 'Waiting for payment' || case when k_paid > 0 then ' (B$ ' || to_char(k_paid, 'FM999,999,990.00') || ' paid)' else '' end end reason,
+          coalesce(next_action, case bucket when 'prep' then case when hold_reason is not null then 'Clear the hold and submit' else 'Complete the evidence and submit' end
+                      when 'returned' then 'Correct and resubmit'
+                      when 'jppe' then case status when 'Submitted' then 'Follow up the OIC verification' when 'OIC verified' then 'Follow up the LADs and the certificate' else 'Follow up the certificate' end
+                      when 'cert' then 'Upload the net invoice to TAFIS' when 'inv' then 'Follow up payment with MOE finance' end) nxt,
+          coalesce(action_by, case bucket when 'jppe' then 'JPPE / OIC' when 'inv' then 'MOE finance' else 'ARZA QS' end) owner
+        from y),
+  pay as (select y.paid_on, y.amount from payments y join claims k on k.id = y.claim_id join fm_claims f on f.claim_id = k.id where f.arza_no = v_no and y.kind = 'Payment')
+  select jsonb_build_object('arza_no', v_no, 'today', crm_fd(asof),
+    'project', (select jsonb_build_object('title', tt.title, 'client', tt.client, 'contract_no', coalesce(pr.contract_no, tt.tender_ref)) from projects pr join tenders tt on tt.arza_no = pr.arza_no where pr.arza_no = v_no),
+    'last_update', crm_ftz(greatest((select max(updated_at) from fm_claims where arza_no = v_no), (select max(e.at) from fm_claim_events e join fm_claims f on f.id = e.claim_id where f.arza_no = v_no),
+        (select max(y.at) from payments y join fm_claims f on f.claim_id = y.claim_id where f.arza_no = v_no))),
+    'start', crm_fd(st), 'months', mo, 'months_done', m_all, 'monthly_benchmark', pl, 'contract_sum', cs, 'pc_sums', pv,
+    'year', jsonb_build_object('no', yr + 1, 'from', crm_fd(cy0), 'to', crm_fd(cy1), 'months_done', m_cy),
+    'alerts', jsonb_build_object('returned', a_ret, 'client', a_cli, 'invoice', a_inv, 'pay', a_pay),
+    'cy', jsonb_build_object('benchmark', pl * m_cy,
+        'claimed', coalesce((select sum(gross) from z where status <> 'Draft' and period between cy0 and cy1), 0),
+        'lads', coalesce((select sum(lad) from z where period between cy0 and cy1), 0),
+        'certified', coalesce((select sum(certified) from z where status = 'Certified' and period between cy0 and cy1), 0),
+        'paid', coalesce((select sum(amount) from pay where paid_on between cy0 and cy1), 0),
+        'claims', (select count(*) from z where period between cy0 and cy1)),
+    'td', jsonb_build_object('benchmark', pl * m_all,
+        'claimed', coalesce((select sum(gross) from z where status <> 'Draft'), 0),
+        'lads', coalesce((select sum(lad) from z), 0),
+        'certified', coalesce((select sum(certified) from z where status = 'Certified'), 0),
+        'paid', coalesce((select sum(amount) from pay), 0),
+        'claims', (select count(*) from z)),
+    'outstanding', coalesce((select sum(amt) from z where sent and bucket <> 'paid'), 0),
+    'outstanding_n', (select count(*) from z where sent and bucket <> 'paid'),
+    'stages', (select jsonb_agg(jsonb_build_object('key', b.k, 'label', b.l, 'n', (select count(*) from z where bucket = b.k), 'amount', coalesce((select sum(amt) from z where bucket = b.k), 0),
+          'late', (select count(*) from z where bucket = b.k and late)) order by b.o)
+      from (values (1, 'prep', 'Prepared / on hold'), (2, 'jppe', 'Submitted, with JPPE'), (3, 'returned', 'Returned to ARZA'), (4, 'cert', 'Certified, not invoiced'), (5, 'inv', 'Invoiced, unpaid')) b(o, k, l)),
+    'ageing', (select jsonb_agg(jsonb_build_object('label', g.l, 'n', (select count(*) from z where sent and bucket <> 'paid' and age between g.a and g.b),
+          'amount', coalesce((select sum(amt) from z where sent and bucket <> 'paid' and age between g.a and g.b), 0)) order by g.a)
+      from (values (-100000, 30, '0–30 days'), (31, 60, '31–60 days'), (61, 90, '61–90 days'), (91, 100000, 'Over 90 days')) g(a, b, l)),
+    'held', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'claim_no', claim_no, 'rev', rev, 'history', history, 'period', to_char(period, 'YYYY-MM'),
+          'bills', coalesce((select string_agg(distinct i.bill, ', ' order by i.bill) from fm_claim_lines l join fm_items i on i.id = l.item_id where l.claim_id = z.id), bills_text),
+          'status', status, 'stage', stage, 'bucket', bucket, 'days', days, 'age', age, 'amount', amt, 'late', late, 'returned_n', returned_n,
+          'reason', reason, 'next', nxt, 'owner', owner, 'next_set', next_action is not null or action_by is not null, 'next_action', next_action, 'action_by', action_by)
+        order by late desc, days desc nulls last, claim_no) from z where bucket <> 'paid'), '[]'),
+    'cycle', jsonb_build_object(
+        'to_cert_n', (select count(*) from z where status = 'Certified' and certified_on is not null and coalesce(first_sub_on, submitted_on) is not null),
+        'to_cert_days', (select round(avg(certified_on - coalesce(first_sub_on, submitted_on))) from z where status = 'Certified' and certified_on is not null and coalesce(first_sub_on, submitted_on) is not null),
+        'to_pay_n', (select count(*) from z where k_status = 'Paid' and k_paid_on is not null and certified_on is not null),
+        'to_pay_days', (select round(avg(k_paid_on - certified_on)) from z where k_status = 'Paid' and k_paid_on is not null and certified_on is not null),
+        'sub_to_pay_n', (select count(*) from z where k_status = 'Paid' and k_paid_on is not null and coalesce(first_sub_on, submitted_on) is not null),
+        'sub_to_pay_days', (select round(avg(k_paid_on - coalesce(first_sub_on, submitted_on))) from z where k_status = 'Paid' and k_paid_on is not null and coalesce(first_sub_on, submitted_on) is not null),
+        'returns', (select coalesce(sum(returned_n), 0) from z), 'returned_claims', (select count(*) from z where returned_n > 0)),
+    'paid_n', (select count(*) from z where bucket = 'paid'),
+    'can', jsonb_build_object('write', crm_project_ok(v_no, 'write') and crm_can(me.role, 'project', 'claim'))) into r;
+  return r;
+end $$;
+/* v5.6.0: the QS's next action and its owner on one FM claim (blank = the default for its stage) */
+create or replace function public.crm_fmclaimnext(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare c fm_claims; me profiles; na text := nullif(btrim(coalesce(p ->> 'next_action', '')), ''); ab text := nullif(btrim(coalesce(p ->> 'action_by', '')), '');
+begin
+  select * into c from fm_claims where id = nullif(p ->> 'id', '')::bigint;
+  if not found then raise exception 'FM claim not found'; end if;
+  me := crm_fmneed(c.arza_no, 'write');
+  if length(coalesce(na, '')) > 300 then raise exception 'The next action can be up to 300 characters'; end if;
+  if length(coalesce(ab, '')) > 80 then raise exception 'The owner can be up to 80 characters'; end if;
+  update fm_claims set next_action = na, action_by = ab, updated_at = now() where id = c.id;
+  perform crm_log('project', c.arza_no, 'FM Claim No. ' || c.claim_no || ': next action ' || coalesce(na, '(default)') || coalesce(' — ' || ab, ''));
+  return crm_fmcollect(jsonb_build_object('arza_no', c.arza_no));
 end $$;
 
 /* v4.9.0: FM › Valuation - what the FM contract has earned month by month, against the plan and against what was claimed, certified and paid.
@@ -7634,7 +7772,7 @@ begin
              'crm_vos', 'crm_vosave', 'crm_vostatus', 'crm_vodelete', 'crm_val', 'crm_valact', 'crm_valalerts',
              'crm_cost', 'crm_costbudget', 'crm_costline', 'crm_costimport', 'crm_fa', 'crm_faact', 'crm_costalerts',
              'crm_fm', 'crm_occmget', 'crm_occmsave', 'crm_occmstatus', 'crm_occmdelete', 'crm_fmalerts',
-             'crm_fmclaims', 'crm_fmbq', 'crm_fmbqimport', 'crm_fmsetup', 'crm_fmclaim', 'crm_fmclaimsave', 'crm_fmladimport', 'crm_fmladset', 'crm_fmatt', 'crm_fmclaimstatus', 'crm_fmclaimdelete', 'crm_fmhold', 'crm_fmdocs', 'crm_fmweek', 'crm_fmweeksave', 'crm_fmdash', 'crm_fmval', 'crm_fmstore', 'crm_fmbuy', 'crm_fmbuydelete', 'crm_fmissue',
+             'crm_fmclaims', 'crm_fmbq', 'crm_fmbqimport', 'crm_fmsetup', 'crm_fmclaim', 'crm_fmclaimsave', 'crm_fmladimport', 'crm_fmladset', 'crm_fmatt', 'crm_fmclaimstatus', 'crm_fmclaimdelete', 'crm_fmhold', 'crm_fmdocs', 'crm_fmcollect', 'crm_fmclaimnext', 'crm_fmweek', 'crm_fmweeksave', 'crm_fmdash', 'crm_fmval', 'crm_fmstore', 'crm_fmbuy', 'crm_fmbuydelete', 'crm_fmissue',
              'crm_occmpricing', 'crm_occmprice', 'crm_occmrev', 'crm_occmrevget', 'crm_sorfind', 'crm_jirasync') loop
     execute format('grant execute on function %s to authenticated', f.sig);
   end loop;
