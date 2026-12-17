@@ -2,6 +2,13 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.7.0 — 17 Dec 2026
+
+- FM › Collections › Cycle review (new): the old claims cycle against the new one, by contract year of first submission. Days from first submission to certificate and to payment (average and median), certificate to payment, returns per claim, claims returned at least once, certified within 60 days, open claims and their age, LADs % of gross.
+- Days with JPPE against days with ARZA per claim, from the dated history: shows whether the delay is the client’s review or ARZA’s corrections.
+- Claim-by-claim timeline (first sent, certified, paid, returns, days), Print review (A4 landscape) and Excel export, for the Phase 3 keep / change / stop review.
+- Database update (runs on merge): crm_fmcycle (new). No Code.gs change.
+
 ## v5.6.0 — 17 Dec 2026
 
 - FM › Collections (new tab): the claims & collections page for top management, read-only for Management. Benchmark (contract less B1 ÷ contract months × months elapsed) against claimed, LADs, certified and paid, for the contract year and to date; outstanding; the last update date.
