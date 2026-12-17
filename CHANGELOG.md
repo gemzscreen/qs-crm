@@ -2,6 +2,17 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.5.0 — 17 Dec 2026
+
+- FM › Claims: claims now follow MOE’s real path. New steps: OIC verified, and Returned by the client (the reason is required; type “No reason given” if JPPE gave none). A returned claim comes back as the next revision with its lines open for correction, then goes back with Submit (resubmission). The number of returns and the first submission date are kept, so days waiting count from the first submission.
+- FM › Claims: Put on hold / Clear hold with the reason and the date; the claim keeps its step and the list shows the days on hold.
+- FM › Claims: every claim shows the days in its current stage, its returns, missing documents and hold. New KPI Returned to ARZA; OIC verified counts as with the client.
+- FM › Claims › a claim › Documents: the evidence checklist JPPE needs before it receives a claim. Add standard list gives the claim documents (signed invoice with contract no., Summary / AttachmentA, EFT, Form X, Ministry of Development registration, LOA, licence) and the per-bill ones (A1 attendance and certificates, B1 OCCM approval and completion, C7 TOMMS WR list, OIC-signed sheets and photos for each C bill). Tick received with the date and a link. Required documents not ticked stop Submit unless you give the reason.
+- FM › Claims › a claim › History: every step with its date, revision, amount, reason and who recorded it.
+- Claims made outside the app (totals only) can now be recorded with their bills, status now (Submitted, OIC verified, Returned, Draft), first submission, returns and last return reason, and they move through the same steps. Excel export has the new columns.
+- Bell: FM claims returned 14+ days and not resubmitted, with the client 30+ days in one stage, and on hold.
+- Database update (runs on merge): fm_claims new columns and statuses; new tables fm_claim_events, fm_claim_docs; crm_fmhold, crm_fmdocs (new), crm_fmdocstd (internal); crm_fmclaimstatus, crm_fmclaimsave, crm_fmclaim, crm_fmalerts, crm_fmdash changed. No Code.gs change.
+
 ## v5.4.0 — 17 Dec 2026
 
 - Menu: Pricing is now ASOR (Arza Schedule of Rates) with two pages only: Rate Library and Estimate Engine. Quote prices and Rate proposals moved to the RFQ menu. BQ Library and Masterlist moved to the bottom of the Reports menu, marked backup (to retire).
