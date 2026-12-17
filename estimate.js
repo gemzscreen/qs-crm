@@ -6,6 +6,7 @@
  * never below our cost. "Send to tendered BQ" writes the priced BQ and our tender sum into QS CRM. Frozen once the tender is Submitted or its BQ locked.
  * Same Supabase sign-in as QS CRM. All data through the crm_est* functions.
  */
+/* global PageHead */
 (function () {
   'use strict';
   var S = { sb: null, me: null, no: '', d: null, list: null, q: '', bill: '', view: '', pq: '', pane: 'lines' };
@@ -36,7 +37,7 @@
   }
   function rpc(fn, p) { return client().rpc(fn, { p: p || {} }).then(function (r) { if (r.error) throw r.error; return r.data; }); }
   function showLogin(msg) {
-    $('app').hidden = true; $('login').hidden = false; $('who').textContent = '';
+    $('app').hidden = true; $('login').hidden = false; PageHead.me(null);
     $('lgMsg').textContent = msg || ''; $('lgMsg').className = 'note' + (msg ? ' bad' : '');
   }
   function signIn(ev) {
@@ -55,7 +56,7 @@
     S.no = decodeURIComponent((location.hash || '').replace(/^#/, '')).trim().toUpperCase();
     return rpc('crm_est', S.no ? { arza_no: S.no } : {}).then(function (d) {
       S.me = d.me; $('login').hidden = true; $('app').hidden = false;
-      $('who').textContent = (S.me.full_name || S.me.email || '') + ' · ' + roleName(S.me.role);
+      PageHead.me(S.me);   // v5.4.0: "Welcome, <display name>" + role, page links
       if (S.no) { S.d = d; S.list = null; document.title = 'Estimate ' + d.tender.arza_no + ' — ARZA'; drawEst(); }
       else { S.d = null; S.list = d.tenders || []; document.title = 'ARZA Estimate'; drawPick(); }
     }).catch(function (e) {

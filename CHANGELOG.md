@@ -2,6 +2,15 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.4.0 — 17 Dec 2026
+
+- Menu: Pricing is now ASOR (Arza Schedule of Rates) with two pages only: Rate Library and Estimate Engine. Quote prices and Rate proposals moved to the RFQ menu. BQ Library and Masterlist moved to the bottom of the Reports menu, marked backup (to retire).
+- Dashboard: Rate library health is now ASOR health and shows the main figures only: prices up to date, Conf. A / B / C, top-50 due for refresh and past tenders (Valid quotes and Build-ups taken off; build-up errors and moved rates still show in the bell).
+- Arza Schedule of Rates page (was ARZA Rate Library): new header like the QS CRM top bar, which stays on top when the page scrolls, with the logo, the version (e.g. v5.4.0), links to Rate Library, Estimate Engine and QS CRM, and “Welcome, <display name>” with the role. The tabs stay under the header and every table sits in a box that scrolls inside, with its header row fixed. The Estimate Engine page has the same header.
+- FM › Schedule of Rates: items listed A to Z by item code, numbers in natural order (A2 before A10). The term-contract page lists them the same way.
+- Fixed: FM › Inventory could fail with “invalid input syntax for type date: "-01"” when opened with no month chosen; it now opens the current month.
+- Database update (runs on merge): crm_fmstore changed. No Code.gs change.
+
 ## v5.3.2 — 16 Dec 2026
 
 - Priced BQ (Excel) now follows the ARZA priced BQ standard v3: tabs in order Summary, bills, Rates, Prelims, Queries & checks, coloured by function (navy = submission, orange = how the rates are built, green = QS control); Calibri, every cell centred vertically, codes, units, Conf. and status centred, money as 1,234.00 with negatives in red brackets, total rows 12 pt bold.

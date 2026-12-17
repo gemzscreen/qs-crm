@@ -4,24 +4,40 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-zG85jzBiI1qDQtZy9ru2SmCwHVq2AfTm2Tx8EGBKtHo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://script.google.com https://script.googleusercontent.com https://dns.google https://cloudflare-dns.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:; upgrade-insecure-requests">
 <meta name="referrer" content="no-referrer">
-<meta name="description" content="ARZA rate library: resource prices, build-ups, supplier quotes and suppliers.">
+<meta name="description" content="Arza Schedule of Rates (ASOR): resource prices, build-ups, supplier quotes and suppliers.">
 <style id="ajk">html{display:none!important}</style>
 <script>/* v4.1.1: show the page only when it is not framed by another site (clickjacking) */if(window.self===window.top){var a=document.getElementById('ajk');if(a)a.parentNode.removeChild(a);}else{try{window.top.location.replace(window.location.href);}catch(e){}}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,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">
 <meta name="robots" content="noindex, nofollow">
-<title>ARZA Rate Library</title>
+<title>Arza Schedule of Rates</title>
 <style>
 :root{--ink:#1b2130;--ink2:#4a5468;--line:#d9dde7;--bg:#f4f5f9;--card:#fff;--pri:#2b2d9a;--ok:#1e7a4c;--okbg:#e4f3ea;--bad:#a8322d;--badbg:#f8e5e3;--warn:#8a5a00;--warnbg:#fdf1d8}
 *{box-sizing:border-box}
 body{margin:0;font:14.5px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg)}
 body.noscroll{overflow:hidden}
-header{background:var(--pri);color:#fff;padding:12px 18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-header b{font-size:17px;letter-spacing:.3px}
-header .who{font-size:12.5px;opacity:.9;margin-left:auto}
-header a,header button{color:#fff;background:transparent;border:1px solid rgba(255,255,255,.5);border-radius:7px;padding:5px 10px;font:inherit;font-size:13px;cursor:pointer;text-decoration:none}
+/* v5.4.0: header as the QS CRM top bar (sticky, logo, page links, version, Welcome) */
+header.top{background:#120377;color:#fff;padding:0 18px;height:58px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:15;box-shadow:0 1px 0 rgba(255,255,255,.06),0 4px 18px rgba(8,6,50,.18)}
+header.top .brand{display:flex;align-items:center;gap:12px;font-weight:700;letter-spacing:.4px;font-size:14px;white-space:nowrap;flex:none;color:#fff;text-decoration:none}
+header.top .brand img{height:30px;width:auto;display:block}
+header.top .brand i{width:1px;height:24px;background:rgba(255,255,255,.3)}
+header.top .ver{font:600 11px ui-monospace,Menlo,Consolas,monospace;background:rgba(255,255,255,.14);color:#e6e8fb;border-radius:9px;padding:2px 7px;flex:none}
+header.top nav{display:flex;align-items:center;gap:2px;margin-left:10px;white-space:nowrap;min-width:0;overflow-x:auto}
+header.top nav a{color:#c9cdee;text-decoration:none;padding:7px 12px;border-radius:7px;font-size:13.5px;font-weight:500}
+header.top nav a:hover{color:#fff;background:rgba(255,255,255,.08)}
+header.top nav a.on{background:rgba(255,255,255,.16);color:#fff}
+header.top .sp{flex:1}
+header.top .who{display:flex;align-items:center;gap:9px;font-size:13px;white-space:nowrap;min-width:0}
+header.top .who .hi{color:#c9cdee}header.top .who .hi b{color:#fff;font-weight:600}
+header.top .av{width:32px;height:32px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#fff;background:linear-gradient(135deg,#c8762b,#e9a04f);flex:none;overflow:hidden}
+header.top .av img{width:100%;height:100%;object-fit:cover;display:block}
+header.top .rolechip{display:inline-block;padding:1px 7px;border-radius:9px;font-size:10.5px;font-style:normal;font-weight:600;background:rgba(255,255,255,.16);color:#fff;text-transform:uppercase;letter-spacing:.05em}
+header.top button{color:#fff;background:transparent;border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:6px 11px;font:inherit;font-size:13px;cursor:pointer;flex:none}
+header.top button:hover{background:rgba(255,255,255,.1)}
+@media (max-width:980px){header.top .who .hi,header.top .brand i,header.top .brand span{display:none}}
+@media (max-width:720px){header.top{height:auto;min-height:52px;flex-wrap:wrap;gap:6px 8px;padding:8px 10px 6px}header.top .brand img{height:26px}header.top nav{order:5;flex:1 0 100%;margin:0}header.top nav a{padding:5px 9px;font-size:12.5px}header.top .rolechip{display:none}header.top button{padding:5px 9px;font-size:12.5px}}
 main,#tabs{max-width:1240px;margin:0 auto;padding:12px 16px}
-#tabs{display:flex;gap:6px;flex-wrap:wrap;padding-bottom:0}
+#tabs{display:flex;gap:6px;flex-wrap:wrap;padding-bottom:10px;position:sticky;top:58px;z-index:12;background:var(--bg)}   /* v5.4.0: the tabs stay under the header */
 #tabs button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer}
 #tabs button.on{background:var(--pri);color:#fff;border-color:var(--pri)}
 .card,.card2{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
@@ -50,13 +66,15 @@ label.chk input{width:auto}
 .btn{font:inherit;border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer}
 .btn.pri{background:var(--pri);color:#fff;border-color:var(--pri)}
 .btn:disabled{opacity:.5;cursor:default}
-.tbl{overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:10px}
+/* v5.4.0: tables sit in a box that scrolls inside (header row stays on top); the page itself hardly scrolls */
+.tbl{overflow:auto;max-height:calc(100vh - 210px);background:#fff;border:1px solid var(--line);border-radius:10px;overscroll-behavior:contain}
+#dlg .tbl{max-height:60vh}
 table{width:100%;border-collapse:collapse}
 /* v5.1.1: codes, IDs, amounts and dates stay on one line; descriptions take the rest of the width and wrap */
 .tbl td b,.tbl td.r,.nw{white-space:nowrap}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex:0 0 auto}.seg button{border:0;background:#fff;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer;color:var(--ink2)}.seg button.on{background:var(--pri);color:#fff}
 .tbl td[data-l="Description"],.tbl td[data-l="Item"],.tbl td[data-l="Supplier"],.tbl td[data-l="Parameter"]{min-width:160px}
-th{font-size:11.5px;text-transform:uppercase;letter-spacing:.3px;color:var(--ink2);text-align:left;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap;background:#fafbfe;position:sticky;top:0}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.3px;color:var(--ink2);text-align:left;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap;background:#fafbfe;position:sticky;top:0;z-index:2}
 td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 .r{text-align:right}
 tr.click{cursor:pointer}tr.click:hover td{background:#f3f4fc}
@@ -82,18 +100,18 @@ tr.tot td{font-weight:600;background:#fafbfe}tr.all td{font-weight:700;backgroun
 [hidden]{display:none!important}
 @media (max-width:720px){
   .grid,.kv{grid-template-columns:minmax(0,1fr)}
-  .tbl{border:0;background:transparent}
+  .tbl{border:0;background:transparent;max-height:none;overflow:visible}
+  #tabs{position:static}
   .tbl table:not(.lp) thead{display:none}
   .tbl table:not(.lp) tr{display:block;background:#fff;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;padding:6px 8px}
   .tbl table:not(.lp) td{display:flex;flex-wrap:wrap;gap:0 10px;border:0;padding:3px 0;text-align:left}
   .tbl table:not(.lp) td .s{flex:0 0 100%;padding-left:118px}
   .tbl table:not(.lp) td::before{content:attr(data-l);flex:0 0 108px;font-size:11.5px;color:var(--ink2)}
-  header .who{margin-left:0;width:100%}
 }
 </style>
 </head>
 <body>
-<header><b>ARZA Rate Library</b><span class="who" id="who"></span><a href="index.html" id="toCrm" hidden>QS CRM</a><button id="btnOut" type="button">Sign out</button></header>
+<header class="top"><span class="brand"><img src="data:image/png;base64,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" alt="ARZA SDN BHD" width="122" height="32"><i></i><span>Arza Schedule of Rates</span></span><code class="ver" id="ver" hidden></code><nav aria-label="Pages"><a href="pricing.html" id="toLib" class="on" aria-current="page" hidden>Rate Library</a><a href="estimate.html" id="toEst" hidden>Estimate Engine</a><a href="index.html" id="toCrm" hidden>QS CRM</a></nav><span class="sp"></span><span class="who" id="who"></span><button id="btnOut" type="button" hidden>Sign out</button></header>
 <section id="login" class="login card" hidden>
   <h2>Sign in</h2>
   <p class="s">Use your QS CRM email and password. Ask the admin for an account.</p>
@@ -111,6 +129,7 @@ tr.tot td{font-weight:600;background:#fafbfe}tr.all td{font-weight:700;backgroun
 <div id="toast" class="toast" role="status"></div>
 <script src="vendor/supabase-js-2.119.0.js"></script>
 <script src="config.js"></script>
+<script src="pagehead.js"></script>
 <script src="src/pricing-read.js"></script>
 <script src="pricing.js"></script>
 </body>

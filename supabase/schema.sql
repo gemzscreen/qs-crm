@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.3.1
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.4.0
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -6699,12 +6699,13 @@ alter table public.stock_moves add column if not exists wo_id bigint references 
 create index if not exists stock_moves_purchase on public.stock_moves (purchase_id);
 create index if not exists stock_moves_wo on public.stock_moves (wo_id);
 
-/* the FM store of a contract: stock with value, purchases, issues, month figures, work orders to issue to */
+/* the FM store of a contract: stock with value, purchases, issues, month figures, work orders to issue to
+   (v5.4.0: an empty month opens the current month; it failed with "invalid input syntax for type date: -01") */
 create or replace function public.crm_fmstore(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public set timezone to 'Asia/Brunei' as $$
 declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles := crm_fmneed(v_no, 'read'); ms date; me_ date;
 begin
   if coalesce(p ->> 'month', '') <> '' and (p ->> 'month') !~ '^\d{4}-\d{2}$' then raise exception 'The month must be YYYY-MM'; end if;
-  ms := coalesce(((p ->> 'month') || '-01')::date, date_trunc('month', crm_today())::date); me_ := (ms + interval '1 month' - interval '1 day')::date;
+  ms := coalesce((nullif(btrim(coalesce(p ->> 'month', '')), '') || '-01')::date, date_trunc('month', crm_today())::date); me_ := (ms + interval '1 month' - interval '1 day')::date;
   return jsonb_build_object('arza_no', v_no, 'today', crm_fd(crm_today()), 'month', to_char(ms, 'YYYY-MM'), 'month_label', to_char(ms, 'Mon YYYY'),
     'stock', coalesce((select jsonb_agg(z.j order by z.d) from (
         select (array_agg(m.description order by m.id desc))[1] d, jsonb_build_object('ikey', m.ikey, 'code', max(m.code), 'description', (array_agg(m.description order by m.id desc))[1],

@@ -6,6 +6,7 @@
  * v5.2.0: tender analysis: past BQ lines with the QS CRM tender results and winning rates, and the top-50 refresh list.
  * Same Supabase sign-in as QS CRM (a user signed in there is signed in here). All data through the crm_pr* functions.
  */
+/* global PageHead */
 (function () {
   'use strict';
   var S = { sb: null, me: null, lib: null, tab: 'res', q: '', grp: '', age: '', conf: '', quotes: null, sor: null, qq: '', qvalid: false, sq: '',
@@ -38,7 +39,7 @@
   function rpc(fn, p) { return client().rpc(fn, { p: p || {} }).then(function (r) { if (r.error) throw r.error; return r.data; }); }
 
   function showLogin(msg) {
-    $('app').hidden = true; $('login').hidden = false; $('who').textContent = '';
+    $('app').hidden = true; $('login').hidden = false; PageHead.me(null);
     $('lgMsg').textContent = msg || ''; $('lgMsg').className = 'note' + (msg ? ' bad' : '');
   }
   function signIn(ev) {
@@ -56,8 +57,7 @@
     return rpc('crm_prlist').then(function (d) {
       S.lib = d; S.me = d.me; S.quotes = null; S.sor = null; S.bus = null; S.past = null; S.top = null;
       $('login').hidden = true; $('app').hidden = false;
-      $('who').textContent = (S.me.full_name || S.me.email || '') + ' · ' + roleName(S.me.role);
-      $('toCrm').hidden = S.me.role === 'prv';
+      PageHead.me(S.me);   // v5.4.0: "Welcome, <display name>" + role, page links
       document.querySelectorAll('[data-w]').forEach(function (e) { e.hidden = !writer(); });
       draw();
     }).catch(function (e) {
