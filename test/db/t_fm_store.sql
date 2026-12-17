@@ -22,6 +22,8 @@ select pg_temp.as_user(2);
 select public.crm_fmstore(jsonb_build_object('arza_no', :'tc')) as r \gset
 select pg_temp.ok(jsonb_array_length(:'r'::jsonb -> 'purchases') = 0 and (:'r'::jsonb #>> '{sum,bought}')::numeric = 0 and (:'r'::jsonb #>> '{can,write}')::boolean
   and jsonb_array_length(:'r'::jsonb -> 'paid_by') = 5, 'qs: FM store opens, nothing bought this month, 5 ways to pay');
+select public.crm_fmstore(jsonb_build_object('arza_no', :'tc', 'month', '')) as r \gset
+select pg_temp.ok((:'r'::jsonb ->> 'month') = to_char(public.crm_today(), 'YYYY-MM'), 'v5.4.0: an empty month opens the current month (was: invalid date "-01")');
 
 -- ---------- purchases ----------
 select pg_temp.err(format('select public.crm_fmbuy(%L)', jsonb_build_object('arza_no', :'tc', 'date', :'td', 'supplier', '', 'rows', '[{"description":"Bulb","unit":"pcs","qty":"1","unit_cost":"1"}]'::jsonb)), 'shop / supplier', 'supplier needed');
