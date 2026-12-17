@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-BBH8gxBnW8+iVHrAJg7xfVh87ZkvjKYESNOEzQWjqVU=' 'sha256-uriYN6ffgivSxJZOZN4SpV4lYHntvr3lYMi25x2TNTo=' 'sha256-LRUW1TyW7aNHEnGB+A4AcIwuUVxusFh0iJiyFo8RKQc=' 'sha256-EIv3+k9DiSqbYb+K1lGiBECnwIDYEj3RVZfjiJsp0l0=' 'sha256-ouGz4T8UVL7o43QSRdpv6feYxUtQTyXoaUSfpRZMFeg=' 'sha256-Ogm8WN9evIZH3c+KlMsrt/eD4j8cIl1dQYhRO/rm6SE=' 'sha256-eKPFcmINUczlQ9U8/2IOk2v7OfWA9N5xcX/6qLbX6r0=' 'sha256-xgF2qFywCm8kswKReCIBo78oswv5/WvyFDO2eo2Kvoo=' 'sha256-6MVmCQo1AfQMFrRgR0tr+8u4IbQMn1OHr2DH4g6Q+g8=' 'sha256-pyKv4pQluJIapmLknZNUAT/3Gn1w356Q7f0UNzFUqi8=' 'sha256-xYbAnYNeJ4Ljb+RyV4hbkcmw2jZg+NJf+pBLWBZHc2k=' 'sha256-d2OCwzSaZ8F/AqraPg9XnbhYmXbvT86ndT9DQotLTzY=' 'sha256-R9Pef9JirvV6bGvMkrn3gC/Ul873xX7dOSR1bu6A4PM=' 'sha256-uaWIfRNDEliG8cjyZ3B98ZWxS+aN/b5kuSRu22V4Qh4=' 'sha256-uLBA2LUO8PhWvi9vbakmr8I/8Q5hVH+k0scUGzaUOE4=' 'sha256-GxTuwd0HmNI3KCR3MvOnFsr9gi7vUda2P/lU+7pzavs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://script.google.com https://script.googleusercontent.com https://dns.google https://cloudflare-dns.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-BBH8gxBnW8+iVHrAJg7xfVh87ZkvjKYESNOEzQWjqVU=' 'sha256-uriYN6ffgivSxJZOZN4SpV4lYHntvr3lYMi25x2TNTo=' 'sha256-LRUW1TyW7aNHEnGB+A4AcIwuUVxusFh0iJiyFo8RKQc=' 'sha256-EIv3+k9DiSqbYb+K1lGiBECnwIDYEj3RVZfjiJsp0l0=' 'sha256-ouGz4T8UVL7o43QSRdpv6feYxUtQTyXoaUSfpRZMFeg=' 'sha256-Ogm8WN9evIZH3c+KlMsrt/eD4j8cIl1dQYhRO/rm6SE=' 'sha256-eKPFcmINUczlQ9U8/2IOk2v7OfWA9N5xcX/6qLbX6r0=' 'sha256-xgF2qFywCm8kswKReCIBo78oswv5/WvyFDO2eo2Kvoo=' 'sha256-6MVmCQo1AfQMFrRgR0tr+8u4IbQMn1OHr2DH4g6Q+g8=' 'sha256-pyKv4pQluJIapmLknZNUAT/3Gn1w356Q7f0UNzFUqi8=' 'sha256-xYbAnYNeJ4Ljb+RyV4hbkcmw2jZg+NJf+pBLWBZHc2k=' 'sha256-d2OCwzSaZ8F/AqraPg9XnbhYmXbvT86ndT9DQotLTzY=' 'sha256-R9Pef9JirvV6bGvMkrn3gC/Ul873xX7dOSR1bu6A4PM=' 'sha256-uaWIfRNDEliG8cjyZ3B98ZWxS+aN/b5kuSRu22V4Qh4=' 'sha256-KDAGCPILMQfCc0O1fHyNmYLQQSVSrRgxfVEt2/9/CAY=' 'sha256-GxTuwd0HmNI3KCR3MvOnFsr9gi7vUda2P/lU+7pzavs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://script.google.com https://script.googleusercontent.com https://dns.google https://cloudflare-dns.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="description" content="ARZA SDN BHD QS CRM — tenders, contract BQ, pricing, procurement and projects.">
 <meta name="theme-color" content="#1f1f8a">
@@ -448,6 +448,7 @@ img{max-width:100%}
 table.cmp tr.sc td{background:var(--infobg)}
 table.cmp td:first-child{min-width:150px}
 tr.later td{opacity:.62}
+tr.late td{background:rgba(220,60,60,.08)}   /* v5.6.0 FM Collections: claims over the alert days */
 .note.guard{margin-top:8px}
 #vQP tr.aw td{background:var(--okbg)}
 @media (max-width:1100px){.form.f4{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -660,7 +661,7 @@ table.pft td:first-child{width:56%}
 <footer class="foot">
   <div class="fl"><span class="conn hidden" id="conn"><i></i><span></span></span><span class="fclock" id="fclock"></span></div>
   <div class="fc"><b>QS CRM ARZA SDN BHD</b> — Powered by <a href="https://darkwizlab.com" target="_blank" rel="noopener">Darkwiz Lab</a> 2026</div>
-  <div class="fr"><button id="btnVer" class="ver" title="What's new">v5.5.0</button></div>
+  <div class="fr"><button id="btnVer" class="ver" title="What's new">v5.6.0</button></div>
 </footer>
 
 <div class="modal hidden" id="verModal" role="dialog" aria-label="Change log"><div class="box">
@@ -3810,8 +3811,16 @@ table.pft td:first-child{width:56%}
 (function(){
 'use strict';
 /* ---------- version & user ---------- */
-var APP = { name:'ARZA QS CRM SYSTEM', version:'5.5.0', user:'Gemz' };
+var APP = { name:'ARZA QS CRM SYSTEM', version:'5.6.0', user:'Gemz' };
 var CHANGELOG = [
+  { v:'5.6.0', date:'17 Dec 2026', items:[
+    'FM \u203a Collections (new tab): the claims & collections page for top management, read-only for Management. Benchmark (contract less B1 \u00f7 contract months \u00d7 months elapsed) against claimed, LADs, certified and paid, for the contract year and to date; outstanding; the last update date.',
+    'Where the money sits now: prepared / on hold, submitted with JPPE, returned to ARZA, certified not invoiced, invoiced unpaid, with the claims late in each stage. Overdue by age from the first submission: 0\u201330, 31\u201360, 61\u201390 and over 90 days.',
+    'Money held up and why: every unpaid claim, late ones first, with days in stage, days since first submission, amount, reason, next action and owner. QS / admin can set the next action and owner per claim (blank = the default for the stage).',
+    'Monthly PDF (1 page, A4 landscape) for the management meeting, and Excel export (summary + held-up list). Cycle times: submission to certificate, certificate to payment.',
+    'Alert days per FM contract (FM \u203a Claims \u203a FM BQ & set-up): returned 14, with JPPE 30, certified not invoiced 14, invoiced not paid 60 by default. The bell uses them and adds certified claims not invoiced.',
+    'Dashboard: FM claims \u201cWith the client\u201d and \u201cOutstanding\u201d open the Collections tab.',
+    'Database update (runs on merge): fm_claims next_action, action_by; fm_terms alert days; crm_fmcollect, crm_fmclaimnext (new); crm_fmalerts, crm_fmsetup, crm_fmclaims changed. No Code.gs change.' ]},
   { v:'5.5.0', date:'17 Dec 2026', items:[
     'FM \u203a Claims: claims now follow MOE\u2019s real path. New steps: OIC verified, and Returned by the client (the reason is required; type \u201cNo reason given\u201d if JPPE gave none). A returned claim comes back as the next revision with its lines open for correction, then goes back with Submit (resubmission). The number of returns and the first submission date are kept, so days waiting count from the first submission.',
     'FM \u203a Claims: Put on hold / Clear hold with the reason and the date; the claim keeps its step and the list shows the days on hold.',
@@ -5876,8 +5885,9 @@ function notifLoad(){
       if(+a.nonsor) add('warn', no+': '+pl(+a.nonsor,'OCCM has','OCCMs have')+' Non-SOR items with fewer than 3 quotations', 'FM › OCCM tenders › Pricing — add the quotes', 'fm:'+no);
       if(+a.cpc30) add('info', no+': '+pl(+a.cpc30,'OCCM is','OCCMs are')+' 30+ days past practical completion without a CPC', 'Ask for the JPPE inspection and the CPC', 'fm:'+no);
       // v5.5.0: FM claims stuck - returned and not resubmitted, with the client 30+ days in one stage, on hold
-      if(+a.cl_returned14) add('warn', no+': '+pl(+a.cl_returned14,'FM claim was','FM claims were')+' returned 14+ days ago and not resubmitted', 'FM › Claims — correct and resubmit', 'fmc:'+no);
-      if(+a.cl_client30) add('info', no+': '+pl(+a.cl_client30,'FM claim has','FM claims have')+' sat 30+ days in one stage with the client', 'Follow up with JPPE', 'fmc:'+no);
+      if(+a.cl_returned14) add('warn', no+': '+pl(+a.cl_returned14,'FM claim was','FM claims were')+' returned '+(a.d_returned||14)+'+ days ago and not resubmitted', 'FM › Claims — correct and resubmit', 'fmc:'+no);
+      if(+a.cl_client30) add('info', no+': '+pl(+a.cl_client30,'FM claim has','FM claims have')+' sat '+(a.d_client||30)+'+ days in one stage with the client', 'Follow up with JPPE', 'fmk:'+no);
+      if(+a.cl_invoice) add('warn', no+': '+pl(+a.cl_invoice,'certified FM claim is','certified FM claims are')+' not invoiced after '+(a.d_invoice||14)+'+ days', 'Upload the net invoice to TAFIS', 'fmk:'+no);   // v5.6.0
       if(+a.cl_hold) add('info', no+': '+pl(+a.cl_hold,'FM claim is','FM claims are')+' on hold', 'FM › Claims — see the hold reason', 'fmc:'+no); });
     // v5.1.0: rate library build-ups - rates moved more than 15% since QS last checked them, build-ups or Outputs keys that cannot be worked out
     var pa=x[13];
@@ -5935,6 +5945,7 @@ function notifGo(g){
   else if(g.indexOf('proj:')===0) pjGo(g.slice(5));
   else if(g.indexOf('pricing:')===0) location.href='pricing.html#'+g.slice(8);   // v5.1.0
   else if(g.indexOf('fmc:')===0){ FM.no=g.slice(4); FM.tab='claims'; showView('fm'); }   // v5.5.0
+  else if(g.indexOf('fmk:')===0){ FM.no=g.slice(4); FM.tab='collect'; showView('fm'); }   // v5.6.0
   else if(g.indexOf('fm:')===0){ FM.no=g.slice(3); FM.tab='occm'; showView('fm'); }   // v4.6.0
   else if(g.indexOf('tc:')===0){ var gp=g.split(':'); TC.d=null; pjGo(gp[1], gp[2]); }
   else showView(g);
@@ -5956,9 +5967,9 @@ function dashFm(){
     var last=d.claims.map(function(x){ return 'No. '+x.claim_no+' ('+x.period+') '+x.status+(x.certified!=null?' B$'+money0(x.certified):' B$'+money0(x.gross)); }).join(' · ');
     c.innerHTML='<h3>FM: claims &amp; collections</h3><div class="fmkl">'+
       row('Latest claim', d.claims.length?d.claims[0].status:'—', last, 'claims')+
-      row('With the client (gross)', d.with_client+' · B$'+money0(d.with_client_value), 'submitted or LADs agreed', 'claims')+
+      row('With the client (gross)', d.with_client+' · B$'+money0(d.with_client_value), 'submitted, OIC verified or LADs agreed', 'collect')+
       row('Collected in '+d.month, 'B$'+money0(d.collected_month), '', 'valuation')+
-      row('Outstanding', 'B$'+money0(d.owed), d.owed_60?'B$'+money0(d.owed_60)+' over 60 days':'certified, not yet paid', 'valuation')+
+      row('Outstanding', 'B$'+money0(d.owed), d.owed_60?'B$'+money0(d.owed_60)+' over 60 days':'certified, not yet paid', 'collect')+
       row('Weekly QS FM report', d.report?d.report.status:'not started', 'this week', 'week')+'</div>';
   }).catch(function(e){ none(/crm_fmdash|does not exist|schema cache/i.test(e.message)?'Coming with the v4.6.2 database update.':e.message); });
 }
@@ -7740,7 +7751,7 @@ function pjDashCard(host, mine){
    Built on the term-contract engine (v4.2): an approved OCCM becomes a work order (Additional works) of the same contract,
    so it reaches the monthly claims. Amounts only (QS, admin, Management, project managers); QS / admin change it. ----- */
 var FM={ no:'', d:null, tab:'occm', rep:'dash', f:{st:'open', q:''} };
-var FM_TABS=[['occm','OCCM tenders'],['claims','Claims'],['inventory','Inventory'],['sor','Schedule of Rates'],['valuation','Valuation'],['reports','Reports']];   // v4.9.0: + Schedule of Rates; Valuation and Reports split
+var FM_TABS=[['occm','OCCM tenders'],['claims','Claims'],['collect','Collections'],['inventory','Inventory'],['sor','Schedule of Rates'],['valuation','Valuation'],['reports','Reports']];   // v4.9.0: + Schedule of Rates; Valuation and Reports split
 var FM_ST=['Draft','Submitted','Approved','In progress','Practical completion','CPC','Closed','Rejected','Superseded','Cancelled'];
 var FM_NEXT={ 'Draft':['Submitted','Superseded','Cancelled'], 'Submitted':['Approved','Rejected','Draft','Superseded','Cancelled'], 'Approved':['In progress','Practical completion','Cancelled'],
   'In progress':['Practical completion','Cancelled'], 'Practical completion':['CPC'], 'CPC':['Closed'], 'Rejected':['Submitted','reopen','Superseded'], 'Superseded':['reopen'], 'Cancelled':['reopen'] };
@@ -7776,6 +7787,7 @@ function fmPage(){
   else if(FM.tab==='reports') fmRepTab(b);
   else if(FM.tab==='sor') fmSorTab(b);
   else if(FM.tab==='valuation') fmValTab(b);
+  else if(FM.tab==='collect') fmCollTab(b);   // v5.6.0
   else fmStoreTab(b);
 }
 /* ----- v4.9.0: FM › Schedule of Rates (the contract's SOR, as on the term-contract page), Valuation, Reports (KPI charts + weekly report) ----- */
@@ -7807,6 +7819,98 @@ function fmLines(labels, series, fmtV){
     legend(series.map(function(s){ return {k:s.k,color:s.color}; }));
 }
 function fmBillName(d,b){ var n=(d.bill_names||{})[b]; return n?b+' '+n:b; }
+/* ----- v5.6.0: FM › Collections - the read-only management page (Claims & collections) and its one-page monthly PDF.
+   Benchmark vs claimed / certified / paid (this contract year and to date), where the money sits, ageing from first submission,
+   money held up and why (late first: days in stage over the contract's alert days), cycle times. QS / admin set the next action and owner. ----- */
+var FMK={ d:null };
+function fmkPct(a,b){ return +b?Math.round(a/b*100)+'%':'—'; }
+function fmkB(x){ return 'B$ '+money0(x); }
+function fmCollTab(el){
+  el.innerHTML='<div class="empty"><span class="spin"></span> Loading claims &amp; collections…</div>';
+  api('fmCollect',{arza_no:FM.no}).then(function(d){ FMK.d=d; if(S.view==='fm'&&FM.tab==='collect') fmkDraw(el); })
+    .catch(function(e){ el.innerHTML='<div class="note w">'+esc(e.message)+(/crm_fmcollect|does not exist|schema cache/i.test(e.message)?' — the v5.6.0 database update has not run yet.':'')+'</div>'; });
+}
+/* the summary rows, shared by the page and the PDF */
+function fmkRows(d){ var y=d.cy, t=d.td;
+  return [['Benchmark (contract less B1 ÷ '+d.months+' × months)', y.benchmark, t.benchmark, d.year.months_done+' of 12 months', d.months_done+' of '+d.months+' months'],
+    ['Claimed (gross, sent)', y.claimed, t.claimed, fmkPct(y.claimed,y.benchmark)+' of benchmark', fmkPct(t.claimed,t.benchmark)+' of benchmark'],
+    ['LADs deducted', y.lads, t.lads, '', ''],
+    ['Certified', y.certified, t.certified, fmkPct(y.certified,y.claimed)+' of claimed', fmkPct(t.certified,t.claimed)+' of claimed'],
+    ['Paid', y.paid, t.paid, fmkPct(y.paid,y.certified)+' of certified', fmkPct(t.paid,t.certified)+' of certified']]; }
+function fmkCycle(d){ var c=d.cycle, a=[];
+  if(c.to_cert_n) a.push('submission to certificate '+c.to_cert_days+' days on average ('+c.to_cert_n+' claims)');
+  if(c.to_pay_n) a.push('certificate to payment '+c.to_pay_days+' days ('+c.to_pay_n+')');
+  if(c.sub_to_pay_n) a.push('submission to payment '+c.sub_to_pay_days+' days ('+c.sub_to_pay_n+')');
+  if(c.returned_claims) a.push(c.returns+' returns on '+c.returned_claims+' claims');
+  return a.join(' · '); }
+function fmkClaim(h){ return 'No. '+h.claim_no+(h.history?'':' rev '+h.rev); }
+function fmkSub(h){ return [h.bills, fmMon(h.period)].filter(Boolean).join(' · '); }
+function fmkDraw(el){
+  var d=FMK.d, H=d.held||[], late=H.filter(function(h){ return h.late; }), C=d.can||{}, A=d.alerts;
+  var st=function(k){ return (d.stages||[]).filter(function(s){ return s.key===k; })[0]||{n:0,amount:0}; };
+  el.innerHTML='<div class="bar"><div class="scope">Contract year '+d.year.no+' ('+esc(fmtDate(d.year.from))+' to '+esc(fmtDate(d.year.to))+') · as at '+esc(fmtDate(d.today))+
+      ' · <b>last update '+esc(d.last_update||'—')+'</b></div><span style="flex:1"></span><button class="btn pri" id="fkPdf">Monthly PDF (1 page)</button><button class="btn" id="fkX">Export Excel</button></div>'+
+    kpiRow([['Outstanding',fmkB(d.outstanding),d.outstanding_n+' claims sent, not yet paid'],
+      ['Claimed vs benchmark',fmkPct(d.td.claimed,d.td.benchmark),'to date: '+fmkB(d.td.claimed)+' of '+fmkB(d.td.benchmark)],
+      ['Paid of certified',fmkPct(d.td.paid,d.td.certified),'to date: '+fmkB(d.td.paid)],
+      ['Late',late.length,late.length?'over the alert days in their stage':'none past the alert days'],
+      ['Returned to ARZA',st('returned').n,st('returned').n?fmkB(st('returned').amount)+' to correct and resubmit':'none']])+
+    '<div class="grid2"><div class="card"><h3>Claimed, certified and paid</h3><div class="tbl"><table class="mini"><thead><tr><th></th><th class="r">Contract year '+d.year.no+'</th><th class="r">To date</th></tr></thead><tbody>'+
+      fmkRows(d).map(function(r){ return '<tr><td>'+esc(r[0])+'</td><td class="r num">'+money0(r[1])+(r[3]?'<div class="sub2">'+esc(r[3])+'</div>':'')+'</td><td class="r num">'+money0(r[2])+(r[4]?'<div class="sub2">'+esc(r[4])+'</div>':'')+'</td></tr>'; }).join('')+
+      '</tbody></table></div></div>'+
+    '<div class="card"><h3>Where the money sits now</h3><div class="tbl"><table class="mini"><thead><tr><th>Stage</th><th class="r">Claims</th><th class="r">B$</th><th class="r">Late</th></tr></thead><tbody>'+
+      (d.stages||[]).map(function(s){ return '<tr><td>'+esc(s.label)+'</td><td class="r">'+s.n+'</td><td class="r num">'+money0(s.amount)+'</td><td class="r'+(+s.late?' neg':'')+'">'+(+s.late||'')+'</td></tr>'; }).join('')+
+      '</tbody></table></div><h3>Overdue by age (from first submission)</h3><div class="tbl"><table class="mini"><thead><tr><th>Age</th><th class="r">Claims</th><th class="r">B$</th></tr></thead><tbody>'+
+      (d.ageing||[]).map(function(a,i){ return '<tr><td>'+esc(a.label)+'</td><td class="r">'+a.n+'</td><td class="r num'+(i>=2&&+a.n?' neg':'')+'">'+money0(a.amount)+'</td></tr>'; }).join('')+
+      '</tbody></table></div></div></div>'+
+    '<h3>Money held up and why</h3>'+(H.length?'<div class="tbl"><table class="mini"><thead><tr><th>Claim</th><th>Stage</th><th class="r">Days in stage</th><th class="r">Since 1st sub.</th><th class="r">B$</th><th>Reason</th><th>Next action</th><th>Owner</th>'+(C.write?'<th></th>':'')+'</tr></thead><tbody>'+
+      H.map(function(h){ return '<tr'+(h.late?' class="late"':'')+'><td class="no" style="min-width:104px"><span class="nw">'+esc(fmkClaim(h))+'</span><div class="sub2">'+esc(fmkSub(h))+'</div></td><td>'+esc(h.stage)+(h.returned_n?'<div class="sub2">'+h.returned_n+' return'+(h.returned_n>1?'s':'')+'</div>':'')+'</td>'+
+        '<td class="r'+(h.late?' neg':'')+'">'+(h.days==null?'':h.days)+'</td><td class="r">'+(h.age==null?'':h.age)+'</td><td class="r num">'+money0(h.amount)+'</td><td class="dsc">'+esc(h.reason||'')+'</td>'+
+        '<td class="dsc">'+esc(h.next||'')+'</td><td class="nw">'+esc(h.owner||'')+'</td>'+(C.write?'<td><button class="btn sm" data-fkn="'+h.id+'">Edit</button></td>':'')+'</tr>'; }).join('')+
+      '</tbody></table></div>':'<div class="empty">Nothing held up: every claim sent is paid.</div>')+
+    '<p class="n">'+esc(fmkCycle(d))+(fmkCycle(d)?'. ':'')+'Late = days in the current stage at or over the alert days: returned '+A.returned+', with JPPE '+A.client+', certified not invoiced '+A.invoice+', invoiced not paid '+A.pay+
+      ' (FM › Claims › FM BQ &amp; set-up). Amounts: gross until certified, then the certified amount, then the net invoice less payments. LADs count once agreed or certified. Paid = payments on the contract claims FM-nn.</p>';
+  $('fkPdf').onclick=function(){ fmkPdf(d); };
+  $('fkX').onclick=function(){ if(!xlsxReady()) return; xlsxFrom([
+    {name:'Summary', cols:[44,18,18], aoa:[['MOE FM claims & collections '+FM.no,'',''],['As at',d.today,''],['Last update',d.last_update||'',''],['','Contract year '+d.year.no,'To date']]
+      .concat(fmkRows(d).map(function(r){ return [r[0],+r[1],+r[2]]; })).concat([['Outstanding (sent, not paid)','',+d.outstanding],[],['Stage','Claims','B$']])
+      .concat((d.stages||[]).map(function(s){ return [s.label,s.n,+s.amount]; })).concat([[],['Age from first submission','Claims','B$']]).concat((d.ageing||[]).map(function(a){ return [a.label,a.n,+a.amount]; }))},
+    {name:'Held up', cols:[10,14,10,24,12,12,14,40,36,16,6], aoa:[['Claim no.','Bills','Month','Stage','Days in stage','Since 1st submission','B$','Reason','Next action','Owner','Late']]
+      .concat(H.map(function(h){ return [h.claim_no,h.bills||'',h.period,h.stage,h.days==null?'':h.days,h.age==null?'':h.age,+h.amount,h.reason||'',h.next||'',h.owner||'',h.late?'yes':'']; }))}],
+    FM.no+' FM claims and collections '+today()+'.xlsx'); };
+  el.querySelectorAll('[data-fkn]').forEach(function(b){ b.onclick=function(){ fmkNext(+b.dataset.fkn); }; });
+}
+function fmkNext(id){
+  var h=FMK.d.held.filter(function(x){ return x.id===id; })[0]; if(!h) return;
+  modal('Next action — Claim No. '+h.claim_no,'<div class="form"><div class="f full"><label for="fkA">Next action <span class="hint">blank = '+esc(h.next_set?'the default for the stage':h.next)+'</span></label><input id="fkA" maxlength="300" value="'+esc(h.next_action||'')+'"></div>'+
+      '<div class="f"><label for="fkO">Owner <span class="hint">blank = '+esc(h.next_set?'the default':h.owner)+'</span></label><input id="fkO" maxlength="80" value="'+esc(h.action_by||'')+'"></div></div>'+
+      '<div class="n">'+esc(h.stage)+' · '+esc(h.reason||'')+'. Management sees this on the Collections page and the monthly PDF.</div>',
+    '<button class="btn" id="fkC">Cancel</button><button class="btn pri" id="fkS">Save</button>');
+  $('fkC').onclick=closeModal;
+  $('fkS').onclick=function(){ var b=this; busy(b,true);
+    api('fmClaimNext',{id:id, next_action:$('fkA').value.trim(), action_by:$('fkO').value.trim()})
+      .then(function(d){ FMK.d=d; closeModal(); toast('Next action saved'); if(S.view==='fm'&&FM.tab==='collect') fmkDraw($('fmBody')); })
+      .catch(function(e){ busy(b,false); toast(e.message,true); }); };
+}
+/* the one-page monthly PDF for the management meeting (A4 landscape); the held-up list shows the 12 biggest blockers, late first */
+function fmkPdf(d){
+  var H=d.held||[], top=H.slice(0,12), p=d.project||{};
+  var tb=function(head,rows){ return '<table class="it"><thead><tr>'+head.map(function(h){ return '<th'+(h.r?' class="r"':'')+'>'+esc(h.t||h)+'</th>'; }).join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table>'; };
+  printDoc('FM claims and collections '+FM.no+' '+d.today, letterhead()+'<h1>FM CLAIMS &amp; COLLECTIONS — '+esc(fmMon(d.today).toUpperCase())+'</h1>'+
+    '<table class="meta"><tr><td class="k">Contract</td><td><b>'+esc(p.title||FM.no)+'</b>'+(p.contract_no?' · '+esc(p.contract_no):'')+(p.client?' · '+esc(p.client):'')+'</td>'+
+      '<td class="k">As at</td><td>'+esc(fmtDate(d.today))+' (last update '+esc(d.last_update||'—')+')</td></tr>'+
+      '<tr><td class="k">Contract year</td><td>'+d.year.no+': '+esc(fmtDate(d.year.from))+' to '+esc(fmtDate(d.year.to))+'</td><td class="k">Outstanding</td><td><b>B$ '+money(d.outstanding)+'</b> on '+d.outstanding_n+' claims sent, not yet paid</td></tr></table>'+
+    '<div class="cols"><div>'+tb(['',{t:'Contract year '+d.year.no,r:1},{t:'To date',r:1}], fmkRows(d).map(function(r){ return '<tr><td>'+esc(r[0])+'</td><td class="r">'+money0(r[1])+(r[3]?'<br><span class="s">'+esc(r[3])+'</span>':'')+'</td><td class="r">'+money0(r[2])+(r[4]?'<br><span class="s">'+esc(r[4])+'</span>':'')+'</td></tr>'; }))+'</div>'+
+      '<div>'+tb(['Where the money sits',{t:'Claims',r:1},{t:'B$',r:1},{t:'Late',r:1}], (d.stages||[]).map(function(s){ return '<tr><td>'+esc(s.label)+'</td><td class="r">'+s.n+'</td><td class="r">'+money0(s.amount)+'</td><td class="r">'+(+s.late||'')+'</td></tr>'; }))+'</div>'+
+      '<div>'+tb(['Age from 1st submission',{t:'Claims',r:1},{t:'B$',r:1}], (d.ageing||[]).map(function(a){ return '<tr><td>'+esc(a.label)+'</td><td class="r">'+a.n+'</td><td class="r">'+money0(a.amount)+'</td></tr>'; }))+'</div></div>'+
+    '<h3>Money held up and why'+(H.length>top.length?' (top '+top.length+' of '+H.length+')':'')+'</h3>'+
+    (top.length?tb(['Claim','Bills / month','Stage',{t:'Days in stage',r:1},{t:'B$',r:1},'Reason','Next action','Owner'], top.map(function(h){ return '<tr'+(h.late?' class="late"':'')+'><td class="nw">'+esc(fmkClaim(h))+'</td><td>'+esc(fmkSub(h))+'</td><td>'+esc(h.stage)+'</td><td class="r">'+(h.days==null?'':h.days)+(h.late?' !':'')+'</td>'+
+      '<td class="r">'+money0(h.amount)+'</td><td>'+esc(h.reason||'')+'</td><td>'+esc(h.next||'')+'</td><td>'+esc(h.owner||'')+'</td></tr>'; })):'<p>Nothing held up: every claim sent is paid.</p>')+
+    (fmkCycle(d)?'<p class="s">Cycle: '+esc(fmkCycle(d))+'.</p>':'')+
+    '<div class="ft">QS CRM ARZA SDN BHD — FM claims &amp; collections. ! = over the alert days for its stage. Amounts: gross until certified, then certified, then net invoice less payments. Benchmark = (contract sum less B1) ÷ '+d.months+' per month.</div>',
+    '@page{size:A4 landscape;margin:9mm 10mm 12mm}body{font-size:9.5px;line-height:1.3}h1{margin:6px 0}h3{margin:7px 0 2px}.it{margin-top:4px}.it th,.it td{padding:2px 4px}.cols{display:grid;grid-template-columns:1.25fr 1fr .8fr;gap:10px}'+
+      '.s{color:#555;font-size:8.5px}.late td{background:#fdecec}.nw{white-space:nowrap}');
+}
 function fmValTab(el){
   el.innerHTML='<div class="empty"><span class="spin"></span> Loading the valuation…</div>';
   fmValGet(true).then(function(d){
@@ -8304,7 +8408,8 @@ var FMC_OPEN=['Submitted','OIC verified','LADs agreed'];
 function fmcChip(s){ var c={'Draft':'st-Prospect','Submitted':'st-Pending','OIC verified':'st-Submitted','LADs agreed':'st-Pricing','Certified':'st-Won','Returned':'st-Lost'}[s]||'st-none'; return '<span class="chip '+c+'">'+esc(s||'')+'</span>'; }
 /* days in the current stage, returns, hold and documents under the status chip */
 function fmcTrack(c){ var a=[];
-  if(c.status!=='Certified'&&c.stage_days!=null) a.push('<span'+(c.stage_days>=30||(c.status==='Returned'&&c.stage_days>=14)?' class="neg"':'')+'>'+c.stage_days+' d in stage</span>');
+  var T=(FMC.d&&FMC.d.terms)||{}, lim=c.status==='Returned'?(T.alert_returned||14):(T.alert_client||30);   // v5.6.0: the contract's alert days
+  if(c.status!=='Certified'&&c.stage_days!=null) a.push('<span'+(c.status!=='Draft'&&c.stage_days>=lim?' class="neg"':'')+'>'+c.stage_days+' d in stage</span>');
   if(c.returned_n) a.push(c.returned_n+' return'+(c.returned_n>1?'s':''));
   if(c.docs&&c.docs.req&&c.status!=='Certified') a.push(c.docs.missing?'<span class="neg">'+c.docs.missing+' doc'+(c.docs.missing>1?'s':'')+' missing</span>':'docs complete');
   return (a.length?'<div class="sub2">'+a.join(' · ')+'</div>':'')+(c.hold_reason?'<div class="sub2 neg" title="'+esc(c.hold_reason)+'">On hold '+esc(c.hold_days)+' d</div>':''); }
@@ -8417,6 +8522,9 @@ function fmcSetup(){
       '<div class="f"><label for="fsF2">LADs start</label><select id="fsF2"'+(C.write?'':' disabled')+'><option value="month"'+(t.lad_from!=='priority'?' selected':'')+'>One month after submission (Claims 11/12)</option><option value="priority"'+(t.lad_from==='priority'?' selected':'')+'>After the priority days (1/2/3 = 2/14/30)</option></select></div>'+
       '<div class="f"><label for="fsM">Contract months <span class="hint">for A1 instalments</span></label><input id="fsM" inputmode="numeric" value="'+esc(t.months||60)+'"'+(C.write?'':' disabled')+'></div>'+
       '<div class="f"><label for="fsR">Bills with attendance % rounded to 2 d.p. <span class="hint">MOE: C1</span></label><input id="fsR" value="'+esc(t.round_bills==null?'C1':t.round_bills)+'"'+(C.write?'':' disabled')+'></div>'+
+      '<div class="f full"><label>Alert days (Collections page and bell) <span class="hint">a claim is late after this many days in its stage</span></label><div class="nw">'+
+        [['fsA1','alert_returned','Returned'],['fsA2','alert_client','With JPPE'],['fsA3','alert_invoice','Certified, not invoiced'],['fsA4','alert_pay','Invoiced, not paid']].map(function(a){
+          return '<label class="nw" style="margin-right:10px">'+a[2]+' <input id="'+a[0]+'" inputmode="numeric" style="width:52px" value="'+esc(t[a[1]]||'')+'"'+(C.write?'':' disabled')+'></label>'; }).join('')+'</div></div>'+
       '<div class="f"><label for="fsS">Signed by (name, designation)</label><input id="fsS" value="'+esc(t.signatory||'')+'"'+(C.write?'':' disabled')+'></div>'+
       '<div class="f full"><label for="fsI">Claim addressed to (cover letter)</label><textarea id="fsI" rows="4"'+(C.write?'':' disabled')+'>'+esc(t.invoice_to||'')+'</textarea></div>'+
       '<div class="f full"><label for="fsB">Bank details for payment</label><textarea id="fsB" rows="3"'+(C.write?'':' disabled')+'>'+esc(t.bank||'')+'</textarea></div>'+
@@ -8453,7 +8561,8 @@ function fmcSetup(){
         var v=e.target.closest('[data-ii]'); if(v) (itm[v.dataset.ii]=itm[v.dataset.ii]||{})[v.dataset.k]=v.value.trim(); };
     }).catch(function(e){ L.innerHTML='<div class="note w">'+esc(e.message)+'</div>'; }); };
   if($('fsGo')) $('fsGo').onclick=function(){ var b=this; busy(b,true);
-    var body={arza_no:FM.no, terms:{lad_pct:$('fsL').value.trim(), lad_from:$('fsF2').value, months:$('fsM').value.trim(), round_bills:$('fsR').value.trim(), invoice_to:$('fsI').value, bank:$('fsB').value, signatory:$('fsS').value.trim(), notes:$('fsN').value.trim()}};
+    var body={arza_no:FM.no, terms:{lad_pct:$('fsL').value.trim(), lad_from:$('fsF2').value, months:$('fsM').value.trim(), round_bills:$('fsR').value.trim(), invoice_to:$('fsI').value, bank:$('fsB').value, signatory:$('fsS').value.trim(), notes:$('fsN').value.trim(),
+      alert_returned:$('fsA1').value.trim(), alert_client:$('fsA2').value.trim(), alert_invoice:$('fsA3').value.trim(), alert_pay:$('fsA4').value.trim()}};
     if(Object.keys(act).length) body.active=act;
     if(Object.keys(itm).length) body.items=itm;
     api('fmSetup',body).then(function(r){ FMC.d=Object.assign(FMC.d,r); toast('FM claim set-up saved'); closeModal(); if(S.view==='fm'&&FM.tab==='claims') fmcDraw($('fmBody')); })
