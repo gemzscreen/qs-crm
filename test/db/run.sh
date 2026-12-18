@@ -54,6 +54,8 @@ psql -q -v ON_ERROR_STOP=1 -d $DB -f test/db/t_tender_analysis.sql 2>&1 >/dev/nu
 echo "test/db/t_tender_analysis.sql: $(grep -c "^select pg_temp\.\(ok\|err\)" test/db/t_tender_analysis.sql) checks passed"
 psql -q -v ON_ERROR_STOP=1 -d $DB -f test/db/t_estimate.sql 2>&1 >/dev/null | sed "s/^psql:[^ ]* NOTICE:  //"
 echo "test/db/t_estimate.sql: $(grep -c "^select pg_temp\.\(ok\|err\)" test/db/t_estimate.sql) checks passed"
+psql -q -v ON_ERROR_STOP=1 -d $DB -f test/db/t_occm_asor.sql 2>&1 >/dev/null | sed "s/^psql:[^ ]* NOTICE:  //"
+echo "test/db/t_occm_asor.sql: $(grep -c "^select pg_temp\.\(ok\|err\)" test/db/t_occm_asor.sql) checks passed"
 # v5.1.0: the file must re-run on a database that is in use (every role present, Pricing viewers included, rate library loaded)
 psql -q -v ON_ERROR_STOP=1 --single-transaction -d $DB -f supabase/schema.sql 2>&1 | { grep -v "NOTICE:.*skipping" || true; }
 echo "schema.sql re-applied on the used database OK"
