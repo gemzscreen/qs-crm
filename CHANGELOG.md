@@ -2,14 +2,14 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
-## v5.8.0 — 18 Dec 2026
+## v5.9.0 — 18 Dec 2026
 
 - FM › OCCM tenders › Price this OCCM: Non-SOR items now take their quotes and prices from ASOR (the Rate Library) instead of typing them. In the Quotations panel, + Quotes from ASOR finds the library resource and lists all its quotes; valid ones are ticked, expired or rejected ones are not. Add ticked quotes copies them in with the library quote id.
 - Star-rate build-up: + ASOR resource adds a library resource at its adopted price (or the best valid quote when none is adopted, marked as such) or a build-up at its net cost (no OH&P; the star rate adds none). You enter the quantity per unit; the star rate and its Use buttons work as before.
 - A Non-SOR line remembers the ASOR resource it was priced from. On reload, a copied quote that has expired or been rejected in the library since is flagged on the line. The 3-quotations rule and its warnings are unchanged.
 - Database: run supabase/schema.sql (new columns occm_lines.lib_code and occm_quotes.lib_id, new read-only function crm_occmlib). No Code.gs change.
 
-## v5.7.0 — 18 Dec 2026
+## v5.8.0 — 18 Dec 2026
 
 - Estimate Engine › Priced BQ (Excel) now has the full ARZA priced BQ standard v3: Summary, bills, Rates, Prelims, Resources, Production, QS Schedules, Queries & checks and Programme, tabs coloured by function (navy, orange, green, teal).
 - Resources: every price the rates use (code, type, unit, price, Conf., source, best valid quote, price date; red date over 12 months). Each line is broken down to library resources: build-up lines x the line quantity, build-ups inside build-ups too; a sub-contract build-up is one sub-contract item; past build-ups and typed net costs stay one item each.
@@ -17,6 +17,13 @@ Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs change
 - QS Schedules: the buying list: total and order quantity per resource, price and Conf. (linked to Resources), value, % of cost, rank, best valid quote or “Get 3 quotes”, needed-by and status (To quote / Quoted / Ordered / Delivered). Its total must equal the net cost on Rates (new automatic check on Queries & checks).
 - Programme (DRAFT from the BQ): one activity per bill heading in BQ order after mobilisation and joint measurement, then cleaning and CPC; duration = labour man-days from the build-ups ÷ crew size (C9, default 4), at least 1 day; Brunei working week (Friday and Sunday off). Change the site possession date (C6) or the crew size and every date and Gantt bar moves. Method statement rows to fill in, and the Primavera P6 TASK / TASKPRED tables. Summary shows the contract period.
 - Database update (runs on merge): crm_estres (new). No Code.gs change.
+
+## v5.7.0 — 17 Dec 2026
+
+- FM › Collections › Cycle review (new): the old claims cycle against the new one, by contract year of first submission. Days from first submission to certificate and to payment (average and median), certificate to payment, returns per claim, claims returned at least once, certified within 60 days, open claims and their age, LADs % of gross.
+- Days with JPPE against days with ARZA per claim, from the dated history: shows whether the delay is the client’s review or ARZA’s corrections.
+- Claim-by-claim timeline (first sent, certified, paid, returns, days), Print review (A4 landscape) and Excel export, for the Phase 3 keep / change / stop review.
+- Database update (runs on merge): crm_fmcycle (new). No Code.gs change.
 
 ## v5.6.0 — 17 Dec 2026
 
