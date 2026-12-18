@@ -367,7 +367,7 @@
     }).catch(function (e) { toast(errMsg(e), true); });
   }
 
-  /* ---------- v5.3.1: priced BQ Excel in the simple layout (Summary, B1..Bn, Rates, Prelims, Queries & checks) ---------- */
+  /* ---------- v5.3.1: priced BQ Excel in the simple layout (Summary, B1..Bn, Rates, Prelims, Queries & checks); v5.7.0: + Resources, Production, QS Schedules, Programme (standard v3) ---------- */
   var XJ = null;
   function needExcelJS() {
     if (window.ExcelJS) return Promise.resolve(window.ExcelJS);
@@ -380,12 +380,14 @@
   function exportXlsx() {
     var d = S.d, t = d.tender;
     toast('Preparing the Excel file…');
-    needExcelJS().then(function (EJ) {
-      var wb = new EJ.Workbook(); wb.creator = 'QS CRM v5.3.2'; wb.created = new Date();
+    var RS = null;   // v5.4.1: resources behind the estimate (Resources, Production, QS Schedules, Programme tabs)
+    Promise.all([needExcelJS(), rpc('crm_estres', { arza_no: t.arza_no })]).then(function (a) {
+      var EJ = a[0]; RS = a[1] || { resources: [], lines: [], outputs: [] };
+      var wb = new EJ.Workbook(); wb.creator = 'QS CRM'; wb.created = new Date();
       var NAVY = 'FF1F3864', INT = 'FFF4F5F9', AMB = 'FFFFF2CC', GRN = 'FFE2F0D9', RED = 'FFF8E5E3', GREY = 'FFEEF0F4', M = '#,##0.00_);[Red](#,##0.00)', PCT = '0.0%';
       // ARZA priced BQ standard v3 (Gemz 16 Dec 2026): tab colour by function, Calibri, vertical centre, Open / Critical / Closed
-      var TABC = { sub: 'FF1F3864', price: 'FFC55A11', qs: 'FF548235' }, HEADC = { sub: 'FF1F3864', price: 'FFA3480E', qs: 'FF3F6B28' };
-      var ST_OK = 'FF92D050', ST_OPEN = 'FFFFFF00', ST_CRIT = 'FFFF0000', grpOf = function (ws) { return ws.name === 'Rates' || ws.name === 'Prelims' ? 'price' : ws.name === 'Queries & checks' ? 'qs' : 'sub'; };
+      var TABC = { sub: 'FF1F3864', price: 'FFC55A11', qs: 'FF548235', prog: 'FF00808C' }, HEADC = { sub: 'FF1F3864', price: 'FFA3480E', qs: 'FF3F6B28', prog: 'FF00808C' };
+      var ST_OK = 'FF92D050', ST_OPEN = 'FFFFFF00', ST_CRIT = 'FFFF0000', grpOf = function (ws) { return /^(Rates|Prelims|Resources|Production)$/.test(ws.name) ? 'price' : /^(Queries & checks|QS Schedules)$/.test(ws.name) ? 'qs' : ws.name === 'Programme' ? 'prog' : 'sub'; };
       function sfill(c) { return { type: 'pattern', pattern: 'solid', fgColor: { argb: c }, bgColor: { argb: c } }; }
       var bd = { style: 'thin', color: { argb: 'FFD9DDE7' } }, BOX = { top: bd, left: bd, bottom: bd, right: bd };
       var tag = 'ARZA SDN BHD  |  ' + t.arza_no + '  |  ' + (t.client || '') + '  |  ' + (t.title || '') + '  |  ' + (d.loaded_at || '').slice(0, 10);
@@ -404,11 +406,12 @@
       function cell(ws, r, c, v, o) { var x = ws.getRow(r).getCell(c); x.value = v; x.border = BOX; x.alignment = { wrapText: true, vertical: 'middle', horizontal: o && o.al }; o = o || {};
         if (o.fmt) x.numFmt = o.fmt; if (o.bold) x.font = { bold: true }; if (o.fill) x.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: o.fill } }; return x; }
       function f(s, res) { return { formula: s, result: res }; }
-      var Sm = wb.addWorksheet('Summary'), used = { summary: 1, rates: 1, prelims: 1, 'queries & checks': 1 };
+      var Sm = wb.addWorksheet('Summary'), used = { summary: 1, rates: 1, prelims: 1, resources: 1, production: 1, 'qs schedules': 1, 'queries & checks': 1, programme: 1 };
       var bl = d.bills || [], bs = bl.map(function (b) { return wb.addWorksheet(sheetName(b.bill, used)); });
-      var R = wb.addWorksheet('Rates'), P = wb.addWorksheet('Prelims'), Q = wb.addWorksheet('Queries & checks');
+      var R = wb.addWorksheet('Rates'), P = wb.addWorksheet('Prelims'), RE = wb.addWorksheet('Resources'), PD = wb.addWorksheet('Production'), QS = wb.addWorksheet('QS Schedules'),
+        Q = wb.addWorksheet('Queries & checks'), PG = wb.addWorksheet('Programme');
       // Rates: one row per BQ line
-      title(R, 'RATE ANALYSIS - one row per BQ line', 'Net cost x (1 + GA) x (1 + overhead) x (1 + profit) = rate, unless a selling rate is set (yellow). Resource detail: QS CRM Estimate page.', [12, 40, 7, 9, 30, 7, 12, 8, 8, 8, 12, 13, 13, 18]);
+      title(R, 'RATE ANALYSIS - one row per BQ line', 'Net cost x (1 + GA) x (1 + overhead) x (1 + profit) = rate, unless a selling rate is set (yellow). Prices used: Resources tab; quantities to buy: QS Schedules tab.', [12, 40, 7, 9, 30, 7, 12, 8, 8, 8, 12, 13, 13, 18]);
       head(R, 5, ['Item', 'Description', 'Unit', 'Qty', 'Cost basis', 'Conf.', 'Net cost / unit', 'GA %', 'OH %', 'Profit %', 'Rate (B$)', 'Net cost (B$)', 'Margin (B$)', 'Flag']);
       var r = 6, at = {}, lines = d.lines || [];
       lines.forEach(function (l) {
@@ -459,9 +462,115 @@
       });
       cell(P, pr, 2, 'Total net cost', { bold: true, fill: GREY }); cell(P, pr, 6, f('SUM(F6:F' + Math.max(pr - 1, 6) + ')', Number(d.prelims_net) || 0), { fmt: M, bold: true, fill: GREY }); var pTot = pr;
       cell(P, pr + 2, 2, 'GA % = prelims net cost / net cost of the cost-based lines'); cell(P, pr + 2, 6, Number(d.ga) || 0, { fmt: PCT, fill: INT });
+      /* ---------- v5.4.1: Resources, Production, QS Schedules, Programme (ARZA priced BQ standard v3) ---------- */
+      var SEC = [['Material', 'MATERIALS'], ['Labour', 'LABOUR'], ['Plant', 'PLANT'], ['Sub-contract', 'SUB-CONTRACT'], ['Allowance', 'ALLOWANCES IN BUILD-UPS'], ['Other', 'OTHER COST BASES (past build-ups, typed net costs)']];
+      var res = RS.resources || [], resRow = {};
+      function section(ws, r, text, n) { for (var c = 1; c <= n; c++) cell(ws, r, c, c === 1 ? text : null, { bold: true, fill: GREY }); ws.getCell('A' + r).alignment = { horizontal: 'left', vertical: 'middle' }; }
+      function xdate(v) { var m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null; }
+      // Resources: every price used, with Conf. and source
+      title(RE, 'RESOURCES - PRICES USED', 'Every price used in the rates, with its confidence and source. A = 3 quotes / site cost, B = 1-2 quotes, C = built up or over 12 months.', [12, 42, 12, 8, 12, 7, 34, 12]);
+      head(RE, 5, ['Code', 'Resource', 'Type', 'Unit', 'Price (B$)', 'Conf.', 'Source', 'Price date']);
+      var rr0 = 6; SEC.forEach(function (sx) {
+        var xs = res.filter(function (x) { return x.type === sx[0]; }); if (!xs.length) return;
+        section(RE, rr0, sx[1], 8); rr0++;
+        xs.forEach(function (x) { resRow[x.key] = rr0;
+          cell(RE, rr0, 1, x.code || (x.kind === 'other' ? x.ref : x.kind === 'sub' ? x.ref : '')); cell(RE, rr0, 2, x.name); cell(RE, rr0, 3, x.type); cell(RE, rr0, 4, x.unit);
+          cell(RE, rr0, 5, x.price == null ? null : Number(x.price), { fmt: M, fill: x.price == null ? RED : null }); cell(RE, rr0, 6, x.conf);
+          cell(RE, rr0, 7, x.source + (x.quote ? ' | best valid quote: ' + x.quote.basis + (x.quote.quote_id ? ' (' + x.quote.quote_id + ')' : '') : ''));
+          cell(RE, rr0, 8, xdate(x.price_date), { fmt: 'd mmm yyyy' }); rr0++; });
+      });
+      if (!res.length) { RE.getCell('B6').value = 'No cost-based lines yet: price lines from build-ups or resources on the Estimate page.'; rr0 = 7; }
+      RE.addConditionalFormatting({ ref: 'H6:H' + Math.max(rr0, 6), rules: [{ type: 'expression', formulae: ['AND(ISNUMBER(H6),TODAY()-H6>365)'], style: { font: { bold: true, color: { argb: 'FFC00000' } } } }] });
+      RE.getCell('B' + (rr0 + 1)).value = 'Red date = price over 12 months old (counts as Conf. C). Prices come from the QS CRM rate library (Arza Schedule of Rates).'; RE.getCell('B' + (rr0 + 1)).font = { italic: true, size: 9 };
+      // Production: the Outputs keys the build-ups use
+      title(PD, 'PRODUCTION - QUANTITIES & OUTPUTS', 'Take-off parameters and crew outputs the rates use. Amber = assumed: confirm or query.', [14, 42, 10, 12, 40, 12, 24]);
+      head(PD, 5, ['Key', 'Parameter', 'Unit', 'Value', 'Source / basis', 'Status', 'Used in build-ups']);
+      var pdr = 6; (RS.outputs || []).forEach(function (o) {
+        cell(PD, pdr, 1, o.key); cell(PD, pdr, 2, o.parameter); cell(PD, pdr, 3, o.unit); cell(PD, pdr, 4, o.value == null ? null : Number(o.value), { fmt: '#,##0.0000' });
+        cell(PD, pdr, 5, [o.note, o.expr && String(o.expr) !== String(o.value) ? 'formula: ' + o.expr : '', o.err ? 'ERROR: ' + o.err : ''].filter(Boolean).join(' | '));
+        cell(PD, pdr, 6, o.err ? 'Assumed' : 'Standard'); PD.getCell('F' + pdr).dataValidation = { type: 'list', allowBlank: true, formulae: ['"Confirmed,Assumed,Standard"'] };
+        cell(PD, pdr, 7, o.used_in || ''); pdr++;
+      });
+      if (pdr === 6) { PD.getCell('B6').value = 'No Outputs keys used: the build-ups in this estimate use fixed quantities.'; pdr = 7; }
+      PD.addConditionalFormatting({ ref: 'F6:F' + pdr, rules: [{ type: 'cellIs', operator: 'equal', formulae: ['"Assumed"'], style: { fill: sfill(AMB), font: { bold: true } } }] });
+      // QS Schedules: the buying list, ranked by value
+      title(QS, 'QS SCHEDULES - RESOURCE QUANTITIES & PROCUREMENT', 'Total quantity of every resource for the whole job, ranked by value: the buying list.', [7, 46, 8, 12, 12, 12, 7, 14, 9, 34, 12, 12]);
+      head(QS, 5, ['Rank', 'Resource', 'Unit', 'Total qty', 'Order qty', 'Price (B$)', 'Conf.', 'Value (B$)', '% of cost', 'Supplier / quote ref', 'Needed by', 'Status']);
+      var rank = {}; res.slice().sort(function (a, b) { return Number(b.value) - Number(a.value); }).forEach(function (x, i) { rank[x.key] = i + 1; });
+      var qr = 6, subs = [], qTot; SEC.forEach(function (sx) {
+        var xs = res.filter(function (x) { return x.type === sx[0]; }); if (!xs.length) return;
+        section(QS, qr, sx[1], 12); qr++; var q1 = qr;
+        xs.forEach(function (x) { var k = resRow[x.key], buy = x.type === 'Material' || x.type === 'Plant';
+          cell(QS, qr, 1, rank[x.key], { al: 'center' }); cell(QS, qr, 2, f('Resources!A' + k + '&"  "&Resources!B' + k, (x.code ? x.code + '  ' : '') + x.name)); cell(QS, qr, 3, x.unit);
+          cell(QS, qr, 4, Number(x.qty), { fmt: '#,##0.00' }); cell(QS, qr, 5, f(buy ? 'ROUNDUP(D' + qr + ',0)' : 'D' + qr), { fmt: '#,##0.00' });
+          cell(QS, qr, 6, f('Resources!E' + k, x.price == null ? '' : Number(x.price)), { fmt: M }); cell(QS, qr, 7, f('Resources!F' + k, x.conf), { al: 'center' });
+          cell(QS, qr, 8, f('D' + qr + '*F' + qr, Number(x.value)), { fmt: M }); cell(QS, qr, 9, null, { fmt: PCT });
+          cell(QS, qr, 10, x.quote ? (x.quote.supplier || '') + (x.quote.quote_id ? ' ' + x.quote.quote_id : '') + ' (' + x.quote.basis + ')' : x.kind === 'res' ? (x.conf === 'C' ? 'Get 3 quotes' : 'No valid quote: get quotes') : '');
+          cell(QS, qr, 11, null); cell(QS, qr, 12, x.quote ? 'Quoted' : x.kind === 'res' ? 'To quote' : ''); QS.getCell('L' + qr).dataValidation = { type: 'list', allowBlank: true, formulae: ['"To quote,Quoted,Ordered,Delivered"'] };
+          qr++; });
+        cell(QS, qr, 2, 'Subtotal ' + sx[1].toLowerCase().replace(/ \(.*$/, ''), { bold: true }); cell(QS, qr, 8, f('SUM(H' + q1 + ':H' + (qr - 1) + ')'), { fmt: M, bold: true }); subs.push(qr); qr++;
+      });
+      qr++; qTot = qr;
+      cell(QS, qr, 2, 'TOTAL RESOURCES', { bold: true, fill: GREY }); cell(QS, qr, 8, f(subs.length ? subs.map(function (x) { return 'H' + x; }).join('+') : '0', Number(RS.total) || 0), { fmt: M, bold: true, fill: GREY }); qr++;
+      cell(QS, qr, 2, 'Check: = net cost of the measured work on Rates (prelims not included)'); cell(QS, qr, 8, f('IF(ABS(H' + qTot + '-SUM(Rates!L6:L' + rEnd + '))<0.5,"OK","CHECK")'), { bold: true });
+      for (var qi = 7; qi < qTot; qi++) if (QS.getCell('A' + qi).value != null && typeof QS.getCell('A' + qi).value === 'number') QS.getCell('I' + qi).value = f('IF($H$' + qTot + '=0,0,H' + qi + '/$H$' + qTot + ')');
+      QS.addConditionalFormatting({ ref: 'H' + qr, rules: [{ type: 'cellIs', operator: 'equal', formulae: ['"CHECK"'], style: { fill: sfill(ST_CRIT), font: { bold: true, color: { argb: 'FFFFFFFF' } } } },
+        { type: 'cellIs', operator: 'equal', formulae: ['"OK"'], style: { fill: sfill(ST_OK), font: { bold: true } } }] });
+      var qsCheck = qr;
+      // Programme: draft from the BQ (one activity per bill heading), durations from the labour days in the build-ups
+      var WEEK = '0000101', ld = {}; (RS.lines || []).forEach(function (x) { ld[x.id] = { l: Number(x.labour_days) || 0, p: Number(x.plant_days) || 0 }; });
+      var acts = [{ id: 'M100', name: 'Site possession / letter of award', days: 0, md: null, ms: 'start', sec: 'PRELIMINARIES & MOBILISATION' },
+        { id: 'A110', name: 'Mobilise, site office, signboard, set-out', days: 3, md: null }, { id: 'A120', name: 'Joint measurement with O.I.C.', days: 1, md: null }];
+      var an = 190; bl.forEach(function (b) {
+        var groups = [], gx = {};
+        lines.filter(function (l) { return l.bill === b.bill; }).forEach(function (l) { var h = l.heading || ('Bill ' + b.bill); if (!gx[h]) { gx[h] = { name: h, md: 0, pd: 0, n: 0 }; groups.push(gx[h]); } var z = ld[l.id] || { l: 0, p: 0 }; gx[h].md += z.l; gx[h].pd += z.p; gx[h].n++; });
+        groups.forEach(function (g, i) { an += 10; acts.push({ id: 'A' + an, name: g.name === g.name.toUpperCase() ? g.name.charAt(0) + g.name.slice(1).toLowerCase() : g.name, md: Math.round(g.md * 100) / 100, pd: g.pd, sec: i === 0 ? 'BILL ' + b.bill : null }); });
+      });
+      acts.push({ id: 'A' + Math.max(900, an + 10), name: 'Clean, snag, joint inspection', days: 2, md: null, sec: 'COMPLETION' }, { id: 'M990', name: 'Practical completion (CPC)', days: 0, md: null, ms: 'finish' });
+      acts.forEach(function (a, i) { a.pred = i ? acts[i - 1].id : ''; });
+      var totDays = acts.reduce(function (s0, a) { return s0 + (a.days != null ? a.days : Math.max(1, Math.ceil((a.md || 0) / 4))); }, 0), NW = Math.min(52, Math.max(8, Math.ceil(totDays / 5) + 2));
+      title(PG, 'PROGRAMME OF WORKS & METHOD STATEMENT', 'Working week Mon-Thu, Sat (Brunei: Friday and Sunday off). Change the start date in C6 or the crew size in C9: every date and bar moves. DRAFT from the BQ: check the activities and logic.',
+        [9, 40, 10, 9, 15, 15, 9, 24].concat(Array(NW).fill(4.6)));
+      var ps = xdate(t.closing_date) || new Date(); ps = new Date(Date.UTC(ps.getUTCFullYear(), ps.getUTCMonth(), ps.getUTCDate() + 28)); while (ps.getUTCDay() !== 1) ps.setUTCDate(ps.getUTCDate() + 1);
+      [['Project', t.title + ' (' + t.arza_no + ')'], ['Site possession', ps], ['Completion', null], ['Contract period', null], ['Crew size (workers per activity)', 4]].forEach(function (kv, i) {
+        var rw = 5 + i; PG.getCell('A' + rw).value = kv[0]; PG.getCell('A' + rw).font = { bold: true }; if (kv[1] != null) PG.getCell('C' + rw).value = kv[1]; });
+      PG.getCell('C6').numFmt = 'd mmm yyyy'; PG.getCell('C6').fill = sfill(AMB); PG.getCell('C9').fill = sfill(AMB); PG.getCell('D6').value = 'assumed: closing + 4 weeks, a Monday'; PG.getCell('D6').font = { italic: true, size: 9 };
+      var h0 = 11, ar = h0 + 1, aRow = {}, aFirst, aLast;
+      head(PG, h0, ['ID', 'Activity', 'Man-days', 'Days', 'Start', 'Finish', 'Pred.', 'Crew / plant'].concat(Array(NW).fill(null)));
+      for (var w = 0; w < NW; w++) { var wc = PG.getRow(h0).getCell(9 + w); wc.value = f('$C$6-WEEKDAY($C$6,3)+' + w + '*7'); wc.numFmt = 'dd mmm'; wc.alignment = { textRotation: 90, horizontal: 'center', vertical: 'middle' }; }
+      PG.getRow(h0).height = 42;
+      acts.forEach(function (a) {
+        if (a.sec) { section(PG, ar, a.sec, 8 + NW); ar++; }
+        aRow[a.id] = ar; if (aFirst == null) aFirst = ar; aLast = ar;
+        cell(PG, ar, 1, a.id); cell(PG, ar, 2, a.name); cell(PG, ar, 3, a.md == null ? null : a.md, { fmt: '#,##0.00' });
+        if (a.days != null) cell(PG, ar, 4, a.days); else cell(PG, ar, 4, f('IF(C' + ar + '>0,MAX(1,ROUNDUP(C' + ar + '/$C$9,0)),1)'), { fill: a.md > 0 ? null : AMB });
+        cell(PG, ar, 5, a.pred ? f('WORKDAY.INTL(INDEX($F$' + h0 + ':$F$400,MATCH(G' + ar + ',$A$' + h0 + ':$A$400,0)),' + (a.ms === 'finish' ? 0 : 1) + ',"' + WEEK + '")') : f('$C$6'), { fmt: 'd mmm yy' });
+        cell(PG, ar, 6, f('IF(D' + ar + '=0,E' + ar + ',WORKDAY.INTL(E' + ar + ',D' + ar + '-1,"' + WEEK + '"))'), { fmt: 'd mmm yy' });
+        cell(PG, ar, 7, a.pred); cell(PG, ar, 8, a.ms ? 'Milestone' : a.md == null ? 'Supervisor + 2 GW' : (a.md > 0 ? 'Crew of C9' : 'Set days: no labour in build-ups') + (a.pd > 0 ? ', plant ' + (Math.round(a.pd * 10) / 10) + ' days' : ''));
+        for (var w2 = 0; w2 < NW; w2++) PG.getRow(ar).getCell(9 + w2).border = BOX;
+        ar++;
+      });
+      var gRef = PG.getRow(h0).getCell(9).address + ':' + PG.getRow(aLast).getCell(8 + NW).address, ws0 = '$C$6-WEEKDAY($C$6,3)+(COLUMN()-9)*7';
+      PG.addConditionalFormatting({ ref: 'I' + aFirst + ':' + PG.getRow(aLast).getCell(8 + NW).address, rules: [
+        { type: 'expression', formulae: ['AND($A' + aFirst + '<>"",$D' + aFirst + '=0,$E' + aFirst + '>=(' + ws0 + '),$E' + aFirst + '<(' + ws0 + ')+7)'], style: { fill: sfill('FFC00000') } },
+        { type: 'expression', formulae: ['AND($A' + aFirst + '<>"",$D' + aFirst + '>0,$E' + aFirst + '<(' + ws0 + ')+7,$F' + aFirst + '>=(' + ws0 + '))'], style: { fill: sfill('FF00808C') } }] });
+      void gRef;
+      PG.getCell('C7').value = f('MAX(F' + aFirst + ':F' + aLast + ')'); PG.getCell('C7').numFmt = 'd mmm yyyy';
+      PG.getCell('C8').value = f('NETWORKDAYS.INTL(C6,C7,"' + WEEK + '")&" working days ("&ROUND((C7-C6+1)/7,1)&" weeks)"');
+      // method statement (to write) and the P6 import tables
+      ar += 1; section(PG, ar, 'METHOD STATEMENT (write one line per main activity before submission)', 8); ar++;
+      head(PG, ar, ['Ref', 'Method / sequence', '', '', 'Plant & labour', '', 'Quality & safety (SHENA)', '']); PG.views = [{ showGridLines: false, state: 'frozen', xSplit: 2, ySplit: h0 }]; ar++;
+      acts.filter(function (a) { return !a.ms; }).forEach(function (a) { cell(PG, ar, 1, a.id); PG.mergeCells('B' + ar + ':D' + ar); cell(PG, ar, 2, null, { fill: AMB }); PG.mergeCells('E' + ar + ':F' + ar); cell(PG, ar, 5, null, { fill: AMB }); PG.mergeCells('G' + ar + ':H' + ar); cell(PG, ar, 7, null, { fill: AMB }); ar++; });
+      ar += 1; section(PG, ar, 'PRIMAVERA P6 IMPORT (TASK + TASKPRED)', 8); ar++;
+      PG.getCell('A' + ar).value = 'Copy each table below to its own sheet named TASK and TASKPRED, then in P6: File > Import > Spreadsheet (XLSX).'; PG.getCell('A' + ar).font = { italic: true, size: 9 }; ar++;
+      head(PG, ar, ['task_code', 'task_name', 'target_drtn_hr_cnt', 'wbs_id', 'status_code', 'task_type']); PG.views = [{ showGridLines: false, state: 'frozen', xSplit: 2, ySplit: h0 }]; ar++;
+      acts.forEach(function (a) { cell(PG, ar, 1, a.id); cell(PG, ar, 2, f('B' + aRow[a.id], a.name)); cell(PG, ar, 3, f('D' + aRow[a.id] + '*8'), { al: 'center' }); cell(PG, ar, 4, t.arza_no + '.1'); cell(PG, ar, 5, 'Not Started');
+        cell(PG, ar, 6, a.ms === 'start' ? 'Start Milestone' : a.ms === 'finish' ? 'Finish Milestone' : 'Task Dependent'); ar++; });
+      ar++; head(PG, ar, ['pred_task_id', 'task_id', 'pred_type', 'lag_hr_cnt']); PG.views = [{ showGridLines: false, state: 'frozen', xSplit: 2, ySplit: h0 }]; ar++;
+      acts.forEach(function (a) { if (!a.pred) return; cell(PG, ar, 1, a.pred); cell(PG, ar, 2, a.id); cell(PG, ar, 3, 'PR_FS'); cell(PG, ar, 4, 0); ar++; });
       // summary
       title(Sm, 'PRICED BQ - SUMMARY', 'What we tender, what it costs us, and whether it is ready to submit.', [36, 30, 18, 16]);
-      [['Project', t.title], ['Client', t.client + (t.client_group ? ' (' + t.client_group + ')' : '')], ['ARZA tender no.', t.arza_no], ['Status', t.status || ''], ['Closing', (t.closing_date || '').slice(0, 10)], ['Blank BQ file', d.file || '']]
+      [['Project', t.title], ['Client', t.client + (t.client_group ? ' (' + t.client_group + ')' : '')], ['ARZA tender no.', t.arza_no], ['Status', t.status || ''], ['Closing', (t.closing_date || '').slice(0, 10)], ['Blank BQ file', d.file || ''], ['Programme', f('Programme!C8')]]
         .forEach(function (kv, i) { Sm.getCell('A' + (5 + i)).value = kv[0]; Sm.getCell('A' + (5 + i)).font = { bold: true }; Sm.getCell('B' + (5 + i)).value = kv[1]; });
       var sr = 12; Sm.getCell('A' + sr).value = 'A.  TENDER SUM (goes to the client)'; Sm.getCell('A' + sr).font = { bold: true, color: { argb: NAVY } }; sr++;
       head(Sm, sr, ['Bill', 'Sheet', 'Amount (B$)']); Sm.views = [{ showGridLines: false }]; sr++; var s1 = sr;
@@ -486,7 +595,8 @@
       [['Unpriced lines', 'COUNTIF(Rates!N6:N' + rEnd + ',"NOT PRICED")', 'Price them on the QS CRM Estimate page', 1],
         ['Lines below our cost', 'COUNTIF(Rates!N6:N' + rEnd + ',"BELOW COST")', 'Raise the rate or note why the loss is accepted', 1],
         ['Conf. C lines (no quote, built up or over 12 months)', 'COUNTIF(Rates!F6:F' + rEnd + ',"C")', 'Get quotes for the biggest ones (sort Rates by net cost)', 0],
-        ['Excel total = QS CRM estimate total (B$' + money(d.total) + ')', 'IF(ABS(Summary!C' + sTot + '-' + (Number(d.total) || 0) + ')<0.01,0,1)', 'Should be 0. If not, a rate or quantity was changed here: re-price it on the Estimate page', 1]].forEach(function (c, i) {
+        ['Excel total = QS CRM estimate total (B$' + money(d.total) + ')', 'IF(ABS(Summary!C' + sTot + '-' + (Number(d.total) || 0) + ')<0.01,0,1)', 'Should be 0. If not, a rate or quantity was changed here: re-price it on the Estimate page', 1],
+        ['QS Schedules total = net cost on Rates', 'IF(\'QS Schedules\'!H' + qsCheck + '="OK",0,1)', 'Should be 0. If not, a price or quantity on Rates was changed by hand', 1]].forEach(function (c, i) {
         var rr = 7 + i; cell(Q, rr, 1, i + 1); cell(Q, rr, 3, c[0]); cell(Q, rr, 4, f(c[1])); cell(Q, rr, 5, c[2]);
         cell(Q, rr, 7, f('IF(D' + rr + '=0,"OK","' + (c[3] ? 'CHECK' : 'INFO') + '")'));
       });
@@ -499,16 +609,16 @@
       for (var rr = qa; rr <= qb; rr++) { for (var c = 1; c <= 8; c++) Q.getRow(rr).getCell(c).border = BOX; Q.getCell('G' + rr).dataValidation = { type: 'list', allowBlank: true, formulae: ['"Open,Critical,Closed"'] }; Q.getCell('F' + rr).numFmt = M; }
       Q.addConditionalFormatting({ ref: 'G7:G' + qb, rules: [['"Closed"', ST_OK, 'FF000000'], ['"OK"', ST_OK, 'FF000000'], ['"Open"', ST_OPEN, 'FF000000'], ['"INFO"', ST_OPEN, 'FF000000'],
         ['"Critical"', ST_CRIT, 'FFFFFFFF'], ['"CHECK"', ST_CRIT, 'FFFFFFFF']].map(function (x) { return { type: 'cellIs', operator: 'equal', formulae: [x[0]], style: { fill: sfill(x[1]), font: { bold: true, color: { argb: x[2] } } } }; }) });
-      cell(Q, qb + 2, 3, 'Open items (checks + queries)', { bold: true }); cell(Q, qb + 2, 4, f('COUNTIF(G7:G10,"CHECK")+COUNTIF(G' + qa + ':G' + qb + ',"Open")+COUNTIF(G' + qa + ':G' + qb + ',"Critical")'), { bold: true, fill: INT });
+      cell(Q, qb + 2, 3, 'Open items (checks + queries)', { bold: true }); cell(Q, qb + 2, 4, f('COUNTIF(G7:G11,"CHECK")+COUNTIF(G' + qa + ':G' + qb + ',"Open")+COUNTIF(G' + qa + ':G' + qb + ',"Critical")'), { bold: true, fill: INT });
       Sm.getCell('B' + openRow).value = f("'Queries & checks'!D" + (qb + 2));
       // house style: Calibri everywhere, codes / units / conf. / status centred, totals 12 pt bold
       wb.eachSheet(function (ws) {
         ws.eachRow(function (row, rn) {
           row.eachCell(function (x, cn) {
             var ft = x.font || {}, al = x.alignment || {}, v = x.value, h = al.horizontal;
-            if (rn > 4 && h == null && typeof v === 'string' && v.length <= 9 && v.trim().indexOf(' ') < 0) h = 'center';
+            if (rn > 4 && h == null && typeof v === 'string' && v.length <= 9 && v.trim().indexOf(' ') < 0 && !(cn === 2 && /^(Programme|Resources|Production|QS Schedules)$/.test(ws.name))) h = 'center';
             if (rn > 4 && ws.name === 'Queries & checks' && (cn === 4 || cn === 7) && v != null && !/^[A-Z]\.  /.test(String(v))) h = 'center';
-            x.alignment = { wrapText: al.wrapText, vertical: 'middle', horizontal: h };
+            x.alignment = { wrapText: al.wrapText, vertical: 'middle', horizontal: h, textRotation: al.textRotation };
             var big = x.fill && x.fill.fgColor && x.fill.fgColor.argb === GREY && v != null && rn > 5;
             x.font = { name: 'Calibri', bold: ft.bold || big, italic: ft.italic, size: big ? 12 : ft.size, color: ft.color };
           });

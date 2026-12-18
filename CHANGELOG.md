@@ -2,6 +2,15 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.7.0 — 18 Dec 2026
+
+- Estimate Engine › Priced BQ (Excel) now has the full ARZA priced BQ standard v3: Summary, bills, Rates, Prelims, Resources, Production, QS Schedules, Queries & checks and Programme, tabs coloured by function (navy, orange, green, teal).
+- Resources: every price the rates use (code, type, unit, price, Conf., source, best valid quote, price date; red date over 12 months). Each line is broken down to library resources: build-up lines x the line quantity, build-ups inside build-ups too; a sub-contract build-up is one sub-contract item; past build-ups and typed net costs stay one item each.
+- Production: the Outputs keys (outputs, consumption, ratios) the build-ups use, with value, formula, status (Confirmed / Assumed / Standard) and the build-ups that use them.
+- QS Schedules: the buying list: total and order quantity per resource, price and Conf. (linked to Resources), value, % of cost, rank, best valid quote or “Get 3 quotes”, needed-by and status (To quote / Quoted / Ordered / Delivered). Its total must equal the net cost on Rates (new automatic check on Queries & checks).
+- Programme (DRAFT from the BQ): one activity per bill heading in BQ order after mobilisation and joint measurement, then cleaning and CPC; duration = labour man-days from the build-ups ÷ crew size (C9, default 4), at least 1 day; Brunei working week (Friday and Sunday off). Change the site possession date (C6) or the crew size and every date and Gantt bar moves. Method statement rows to fill in, and the Primavera P6 TASK / TASKPRED tables. Summary shows the contract period.
+- Database update (runs on merge): crm_estres (new). No Code.gs change.
+
 ## v5.6.0 — 17 Dec 2026
 
 - FM › Collections (new tab): the claims & collections page for top management, read-only for Management. Benchmark (contract less B1 ÷ contract months × months elapsed) against claimed, LADs, certified and paid, for the contract year and to date; outstanding; the last update date.

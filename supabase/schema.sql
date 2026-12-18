@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.6.0
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.7.0
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -9307,6 +9307,66 @@ begin
   return crm_out(jsonb_build_object('items', n, 'ga', round(crm_estga(t.arza_no), 6)));
 end $$;
 
+/* v5.4.1: the resources behind an estimate, for the priced BQ Resources, Production, QS Schedules and Programme tabs.
+   Each cost-based line is broken down to library resources: a build-up's lines x the line quantity (build-ups inside build-ups too,
+   a sub-contract build-up = one sub-contract item), a resource line = that resource; past build-ups and typed net costs stay one item each.
+   Sum of the values = net cost of the cost-based lines (the Rates tab, prelims not included). Labour / plant days per line for the programme. */
+create or replace function public.crm_estres(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare me profiles := crm_needs('tender', 'read'); t tenders; items jsonb; outs jsonb; per jsonb;
+begin
+  perform crm_needs('pricing', 'read');
+  t := crm_tender(p ->> 'arza_no');
+  with recursive x(line_id, code, mult, depth) as (
+      select l.id, l.cref, coalesce(l.qty, 1)::numeric, 0 from est_lines l where l.arza_no = t.arza_no and l.ckind = 'bu' and exists (select 1 from pricing.bu b where b.code = l.cref)
+      union all
+      select x.line_id, bl.res, x.mult * coalesce(bl.qty, 0), x.depth + 1
+      from x join pricing.bu b on b.code = x.code and coalesce(b.subcon, 0) = 0
+             join pricing.bu_lines bl on bl.code = b.code and bl.res <> bl.code join pricing.bu b2 on b2.code = bl.res
+      where x.depth < 12),
+    leaf as (
+      -- sub-contract build-ups
+      select x.line_id, 'SUB:' || b.code k, 'sub' kind, b.code ref, 'Sub-contract: ' || b.description nm, b.unit un, x.mult q, b.subcon pr
+      from x join pricing.bu b on b.code = x.code where coalesce(b.subcon, 0) > 0
+      union all   -- build-up lines that are resources or fixed-price items
+      select x.line_id, case when r.code is not null then r.code else 'FIX:' || bl.code || ':' || bl.line_no end,
+        case when r.code is not null then 'res' else 'fix' end, coalesce(r.code, bl.code), coalesce(r.name, nullif(bl.description, ''), bl.kind), coalesce(r.unit, bl.unit),
+        x.mult * coalesce(bl.qty, 0), coalesce(r.price, bl.fixed_price, bl.price)
+      from x join pricing.bu b on b.code = x.code and coalesce(b.subcon, 0) = 0 join pricing.bu_lines bl on bl.code = b.code
+        left join pricing.resources r on r.code = bl.res
+      where not exists (select 1 from pricing.bu b2 where b2.code = bl.res)
+      union all   -- lines priced straight from a resource
+      select l.id, r.code, 'res', r.code, r.name, r.unit, coalesce(l.qty, 1), r.price from est_lines l join pricing.resources r on r.code = l.cref where l.arza_no = t.arza_no and l.ckind = 'res'
+      union all   -- past build-ups and typed net costs: one item each
+      select l.id, 'OTH:' || l.id, 'other', l.item_id, case l.ckind when 'past' then 'Past build-up: ' else 'Typed net cost: ' end || l.description, l.unit, coalesce(l.qty, 1), crm_estcost(l)
+      from est_lines l where l.arza_no = t.arza_no and l.ckind in ('past', 'net')),
+    lt as (select lf.*, coalesce(r.grp, '') grp, i.kind lpk from leaf lf left join pricing.resources r on lf.kind = 'res' and r.code = lf.ref left join pricing.lp_items i on lf.kind = 'res' and i.code = lf.ref),
+    ty as (select lt.*, case when kind = 'sub' then 'Sub-contract' when kind = 'other' then 'Other'
+             when lpk in ('L', 'ST') or grp ~* '^lab' then 'Labour' when lpk = 'P' or grp ~* '^plant' then 'Plant'
+             when kind = 'fix' then 'Allowance' else 'Material' end typ from lt),
+    agg as (select k, min(kind) kind, min(ref) ref, min(nm) nm, min(un) un, min(typ) typ, sum(q) q, max(pr) pr, count(distinct line_id) nl from ty group by k)
+  select coalesce(jsonb_agg(jsonb_build_object('key', a.k, 'kind', a.kind, 'code', case when a.kind = 'res' then a.ref else '' end, 'ref', a.ref, 'type', a.typ, 'grp', coalesce(r.grp, ''),
+      'name', a.nm, 'unit', a.un, 'qty', round(a.q, 4), 'price', a.pr, 'value', round(a.q * coalesce(a.pr, 0), 2), 'lines', a.nl,
+      'conf', case when a.kind = 'res' then case when crm_prage(r.price_date) = 'red' then 'C' else r.conf end when a.kind = 'sub' then 'B' else 'C' end,
+      'source', coalesce(r.source, case a.kind when 'sub' then 'Sub-contract rate in the build-up' when 'fix' then 'Fixed price in build-up ' || split_part(a.k, ':', 2) else 'See Rates' end),
+      'price_date', r.price_date, 'age', case when a.kind = 'res' then crm_prage(r.price_date) else '' end,
+      'quote', case when a.kind = 'res' then crm_prbest(a.ref) end)
+      order by case a.typ when 'Material' then 1 when 'Labour' then 2 when 'Plant' then 3 when 'Sub-contract' then 4 when 'Allowance' then 5 else 6 end, a.q * coalesce(a.pr, 0) desc, a.k), '[]'),
+    (select coalesce(jsonb_agg(jsonb_build_object('id', z.line_id, 'labour_days', round(z.ld, 2), 'plant_days', round(z.pd, 2)) order by z.line_id), '[]') from (
+       select line_id, sum(case when typ = 'Labour' then q * case when un ~* '^(hr|hrs|hour|hours|mh)$' then 1.0 / 8 when un ~* '^(day|days|md|mday|man-?days?|d)$' then 1 else 0 end else 0 end) ld,
+              sum(case when typ = 'Plant' then q * case when un ~* '^(hr|hrs|hour|hours)$' then 1.0 / 8 when un ~* '^(day|days|d)$' then 1 else 0 end else 0 end) pd
+       from ty group by line_id) z),
+    (select coalesce(jsonb_agg(jsonb_build_object('key', o.key, 'grp', o.grp, 'parameter', o.parameter, 'unit', o.unit, 'expr', o.expr, 'value', o.value, 'note', o.note, 'err', o.err,
+        'used_in', (select string_agg(distinct x2.code, ', ' order by x2.code) from x x2 join pricing.bu_lines bl2 on bl2.code = x2.code
+                    where bl2.qty_expr ~* ('(^|[^A-Za-z0-9_])(k_)?' || regexp_replace(o.key, '([^A-Za-z0-9_])', '\\\1', 'g') || '($|[^A-Za-z0-9_])')))
+        order by o.sort, o.key), '[]')
+     from pricing.outputs o where exists (select 1 from x x2 join pricing.bu_lines bl2 on bl2.code = x2.code
+        where bl2.qty_expr ~* ('(^|[^A-Za-z0-9_])(k_)?' || regexp_replace(o.key, '([^A-Za-z0-9_])', '\\\1', 'g') || '($|[^A-Za-z0-9_])')))
+  into items, per, outs
+  from agg a left join pricing.resources r on a.kind = 'res' and r.code = a.ref;
+  return jsonb_build_object('arza_no', t.arza_no, 'resources', items, 'lines', per, 'outputs', outs,
+    'total', (select round(coalesce(sum((z ->> 'value')::numeric), 0), 2) from jsonb_array_elements(items) z));
+end $$;
+
 do $$
 declare f record;
 begin
@@ -9315,7 +9375,7 @@ begin
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
   end loop;
   for f in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where n.nspname = 'public' and p.proname in ('crm_est', 'crm_estload', 'crm_esthints', 'crm_estsuggest', 'crm_estline', 'crm_estset', 'crm_estaccept', 'crm_estsend', 'crm_estbill', 'crm_estprelims') loop
+           where n.nspname = 'public' and p.proname in ('crm_est', 'crm_estload', 'crm_esthints', 'crm_estsuggest', 'crm_estline', 'crm_estset', 'crm_estaccept', 'crm_estsend', 'crm_estbill', 'crm_estprelims', 'crm_estres') loop
     execute format('revoke all on function %s from public, anon', f.sig);
     execute format('grant execute on function %s to authenticated', f.sig);
   end loop;
