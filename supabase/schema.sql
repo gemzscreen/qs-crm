@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.7.0
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.8.0
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -6931,6 +6931,64 @@ begin
   perform crm_log('project', c.arza_no, 'FM Claim No. ' || c.claim_no || ': next action ' || coalesce(na, '(default)') || coalesce(' — ' || ab, ''));
   return crm_fmcollect(jsonb_build_object('arza_no', c.arza_no));
 end $$;
+/* v5.7.0: FM › Collections › Cycle review (Phase 3) - how long claims take, contract year against contract year (the old cycle against the new),
+   grouped by the contract year of the first submission. Per claim: first submission -> certificate -> TAFIS -> paid; returns; days the claim sat
+   with JPPE (Submitted, OIC verified, LADs agreed) and with ARZA (Returned, Draft after submission), from the dated history (every stage, also a return
+   after the certificate; the open stage counts until today). Medians beside averages, since a few very late claims pull the average. */
+create or replace function public.crm_fmcycle(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public set timezone to 'Asia/Brunei' as $$
+declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles; st date; asof date := crm_today(); r jsonb;
+begin
+  me := crm_fmneed(v_no, 'read');
+  st := date_trunc('month', coalesce((select commencement_date from projects where arza_no = v_no), (select min(period) from fm_claims where arza_no = v_no), asof))::date;
+  with
+  c as (select f.id, f.claim_no, f.history, f.status, f.period, f.returned_n, f.certified, f.certified_on, f.bills_text,
+          coalesce(f.first_sub_on, f.submitted_on) fs, k.tafis_on, k.status k_status,
+          case when k.status = 'Paid' then (select max(paid_on) from payments y where y.claim_id = k.id and y.kind = 'Payment') end paid_on,
+          (crm_fmclaim_tot(f.id) ->> 'gross')::numeric gross, coalesce(f.lad_agreed, (crm_fmclaim_tot(f.id) ->> 'lad')::numeric, 0) lad
+        from fm_claims f left join claims k on k.id = f.claim_id where f.arza_no = v_no and coalesce(f.first_sub_on, f.submitted_on) is not null),
+  ev as (select e.claim_id, e.on_date, e.step, lead(e.on_date) over (partition by e.claim_id order by e.on_date, e.id) nx
+         from fm_claim_events e join c on c.id = e.claim_id
+         where e.step in ('Submitted', 'Returned', 'OIC verified', 'LADs agreed', 'Certified', 'Draft', 'Paid')),
+  hold as (select ev.claim_id,
+             sum(greatest(coalesce(ev.nx, asof) - ev.on_date, 0)) filter (where ev.step in ('Submitted', 'OIC verified', 'LADs agreed')) jppe,
+             sum(greatest(coalesce(ev.nx, asof) - ev.on_date, 0)) filter (where ev.step in ('Returned', 'Draft')) arza
+           from ev group by ev.claim_id),
+  x as (select c.*, greatest((extract(year from age(date_trunc('month', c.fs)::date, st)) * 12 + extract(month from age(date_trunc('month', c.fs)::date, st)))::int, 0) / 12 + 1 yr,
+          case when c.certified_on is not null then c.certified_on - c.fs end to_cert,
+          case when c.certified_on is not null and c.tafis_on is not null then c.tafis_on - c.certified_on end cert_tafis,
+          case when c.tafis_on is not null and c.paid_on is not null then c.paid_on - c.tafis_on end tafis_paid,
+          case when c.certified_on is not null and c.paid_on is not null then c.paid_on - c.certified_on end cert_paid,
+          case when c.paid_on is not null then c.paid_on - c.fs end to_paid,
+          coalesce(h.jppe, 0) d_jppe, coalesce(h.arza, 0) d_arza, h.claim_id is not null has_ev,
+          c.status <> 'Certified' and c.k_status is distinct from 'Paid' open_
+        from c left join hold h on h.claim_id = c.id),
+  g as (select yr, count(*) n, count(*) filter (where certified_on is not null) n_cert, count(*) filter (where paid_on is not null) n_paid,
+          round(avg(to_cert)) cert_avg, percentile_cont(0.5) within group (order by to_cert) cert_med, max(to_cert) cert_max,
+          round(avg(cert_paid)) cpay_avg, percentile_cont(0.5) within group (order by cert_paid) cpay_med,
+          round(avg(cert_tafis)) ctafis_avg, round(avg(tafis_paid)) tpaid_avg,
+          round(avg(to_paid)) paid_avg, percentile_cont(0.5) within group (order by to_paid) paid_med,
+          count(*) filter (where returned_n > 0) n_ret, round(avg(returned_n)::numeric, 2) ret_avg, sum(returned_n) returns,
+          round(avg(d_jppe) filter (where has_ev)) jppe_avg, round(avg(d_arza) filter (where has_ev)) arza_avg, count(*) filter (where has_ev) n_ev,
+          count(*) filter (where to_cert <= 60) cert60,
+          count(*) filter (where open_) n_open, round(avg(asof - fs) filter (where open_)) open_age,
+          sum(gross) gross, sum(lad) filter (where certified_on is not null) lad_cert, sum(gross) filter (where certified_on is not null) gross_cert
+        from x group by yr)
+  select jsonb_build_object('arza_no', v_no, 'today', crm_fd(asof), 'start', crm_fd(st),
+    'years', coalesce((select jsonb_agg(jsonb_build_object('year', yr, 'from', crm_fd((st + make_interval(months => (yr - 1) * 12))::date),
+        'to', crm_fd((st + make_interval(months => yr * 12) - interval '1 day')::date),
+        'n', n, 'n_cert', n_cert, 'n_paid', n_paid, 'cert_avg', cert_avg, 'cert_med', round(cert_med::numeric), 'cert_max', cert_max,
+        'cpay_avg', cpay_avg, 'cpay_med', round(cpay_med::numeric), 'ctafis_avg', ctafis_avg, 'tpaid_avg', tpaid_avg, 'paid_avg', paid_avg, 'paid_med', round(paid_med::numeric),
+        'n_ret', n_ret, 'ret_avg', ret_avg, 'returns', returns, 'jppe_avg', jppe_avg, 'arza_avg', arza_avg, 'n_ev', n_ev,
+        'cert60', cert60, 'n_open', n_open, 'open_age', open_age, 'gross', gross,
+        'lad_pct', case when coalesce(gross_cert, 0) > 0 then round(coalesce(lad_cert, 0) / gross_cert * 100, 2) end) order by yr) from g), '[]'),
+    'claims', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'claim_no', claim_no, 'year', yr, 'period', to_char(period, 'YYYY-MM'),
+        'bills', coalesce((select string_agg(distinct i.bill, ', ' order by i.bill) from fm_claim_lines l join fm_items i on i.id = l.item_id where l.claim_id = x.id), bills_text),
+        'status', case when k_status = 'Paid' then 'Paid' when k_status in ('Uploaded to TAFIS', 'Part paid') then k_status else status end,
+        'first_sub', crm_fd(fs), 'certified_on', crm_fd(certified_on), 'tafis_on', crm_fd(tafis_on), 'paid_on', crm_fd(paid_on), 'returns', returned_n,
+        'to_cert', to_cert, 'cert_paid', cert_paid, 'to_paid', to_paid, 'd_jppe', case when has_ev then d_jppe end, 'd_arza', case when has_ev then d_arza end,
+        'age', case when open_ then asof - fs end, 'gross', gross) order by yr, claim_no) from x), '[]')) into r;
+  return r;
+end $$;
 
 /* v4.9.0: FM › Valuation - what the FM contract has earned month by month, against the plan and against what was claimed, certified and paid.
    plan per month = (contract sum - provisional / PC sums of bill B1) / contract months, from the commencement date (else the first claim month);
@@ -7772,7 +7830,7 @@ begin
              'crm_vos', 'crm_vosave', 'crm_vostatus', 'crm_vodelete', 'crm_val', 'crm_valact', 'crm_valalerts',
              'crm_cost', 'crm_costbudget', 'crm_costline', 'crm_costimport', 'crm_fa', 'crm_faact', 'crm_costalerts',
              'crm_fm', 'crm_occmget', 'crm_occmsave', 'crm_occmstatus', 'crm_occmdelete', 'crm_fmalerts',
-             'crm_fmclaims', 'crm_fmbq', 'crm_fmbqimport', 'crm_fmsetup', 'crm_fmclaim', 'crm_fmclaimsave', 'crm_fmladimport', 'crm_fmladset', 'crm_fmatt', 'crm_fmclaimstatus', 'crm_fmclaimdelete', 'crm_fmhold', 'crm_fmdocs', 'crm_fmcollect', 'crm_fmclaimnext', 'crm_fmweek', 'crm_fmweeksave', 'crm_fmdash', 'crm_fmval', 'crm_fmstore', 'crm_fmbuy', 'crm_fmbuydelete', 'crm_fmissue',
+             'crm_fmclaims', 'crm_fmbq', 'crm_fmbqimport', 'crm_fmsetup', 'crm_fmclaim', 'crm_fmclaimsave', 'crm_fmladimport', 'crm_fmladset', 'crm_fmatt', 'crm_fmclaimstatus', 'crm_fmclaimdelete', 'crm_fmhold', 'crm_fmdocs', 'crm_fmcollect', 'crm_fmclaimnext', 'crm_fmcycle', 'crm_fmweek', 'crm_fmweeksave', 'crm_fmdash', 'crm_fmval', 'crm_fmstore', 'crm_fmbuy', 'crm_fmbuydelete', 'crm_fmissue',
              'crm_occmpricing', 'crm_occmprice', 'crm_occmrev', 'crm_occmrevget', 'crm_sorfind', 'crm_jirasync') loop
     execute format('grant execute on function %s to authenticated', f.sig);
   end loop;
