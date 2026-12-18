@@ -148,3 +148,21 @@ select pg_temp.err('select public.crm_estprelims(''{"arza_no":"T970","items":[{"
 select pg_temp.as_user(3);
 select pg_temp.err('select public.crm_estbill(''{"arza_no":"T970","bill":"B1","oh":0.1}''::jsonb)', 'Read-only', 'viewer cannot set a bill mark-up');
 select pg_temp.as_user(2);
+
+-- v5.4.1: resources behind the estimate (priced BQ Resources, Production, QS Schedules, Programme tabs)
+select public.crm_estres('{"arza_no":"T970"}') as rs \gset
+select pg_temp.ok((:'rs'::jsonb ->> 'total')::numeric = (select round(sum(coalesce((x ->> 'qty')::numeric, 1) * (x ->> 'cost_x')::numeric), 2)
+    from jsonb_array_elements(public.crm_est('{"arza_no":"T970"}') -> 'lines') x where x ->> 'ckind' <> ''),
+  'resources add up to the net cost of the cost-based lines');
+select pg_temp.ok((select (x ->> 'qty')::numeric from jsonb_array_elements(:'rs'::jsonb -> 'resources') x where x ->> 'code' = 'M10')
+    = round(5 * (select qty from pricing.bu_lines where code = 'SUB-PG' and res = 'M10') + 2, 4)
+  and (select x ->> 'type' from jsonb_array_elements(:'rs'::jsonb -> 'resources') x where x ->> 'code' = 'L01') = 'Labour'
+  and exists (select 1 from jsonb_array_elements(:'rs'::jsonb -> 'resources') x where x ->> 'kind' = 'other' and x ->> 'type' = 'Other'),
+  'M10 = 5 m2 x primer per m2 (build-up) + 2 litres (resource line); L01 is labour; typed net costs listed as Other');
+select pg_temp.ok((select (x ->> 'labour_days')::numeric from jsonb_array_elements(:'rs'::jsonb -> 'lines') x where (x ->> 'id')::bigint = pg_temp.lid('B1.1.C'))
+    = round(5 * (select qty from pricing.bu_lines where code = 'SUB-PG' and res = 'L01'), 2)
+  and exists (select 1 from jsonb_array_elements(:'rs'::jsonb -> 'outputs') x where x ->> 'key' = 'PAINT_OUT' and x ->> 'used_in' = 'SUB-PG'),
+  'labour days per line for the programme; Outputs keys the build-ups use');
+select pg_temp.as_user(7);
+select pg_temp.err('select public.crm_estres(''{"arza_no":"T970"}''::jsonb)', 'not allowed|cannot|Pricing viewer', 'Pricing viewer cannot read an estimate');
+select pg_temp.as_user(2);
