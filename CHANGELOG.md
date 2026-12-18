@@ -2,6 +2,13 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.8.0 — 18 Dec 2026
+
+- FM › OCCM tenders › Price this OCCM: Non-SOR items now take their quotes and prices from ASOR (the Rate Library) instead of typing them. In the Quotations panel, + Quotes from ASOR finds the library resource and lists all its quotes; valid ones are ticked, expired or rejected ones are not. Add ticked quotes copies them in with the library quote id.
+- Star-rate build-up: + ASOR resource adds a library resource at its adopted price (or the best valid quote when none is adopted, marked as such) or a build-up at its net cost (no OH&P; the star rate adds none). You enter the quantity per unit; the star rate and its Use buttons work as before.
+- A Non-SOR line remembers the ASOR resource it was priced from. On reload, a copied quote that has expired or been rejected in the library since is flagged on the line. The 3-quotations rule and its warnings are unchanged.
+- Database: run supabase/schema.sql (new columns occm_lines.lib_code and occm_quotes.lib_id, new read-only function crm_occmlib). No Code.gs change.
+
 ## v5.7.0 — 18 Dec 2026
 
 - Estimate Engine › Priced BQ (Excel) now has the full ARZA priced BQ standard v3: Summary, bills, Rates, Prelims, Resources, Production, QS Schedules, Queries & checks and Programme, tabs coloured by function (navy, orange, green, teal).
