@@ -100,6 +100,7 @@ tr.tot td{font-weight:600;background:var(--th)}tr.all td{font-weight:700;backgro
 #dlg{position:fixed;inset:0;background:rgba(20,24,40,.45);z-index:20;overflow-y:auto;padding:24px 12px}
 #dlg>div{max-width:980px;margin:0 auto;background:var(--card);border-radius:12px;padding:18px;position:relative}
 #dlgX{position:absolute;right:12px;top:10px;font-size:20px;border:0;background:none;cursor:pointer;color:var(--ink2)}
+.sug{display:inline-flex;gap:5px;border:1px dashed var(--dash);background:var(--th);color:var(--ink);border-radius:7px;padding:2px 7px;margin:2px 4px 2px 0;font:inherit;font-size:12px;cursor:pointer;text-align:left}.sug:hover{background:var(--sel)}.sug.on{background:var(--pri);color:#fff;border-style:solid}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1b2130;color:#fff;padding:10px 16px;border-radius:9px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:30;max-width:92vw}
 .toast.show{opacity:1}.toast.bad{background:#a8322d}
 [hidden]{display:none!important}
@@ -128,7 +129,7 @@ tr.tot td{font-weight:600;background:var(--th)}tr.all td{font-weight:700;backgro
 <div id="app" hidden>
   <nav id="tabs"><button type="button" data-t="res" class="on">Resources</button><button type="button" data-t="bu">Build-ups</button><button type="button" data-t="sor">ARZA SOR</button>
     <button type="button" data-t="out">Outputs</button><button type="button" data-t="lp">Labour &amp; Plant</button><button type="button" data-t="past">Past tenders</button><button type="button" data-t="top">Refresh list</button>
-    <button type="button" data-t="quo">Quotes</button><button type="button" data-t="sup">Suppliers</button><button type="button" data-t="log">Price log</button><button type="button" data-t="imp" data-w hidden>Load</button></nav>
+    <button type="button" data-t="quo">Quotes</button><button type="button" data-t="cap" data-w hidden>Capture</button><button type="button" data-t="sup">Suppliers</button><button type="button" data-t="log">Price log</button><button type="button" data-t="imp" data-w hidden>Load</button></nav>
   <main id="main"></main>
 </div>
 <div id="dlg" hidden><div><button id="dlgX" type="button" aria-label="Close">×</button><div id="dlgBody"></div></div></div>
@@ -137,6 +138,7 @@ tr.tot td{font-weight:600;background:var(--th)}tr.all td{font-weight:700;backgro
 <script src="config.js"></script>
 <script src="pagehead.js"></script>
 <script src="src/pricing-read.js"></script>
+<script src="src/capture-read.js"></script>
 <script src="pricing.js"></script>
 </body>
 </html>

@@ -69,7 +69,7 @@
   function roleName(r) { return { admin: 'Admin', qs: 'QS', viewer: 'Management', pm: 'Project manager', proc: 'Procurement', prv: 'Pricing viewer' }[r] || r; }
   function setTab(t) { S.tab = t; document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.t === t); }); draw(); }
   function draw() {
-    var m = { res: drawRes, bu: drawBu, out: drawOut, lp: drawLp, past: drawPast, top: drawTop, quo: drawQuotes, sup: drawSup, sor: drawSor, log: drawLog, imp: drawImport }[S.tab] || drawRes;
+    var m = { res: drawRes, bu: drawBu, out: drawOut, lp: drawLp, past: drawPast, top: drawTop, quo: drawQuotes, cap: drawCapture, sup: drawSup, sor: drawSor, log: drawLog, imp: drawImport }[S.tab] || drawRes;
     m();
   }
 
@@ -215,14 +215,97 @@
   }
   function drawQuotes() {
     if (!S.quotes) { $('main').innerHTML = '<p class="s">Loading quotes…</p>'; rpc('crm_prquotes').then(function (d) { S.quotes = d; drawQuotes(); }).catch(function (e) { toast(errMsg(e), true); }); return; }
+    if (S.match) { S.match = false; drawMatch(); return; }
+    var loose = S.quotes.filter(function (q) { return !q.code && q.status !== 'Rejected'; }).length;
     var w = words(S.qq), list = S.quotes.filter(function (q) { return (!S.qvalid || q.valid) && (!w.length || hit([q.id, q.code, q.supplier, q.item, q.status, JSON.stringify(q.data)].join(' '), w)); });
     $('main').innerHTML = '<div class="bar"><input id="qQ" type="search" placeholder="Search quote, supplier, item, code…" value="' + esc(S.qq) + '">' +
       '<label class="chk"><input type="checkbox" id="qV"' + (S.qvalid ? ' checked' : '') + '> valid only</label>' + (writer() ? '<button class="btn" id="qNew">+ Quote</button>' : '') + '</div>' +
+      (writer() && loose ? '<div class="note w">' + loose + ' quote(s) have no resource code, so no price or build-up can use them. <button class="btn" id="qMatch" type="button">Match them to resources</button></div>' : '') +
       quoteTable(list.slice(0, 400), true) + '<p class="s">' + Math.min(list.length, 400) + ' of ' + list.length + ' quotes.</p>';
     $('qQ').oninput = function () { S.qq = this.value; clearTimeout(redrawT); redrawT = setTimeout(function () { var p = $('qQ').selectionStart; drawQuotes(); $('qQ').focus(); try { $('qQ').setSelectionRange(p, p); } catch (e) {} }, 180); };
     $('qV').onchange = function () { S.qvalid = this.checked; drawQuotes(); };
     if ($('qNew')) $('qNew').onclick = function () { quoteForm({}); };
+    if ($('qMatch')) $('qMatch').onclick = drawMatch;
     bindQuoteRows(list);
+  }
+  /* v5.11.0: quotes without a resource code, each with its closest resources; nothing is matched until QS presses a suggestion and saves */
+  function sugBtns(list, key, cur) {
+    return (list || []).map(function (x) { return '<button type="button" class="sug' + (x.code === cur ? ' on' : '') + '" data-sg="' + esc(key) + '" data-c="' + esc(x.code) + '" title="' + Math.round(x.score * 100) + '% of the words match' + (x.unit_ok ? '' : '; the unit differs') + '"><b>' +
+      esc(x.code) + '</b> ' + esc(x.name) + ' · ' + money(x.price) + ' / ' + esc(x.unit) + (x.unit_ok ? '' : ' ⚠') + '</button>'; }).join('');
+  }
+  function bindSug() {
+    document.querySelectorAll('[data-sg]').forEach(function (b) { b.onclick = function () { var i = document.querySelector('[data-ci="' + b.dataset.sg + '"]'); i.value = i.value === b.dataset.c ? '' : b.dataset.c; markSug(b.dataset.sg); if (i.onchange) i.onchange(); }; });
+    document.querySelectorAll('[data-ci]').forEach(function (i) { i.oninput = function () { markSug(i.dataset.ci); }; });
+  }
+  function markSug(k) { var v = document.querySelector('[data-ci="' + k + '"]').value.trim().toUpperCase(); document.querySelectorAll('[data-sg="' + k + '"]').forEach(function (b) { b.classList.toggle('on', b.dataset.c.toUpperCase() === v); }); }
+  function resList() { return '<datalist id="resDl">' + (S.lib.resources || []).map(function (r) { return '<option value="' + esc(r.code) + '">' + esc(r.name + ' / ' + r.unit) + '</option>'; }).join('') + '</datalist>'; }
+  function drawMatch() {
+    $('main').innerHTML = '<p class="s">Looking for the closest resources…</p>';
+    rpc('crm_prunlinked').then(function (L) {
+      $('main').innerHTML = '<div class="bar"><h2 style="margin:0;flex:1 1 260px">Match quotes to resources</h2><button class="btn" id="mBack" type="button">Back to quotes</button>' + (L.length ? '<button class="btn pri" id="mSave" type="button">Save matches</button>' : '') + '</div>' +
+        '<p class="s">Press a suggestion or type a code. Leave blank what is not in ASOR. ⚠ = the unit differs, so the quote is kept but not used until its unit and price are converted. Prices do not change here.</p>' + resList() +
+        (L.length ? '<div class="tbl"><table><thead><tr><th>Quote</th><th>Supplier</th><th>Item</th><th class="r">B$ / unit</th><th>Resource</th><th>Closest resources</th></tr></thead><tbody>' + L.map(function (q) {
+          return '<tr><td data-l="Quote"><b>' + esc(q.id) + '</b></td><td data-l="Supplier">' + esc(q.supplier) + '</td><td data-l="Item">' + esc(q.item) + (q.data && q.data['Model / spec'] ? '<div class="s">' + esc(String(q.data['Model / spec']).slice(0, 140)) + '</div>' : '') + '</td>' +
+            '<td class="r" data-l="B$ / unit"><b>' + money(q.price) + '</b> / ' + esc(q.unit) + '</td><td data-l="Resource"><input data-ci="' + esc(q.id) + '" list="resDl" aria-label="Resource code for ' + esc(q.id) + '" style="width:110px"></td>' +
+            '<td data-l="Closest">' + (sugBtns(q.suggest, q.id, '') || '<span class="s">none close</span>') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="note ok">Every quote has a resource.</div>');
+      bindSug(); $('mBack').onclick = drawQuotes;
+      if ($('mSave')) $('mSave').onclick = function () {
+        var links = []; document.querySelectorAll('[data-ci]').forEach(function (i) { if (i.value.trim()) links.push({ id: i.dataset.ci, code: i.value.trim() }); });
+        if (!links.length) { toast('Pick a resource for at least one quote', true); return; }
+        this.disabled = true;
+        rpc('crm_prlink', { links: links }).then(function (r) { toast(r.linked + ' quote(s) matched' + (r.unit_differs ? ', ' + r.unit_differs + ' in another unit' : '')); return load(); }).catch(function (e) { toast(errMsg(e), true); if ($('mSave')) $('mSave').disabled = false; });
+      };
+    }).catch(function (e) { toast(errMsg(e), true); drawQuotes(); });
+  }
+
+  /* ---------- v5.11.0: capture supplier prices from a sheet: read, check in the database, then save as Logged quotes ---------- */
+  function drawCapture() {
+    if (!writer()) { setTab('res'); return; }
+    var f = function (id, l, type) { return '<div><label for="' + id + '">' + l + '</label><input id="' + id + '"' + (type ? ' type="' + type + '"' : '') + '></div>'; };
+    $('main').innerHTML = '<div class="card2"><h2>Capture supplier prices</h2><p class="s">Excel or CSV with one row per priced item. Use the template, or a supplier’s own list with columns such as Description, Unit and Unit price. ' +
+      'Every row is checked first: missing details, duplicates, units, exchange rate and the change against the ASOR price. Rows are saved as <b>Logged</b> quotes. No ASOR price changes until you adopt it on the resource.</p>' +
+      '<div class="grid">' + f('cpSup', 'Supplier (if not in the sheet)') + f('cpDate', 'Quote date (if not in the sheet)', 'date') + f('cpVal', 'Valid until (if not in the sheet)', 'date') + '</div>' +
+      '<div class="bar" style="margin-top:10px"><input type="file" id="cpFile" accept=".xlsx,.xls,.csv" aria-label="Price sheet"><button class="btn" id="cpTpl" type="button">Download template</button></div></div><div id="cpOut"></div>';
+    $('cpTpl').onclick = function () { needXlsx().then(function (X) {
+      var ws = X.utils.aoa_to_sheet([window.CaptureRead.HEAD]); ws['!cols'] = window.CaptureRead.HEAD.map(function (h) { return { wch: Math.max(12, h.length + 2) }; });
+      var wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, 'Prices'); X.writeFile(wb, 'ASOR price capture template.xlsx'); }).catch(function (e) { toast(errMsg(e), true); }); };
+    $('cpFile').onchange = function () {
+      var file = this.files[0]; if (!file) return;
+      $('cpOut').innerHTML = '<p class="s">Reading ' + esc(file.name) + '…</p>';
+      needXlsx().then(function () { return file.arrayBuffer(); }).then(function (buf) {
+        var X = window.XLSX, wb = X.read(buf, { type: 'array', cellDates: false, raw: /\.csv$/i.test(file.name) }), extra = {}, best = null;
+        if ($('cpSup').value.trim()) extra.supplier = $('cpSup').value.trim(); if ($('cpDate').value) extra.quote_date = $('cpDate').value; if ($('cpVal').value) extra.valid_until = $('cpVal').value;
+        wb.SheetNames.forEach(function (n) { var r = window.CaptureRead.read(X.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' }), extra); if (r.rows.length && (!best || r.rows.length > best.rows.length)) best = { rows: r.rows, missing: r.missing, sheet: n }; });
+        if (!best) throw new Error('No price rows found. The sheet needs a header row with at least Description (or Item) and Unit price.');
+        if (best.missing.length) throw new Error('Column(s) missing: ' + best.missing.join(', ') + '. Add them to the sheet, or type the supplier and quote date above, then pick the file again.');
+        if (best.rows.length > 500) throw new Error(best.rows.length + ' rows: split the file, 500 at a time.');
+        return check(best.rows, file.name);
+      }).catch(function (e) { if ($('cpOut')) $('cpOut').innerHTML = '<div class="note bad">' + esc(errMsg(e)) + '</div>'; if ($('cpFile')) $('cpFile').value = ''; });
+    };
+  }
+  function check(rows, file) {
+    $('cpOut').innerHTML = '<p class="s">Checking ' + rows.length + ' rows…</p>';
+    return rpc('crm_prcapture', { rows: rows, file: file }).then(function (R) { if (!$('cpOut')) return;
+      var B = { ok: 'ok', duplicate: 'grey', error: 'red' };
+      R.rows.forEach(function (x, i) { if (x.suggest && !rows[i].code) rows[i].sug = x.suggest; });
+      $('cpOut').innerHTML = resList() + '<div class="tiles">' + tile(R.ok, 'to save', 'ok') + tile(R.duplicates, 'already there', '') + tile(R.errors, 'with errors', R.errors ? 'red' : '') + tile(R.new_suppliers, 'new suppliers', R.new_suppliers ? 'amb' : '') + '</div>' +
+        '<div class="bar"><span class="s" style="flex:1 1 260px">' + esc(file) + '. Give each item its resource code where ASOR has it, then check again.</span><button class="btn" id="cpAgain" type="button">Check again</button>' +
+        '<button class="btn pri" id="cpSave" type="button"' + (R.ok ? '' : ' disabled') + '>Save ' + R.ok + ' quote(s)</button></div>' +
+        '<div class="tbl"><table><thead><tr><th>Row</th><th>Supplier</th><th>Item</th><th class="r">B$ / unit</th><th>Resource</th><th class="r">ASOR price B$</th><th class="r">Change</th><th>Check</th></tr></thead><tbody>' +
+        R.rows.map(function (x, i) { var r = rows[i];
+          return '<tr><td data-l="Row">' + esc(r.at || x.row) + '</td><td data-l="Supplier">' + esc(x.supplier) + '</td><td data-l="Item">' + esc(r.item) + (r.spec ? '<div class="s">' + esc(r.spec) + '</div>' : '') + (r.sug && x.status !== 'duplicate' ? '<div>' + sugBtns(r.sug, 'r' + i, r.code) + '</div>' : '') + '</td>' +
+            '<td class="r" data-l="B$ / unit">' + (x.price_bnd == null ? '—' : '<b>' + money(x.price_bnd) + '</b> / ' + esc(r.unit)) + '</td><td data-l="Resource"><input data-ci="r' + i + '" list="resDl" value="' + esc(r.code) + '" aria-label="Resource code, row ' + esc(r.at || x.row) + '" style="width:110px"' + (x.status === 'duplicate' ? ' disabled' : '') + '></td>' +
+            '<td class="r" data-l="ASOR price B$">' + (x.res_price == null ? '—' : money(x.res_price) + ' / ' + esc(x.res_unit)) + '</td><td class="r" data-l="Change">' + (x.change == null ? '—' : (x.change > 0 ? '+' : '') + esc(x.change) + '%') + '</td>' +
+            '<td data-l="Check"><span class="b ' + B[x.status] + '">' + esc(x.status === 'ok' ? 'to save' : x.status) + '</span><div class="s">' + x.notes.map(esc).join('<br>') + '</div></td></tr>'; }).join('') + '</tbody></table></div>';
+      var take = function () { document.querySelectorAll('#cpOut [data-ci]').forEach(function (i) { rows[Number(i.dataset.ci.slice(1))].code = i.value.trim(); }); };
+      var bad = function (e) { toast(errMsg(e), true); document.querySelectorAll('#cpOut button').forEach(function (b) { b.disabled = false; }); };
+      bindSug();
+      $('cpAgain').onclick = function () { take(); check(rows, file).catch(bad); };
+      $('cpSave').onclick = function () { take(); document.querySelectorAll('#cpOut button').forEach(function (b) { b.disabled = true; });
+        rpc('crm_prcapture', { rows: rows, file: file, save: true }).then(function (r) {
+          S.saved = r.ok + ' quote(s) saved' + (r.new_suppliers ? ', ' + r.new_suppliers + ' new supplier(s)' : '') + (r.duplicates ? ', ' + r.duplicates + ' already there' : '') + (r.errors ? ', ' + r.errors + ' left out with errors' : '');
+          toast(S.saved, !!r.errors); return load().then(function () { setTab('quo'); }); }).catch(bad); };
+    });
   }
   function quoteForm(q) {
     var isNew = !q.id, sups = S.lib.suppliers || [];
@@ -775,7 +858,7 @@
       '<li>Pick the file here. Tabs read: Resources, Quotes, Suppliers, ARZA SOR, Build-ups, Outputs, Labour &amp; Plant, Settings, Log (by header name, header row 4).</li>' +
       '<li>Check the counts and warnings, then Load. Formula columns (best quote, stock, SSOR look-ups) are worked out here instead.</li></ol>' +
       '<input type="file" id="imFile" accept=".xlsx,.xls"><div id="imOut"></div></div>' +
-      (n ? '<div class="note w">The library already holds ' + n + ' resources. Loading again replaces resources, quotes, suppliers, ARZA SOR, build-ups, Outputs and Labour &amp; Plant with the file (changes made here since are lost); the price log and past tenders are kept.</div>' : '');
+      (n ? '<div class="note w">The library already holds ' + n + ' resources. Loading again replaces resources, quotes, suppliers, ARZA SOR, build-ups, Outputs and Labour &amp; Plant with the file (changes made here since are lost); captured quotes (C-…), the price log and past tenders are kept.</div>' : '');
     $('imFile').onchange = function () {
       var f = this.files[0]; if (!f) return;
       $('imOut').innerHTML = '<p class="s">Reading ' + esc(f.name) + '…</p>';
@@ -830,7 +913,7 @@
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('dlg').hidden) closeDialog(); });
     document.querySelectorAll('#tabs button').forEach(function (b) { b.onclick = function () { setTab(b.dataset.t); }; });
     if (location.hash === '#moved' || location.hash === '#bu') { S.tab = 'bu'; S.bf = location.hash === '#moved' ? 'moved' : ''; document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.t === 'bu'); }); }
-    else if (/^#(top|past|quo|res)$/.test(location.hash)) { S.tab = location.hash.slice(1); document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.t === S.tab); }); }
+    else if (/^#(top|past|quo|res|match|cap)$/.test(location.hash)) { S.tab = location.hash === '#match' ? 'quo' : location.hash.slice(1); S.match = location.hash === '#match'; document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.t === S.tab); }); }
     $('main').addEventListener('click', function (e) { var tr = e.target.closest && e.target.closest('tr[data-code]'); if (tr) openItem(tr.dataset.code); });
     document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[href="#"]'); if (a) e.preventDefault(); }, true);
     try {
