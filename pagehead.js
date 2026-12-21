@@ -1,5 +1,5 @@
 /*
- * QS CRM v5.4.0 — shared header of the own pages (pricing.html = Arza Schedule of Rates, estimate.html = Estimate Engine).
+ * QS CRM v5.10.0 — shared header of the own pages (pricing.html = Arza Schedule of Rates, estimate.html = Estimate Engine).
  * Same look as the QS CRM top bar: sticky, logo, page links, version, "Welcome, <display name>" with the role.
  * PageHead.me(me) after sign-in, PageHead.me(null) after sign-out. The version is read from the VERSION file of the site.
  */
@@ -36,6 +36,22 @@
       t = String(t || '').trim(); if (/^\d+\.\d+\.\d+$/.test(t)) { v.textContent = 'v' + t; v.title = 'QS CRM version ' + t; v.hidden = false; }
     }).catch(function () {});
   }
+  /* v5.10.0: Auto / Day / Night, the same setting as the theme button of QS CRM */
+  var NEXT = { auto: 'day', day: 'night', night: 'auto' }, ICON = { auto: 'Auto', day: 'Day', night: 'Night' }, TNAME = { auto: 'Auto (follows the device)', day: 'Day', night: 'Night' };
+  function mode() { var m = 'auto'; try { m = localStorage.getItem('qscrm.theme') || 'auto'; } catch (e) { /* no storage */ } return NEXT[m] ? m : 'auto'; }
+  function theme(m) {
+    m = m || mode();
+    var dark = m === 'night' || (m === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    var b = $('btnTheme'); if (b) { b.textContent = ICON[m]; b.title = 'Theme: ' + TNAME[m] + ' — click for ' + TNAME[NEXT[m]].split(' (')[0]; b.setAttribute('aria-label', b.title); }
+  }
+  function themeButton() {
+    var o = $('btnOut'); if (!o || $('btnTheme')) return;
+    var b = document.createElement('button'); b.type = 'button'; b.id = 'btnTheme'; o.parentNode.insertBefore(b, o);
+    b.onclick = function () { var m = NEXT[mode()]; try { localStorage.setItem('qscrm.theme', m); } catch (e) { /* no storage */ } theme(m); };
+    theme();
+    if (window.matchMedia) { var mq = matchMedia('(prefers-color-scheme: dark)'); if (mq.addEventListener) mq.addEventListener('change', function () { if (mode() === 'auto') theme('auto'); }); }
+  }
   window.PageHead = { me: me, dispName: dispName, roleName: roleName };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', version); else version();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { themeButton(); version(); }); else { themeButton(); version(); }
 })();

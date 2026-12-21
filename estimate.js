@@ -150,6 +150,7 @@
       '<span class="s" style="flex:1 1 220px">Rate = net cost × (1 + overhead) × (1 + profit). Library default ' + pctf(d.oh_lib) + ' + ' + pctf(d.pr_lib) + '; a line can have its own.' +
       (d.ssor_rule ? ' SSOR rule: Conf. C lines take the matched SSOR rate unless it is below our cost.' : '') + '</span></div></div>';
     if (w) html += '<div class="acts" style="margin-bottom:12px"><button class="btn" id="bLoad" type="button">Reload blank BQ…</button>' +
+      '<button class="btn" id="bHint" type="button" title="Match every line again with the library and the SSOR as they are now. Nothing is priced by it">Find suggestions</button>' +
       '<button class="btn" id="bAccBu" type="button" title="Unpriced lines take their best ARZA SOR build-up when the match is 60% or more">Accept build-up matches</button>' +
       '<button class="btn" id="bAccRes" type="button" title="Unpriced lines take their best library resource when the match is 60% or more">Accept resource matches</button>' +
       (d.ssor_rule ? '<button class="btn" id="bSsor" type="button" title="Conf. C lines take the matched SSOR rate (60%+ match), never below our cost">Apply SSOR rule</button>' : '') +
@@ -245,6 +246,9 @@
     if ($('bSet')) $('bSet').onclick = saveSet;
     if ($('bAccBu')) $('bAccBu').onclick = function () { accept({ kind: 'bu' }, 'build-up'); };
     if ($('bAccRes')) $('bAccRes').onclick = function () { accept({ kind: 'res' }, 'resource'); };
+    if ($('bHint')) $('bHint').onclick = function () { var b = this; busy(true);
+      matchAll(function (t) { b.textContent = t; }).then(function (r) { toast(r.with_hints + ' of ' + r.lines + ' lines have suggestions'); return reload(); })
+        .catch(function (e) { toast(errMsg(e), true); return reload(); }); };
     if ($('bSsor')) $('bSsor').onclick = function () { accept({ ssor: true }, 'SSOR'); };
     if ($('bSend')) $('bSend').onclick = sendDlg;
     if ($('bXl')) $('bXl').onclick = exportXlsx;
@@ -341,6 +345,15 @@
       e.onerror = function () { XL = null; no(new Error('The Excel tools did not load - check the internet connection and try again.')); }; document.head.appendChild(e); });
     return XL;
   }
+  /* v5.10.0: the suggestions are worked out 40 lines at a time, so a long BQ never runs into the database's time limit */
+  function matchAll(say) {
+    var no = S.d.tender.arza_no;
+    var step = function (after) {
+      return rpc('crm_esthints', { arza_no: no, n: 40, after: after }).then(function (r) {
+        say('Matching ' + r.done + ' of ' + r.lines + '…'); return r.last == null || r.done >= r.lines ? r : step(r.last); });
+    };
+    say('Matching…'); return step(0);
+  }
   function fileChosen() {
     var f = $('bqFile').files[0]; if (!f) return;
     if (f.size > 20 * 1024 * 1024) { toast('File is larger than 20 MB.', true); return; }
@@ -360,8 +373,10 @@
       $('lCancel').onclick = closeDlg;
       $('lGo').onclick = function () {
         busy(true); $('lGo').textContent = 'Loading and matching…';
-        rpc('crm_estload', { arza_no: S.d.tender.arza_no, file: f.name, items: items }).then(function (r) {
-          closeDlg(); toast(r.lines + ' lines loaded' + (r.kept ? ', ' + r.kept + ' priced lines kept' : '') + ', ' + r.with_hints + ' with suggestions'); return reload();
+        rpc('crm_estload', { arza_no: S.d.tender.arza_no, file: f.name, items: items, match: false }).then(function (r) {
+          return matchAll(function (t) { if ($('lGo')) $('lGo').textContent = t; }).then(function (h) {
+            closeDlg(); toast(r.lines + ' lines loaded' + (r.kept ? ', ' + r.kept + ' priced lines kept' : '') + ', ' + h.with_hints + ' with suggestions'); return reload();
+          }, function (e) { closeDlg(); toast(r.lines + ' lines loaded, but the matching stopped: ' + errMsg(e) + '. Press Find suggestions to try again.', true); return reload(); });
         }).catch(function (e) { busy(false); $('lGo').textContent = 'Load'; toast(errMsg(e), true); });
       };
     }).catch(function (e) { toast(errMsg(e), true); });
