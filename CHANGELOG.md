@@ -2,6 +2,16 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.11.0 — 22 Dec 2026
+
+- ASOR › Capture (new tab): load supplier prices from an Excel or CSV sheet. Every row is checked before saving: missing details, duplicates, units, exchange rate, validity and the change against the ASOR price (over 15% check, over 30% big change). Rows are saved as Logged quotes and new suppliers are added. No ASOR price changes until you adopt it.
+- ASOR › Quotes › Match them to resources: quotes without a resource code are listed with their closest ASOR resources, so they can be used for pricing.
+- ASOR: overseas prices marked Ex-Works, FOB, CIF or CFR are kept as quotes but no longer count as a best quote, because they are not landed on site.
+- ASOR › Load: Replace everything keeps the quotes and suppliers captured in ASOR (numbered C-… and CS-…).
+- RFQ › Suppliers › From ASOR: sends the ASOR suppliers to the review queue, with the usual duplicate and category checks, so they do not have to be typed again.
+- Admin Settings › Set-up check (new tab): lists gaps in the data that weaken pricing, claims, reports or access, each with a link to where it is fixed.
+- Database: run by the Database workflow after merging (new functions crm_prcapture, crm_prunlinked, crm_prlink, crm_prsups, crm_health; crm_prwhy and crm_primport changed). No Code.gs change.
+
 ## v5.10.0 — 22 Dec 2026
 
 - Audit release. Estimate Engine: loading a blank BQ no longer fails when the BQ is long. Matching against the rate library and the 7,000 SSOR items ran past the database time limit of 8 seconds and the whole load was undone; it is now about 8 times faster and runs 40 lines at a time with a progress count.

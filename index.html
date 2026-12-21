@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-BBH8gxBnW8+iVHrAJg7xfVh87ZkvjKYESNOEzQWjqVU=' 'sha256-uriYN6ffgivSxJZOZN4SpV4lYHntvr3lYMi25x2TNTo=' 'sha256-LRUW1TyW7aNHEnGB+A4AcIwuUVxusFh0iJiyFo8RKQc=' 'sha256-EIv3+k9DiSqbYb+K1lGiBECnwIDYEj3RVZfjiJsp0l0=' 'sha256-ouGz4T8UVL7o43QSRdpv6feYxUtQTyXoaUSfpRZMFeg=' 'sha256-Ogm8WN9evIZH3c+KlMsrt/eD4j8cIl1dQYhRO/rm6SE=' 'sha256-eKPFcmINUczlQ9U8/2IOk2v7OfWA9N5xcX/6qLbX6r0=' 'sha256-xgF2qFywCm8kswKReCIBo78oswv5/WvyFDO2eo2Kvoo=' 'sha256-6MVmCQo1AfQMFrRgR0tr+8u4IbQMn1OHr2DH4g6Q+g8=' 'sha256-pyKv4pQluJIapmLknZNUAT/3Gn1w356Q7f0UNzFUqi8=' 'sha256-xYbAnYNeJ4Ljb+RyV4hbkcmw2jZg+NJf+pBLWBZHc2k=' 'sha256-d2OCwzSaZ8F/AqraPg9XnbhYmXbvT86ndT9DQotLTzY=' 'sha256-R9Pef9JirvV6bGvMkrn3gC/Ul873xX7dOSR1bu6A4PM=' 'sha256-uaWIfRNDEliG8cjyZ3B98ZWxS+aN/b5kuSRu22V4Qh4=' 'sha256-wuriXPYZLe4SpcxxLXiE6QMi/g67mZ+PS8rbiFlWvRc=' 'sha256-GxTuwd0HmNI3KCR3MvOnFsr9gi7vUda2P/lU+7pzavs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://script.google.com https://script.googleusercontent.com https://dns.google https://cloudflare-dns.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-BBH8gxBnW8+iVHrAJg7xfVh87ZkvjKYESNOEzQWjqVU=' 'sha256-uriYN6ffgivSxJZOZN4SpV4lYHntvr3lYMi25x2TNTo=' 'sha256-LRUW1TyW7aNHEnGB+A4AcIwuUVxusFh0iJiyFo8RKQc=' 'sha256-EIv3+k9DiSqbYb+K1lGiBECnwIDYEj3RVZfjiJsp0l0=' 'sha256-ouGz4T8UVL7o43QSRdpv6feYxUtQTyXoaUSfpRZMFeg=' 'sha256-Ogm8WN9evIZH3c+KlMsrt/eD4j8cIl1dQYhRO/rm6SE=' 'sha256-eKPFcmINUczlQ9U8/2IOk2v7OfWA9N5xcX/6qLbX6r0=' 'sha256-xgF2qFywCm8kswKReCIBo78oswv5/WvyFDO2eo2Kvoo=' 'sha256-6MVmCQo1AfQMFrRgR0tr+8u4IbQMn1OHr2DH4g6Q+g8=' 'sha256-pyKv4pQluJIapmLknZNUAT/3Gn1w356Q7f0UNzFUqi8=' 'sha256-xYbAnYNeJ4Ljb+RyV4hbkcmw2jZg+NJf+pBLWBZHc2k=' 'sha256-d2OCwzSaZ8F/AqraPg9XnbhYmXbvT86ndT9DQotLTzY=' 'sha256-R9Pef9JirvV6bGvMkrn3gC/Ul873xX7dOSR1bu6A4PM=' 'sha256-uaWIfRNDEliG8cjyZ3B98ZWxS+aN/b5kuSRu22V4Qh4=' 'sha256-LUw2dNUJiqxbwgpDoLTvqe1YVB5QXdqjNf+D3dtGbxE=' 'sha256-GxTuwd0HmNI3KCR3MvOnFsr9gi7vUda2P/lU+7pzavs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://script.google.com https://script.googleusercontent.com https://dns.google https://cloudflare-dns.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="description" content="ARZA SDN BHD QS CRM — tenders, contract BQ, pricing, procurement and projects.">
 <meta name="theme-color" content="#1f1f8a">
@@ -168,6 +168,7 @@ td.dt{white-space:nowrap;font-size:13px}
 .st-Pricing{background:var(--warnbg);color:var(--warn)}
 .st-Submitted{background:var(--infobg);color:var(--info)}
 .st-Pending{background:#f4ebff;color:#6941c6}
+@media (max-width:640px){.hct th:nth-child(2),.hct td:nth-child(2){display:none}.hct td,.hct th{padding-left:8px;padding-right:6px}}   /* v5.11.0 set-up check */
 [data-theme="dark"] .st-Pending{background:#2e2350;color:#c9b8ff}
 .st-Won{background:var(--okbg);color:var(--ok)}
 .st-Lost{background:var(--badbg);color:var(--bad)}
@@ -661,7 +662,7 @@ table.pft td:first-child{width:56%}
 <footer class="foot">
   <div class="fl"><span class="conn hidden" id="conn"><i></i><span></span></span><span class="fclock" id="fclock"></span></div>
   <div class="fc"><b>QS CRM ARZA SDN BHD</b> — Powered by <a href="https://darkwizlab.com" target="_blank" rel="noopener">Darkwiz Lab</a> 2026</div>
-  <div class="fr"><button id="btnVer" class="ver" title="What's new">v5.10.0</button></div>
+  <div class="fr"><button id="btnVer" class="ver" title="What's new">v5.11.0</button></div>
 </footer>
 
 <div class="modal hidden" id="verModal" role="dialog" aria-label="Change log"><div class="box">
@@ -3811,8 +3812,17 @@ table.pft td:first-child{width:56%}
 (function(){
 'use strict';
 /* ---------- version & user ---------- */
-var APP = { name:'ARZA QS CRM SYSTEM', version:'5.10.0', user:'Gemz' };
+var APP = { name:'ARZA QS CRM SYSTEM', version:'5.11.0', user:'Gemz' };
 var CHANGELOG = [
+  { v:'5.11.0', date:'22 Dec 2026', items:[
+    'ASOR \u203a Capture (new tab): load supplier prices from an Excel or CSV sheet. Every row is checked before saving: missing details, duplicates, units, exchange rate, validity and the change against the ASOR price (over 15% check, over 30% big change). Rows are saved as Logged quotes and new suppliers are added. No ASOR price changes until you adopt it.',
+    'ASOR \u203a Quotes \u203a Match them to resources: quotes without a resource code are listed with their closest ASOR resources, so they can be used for pricing.',
+    'ASOR: overseas prices marked Ex-Works, FOB, CIF or CFR are kept as quotes but no longer count as a best quote, because they are not landed on site.',
+    'ASOR \u203a Load: Replace everything keeps the quotes and suppliers captured in ASOR (numbered C-\u2026 and CS-\u2026).',
+    'RFQ \u203a Suppliers \u203a From ASOR: sends the ASOR suppliers to the review queue, with the usual duplicate and category checks, so they do not have to be typed again.',
+    'Admin Settings \u203a Set-up check (new tab): lists gaps in the data that weaken pricing, claims, reports or access, each with a link to where it is fixed.',
+    'Database: run by the Database workflow after merging (new functions crm_prcapture, crm_prunlinked, crm_prlink, crm_prsups, crm_health; crm_prwhy and crm_primport changed). No Code.gs change.'
+  ]},
   { v:'5.10.0', date:'22 Dec 2026', items:[
     'Audit release. Estimate Engine: loading a blank BQ no longer fails when the BQ is long. Matching against the rate library and the 7,000 SSOR items ran past the database time limit of 8 seconds and the whole load was undone; it is now about 8 times faster and runs 40 lines at a time with a progress count.',
     'Estimate Engine: new Find suggestions button matches every line again with the library and SSOR as they are now. Nothing is priced by it.',
@@ -6252,7 +6262,7 @@ function renderSuppliers(){
     ['With WhatsApp', act.filter(function(s){ return (s.contacts||[]).some(function(c){ return c.whatsapp; }); }).length, 'one-tap follow-up'],
     ['Review queue', D.pending||0, D.pending?'waiting for your decision':'nothing waiting', 'queue']];
   el.innerHTML='<div class="bar"><div><h2>Suppliers</h2><div class="scope">Own supplier database: contacts, categories, sourcing zone and verification. New suppliers from AI discovery come in through the Review queue.</div></div><span style="flex:1"></span>'+
-      '<button class="btn exp" id="spExp" title="Download the suppliers (as filtered) to Excel">Export</button>'+(canWrite('rfq')?'<button class="btn imp" id="spImp" title="Import a discovery file / Gemini directory into the review queue">Import</button><button class="btn pri" id="spNew">+ New supplier</button>':'')+'</div>'+
+      '<button class="btn exp" id="spExp" title="Download the suppliers (as filtered) to Excel">Export</button>'+(canWrite('rfq')?'<button class="btn imp" id="spImp" title="Import a discovery file / Gemini directory into the review queue">Import</button>'+(can('pricing')?'<button class="btn" id="spAsor" title="Send the suppliers of ASOR to the review queue">From ASOR</button>':'')+'<button class="btn pri" id="spNew">+ New supplier</button>':'')+'</div>'+
     kpiRow(kp)+
     '<div class="bar"><input type="search" id="spQ" placeholder="Search name, alias, city, specialty, email, phone…" value="'+esc(f.q)+'">'+
       '<select id="spCat">'+opt(Procure.CATEGORIES.map(function(c){ return [c[0],c[0]+' — '+c[1]]; }),f.cat,'All categories')+'</select>'+
@@ -6267,6 +6277,7 @@ function renderSuppliers(){
   $('spRows').onclick=function(e){ if(e.target.closest('a')) return; var tr=e.target.closest('tr[data-id]'); if(tr) openSupplier(tr.dataset.id); };
   $('spExp').onclick=exportSuppliers;
   if($('spNew')) $('spNew').onclick=function(){ editSupplier(null); };
+  if($('spAsor')) $('spAsor').onclick=supFromAsor;
   if($('spImp')) $('spImp').onclick=function(){ $('rqFile').click(); };
   el.querySelector('.kpis').onclick=function(e){ var k=e.target.closest('[data-go]'); if(k) showView(k.dataset.go); };
   drawSuppliers();
@@ -6583,9 +6594,9 @@ function readDiscovery(file){
     return out;
   });
 }
-function showQueueImport(file){
-  if(!PR.data){ prLoad().then(function(){ showQueueImport(file); }).catch(function(e){ toast(e.message,true); }); return; }
-  readDiscovery(file).then(function(R){
+function showQueueImport(file, ready){   // v5.11.0: ready = rows already read (ASOR suppliers); file is then only a name
+  if(!PR.data){ prLoad().then(function(){ showQueueImport(file, ready); }).catch(function(e){ toast(e.message,true); }); return; }
+  (ready?Promise.resolve(ready):readDiscovery(file)).then(function(R){
     var sups=(PR.data.suppliers||[]).map(Procure.supplierAsRow), base=sups.length;
     var nocat=R.rows.filter(function(x){ return !Procure.categoryCodes(x.data.category).length; }).length;
     var inDb=function(rows){ var all=sups.concat(rows.map(function(x){ return x.data; })), hit={}; Procure.findDuplicates(all).forEach(function(p){ if(p.a<base && p.b>=base) hit[p.b-base]=all[p.a].company_name; }); return hit; };
@@ -6615,6 +6626,16 @@ function showQueueImport(file){
   }).catch(function(e){ toast('Could not read '+file.name+': '+e.message,true); });
 }
 
+/* v5.11.0: the suppliers of the price library go through the same review queue (duplicates, category, look-ups), nothing is approved by itself */
+function supFromAsor(){
+  api('prSups').then(function(L){
+    if(!L.length){ toast('ASOR has no suppliers yet'); return; }
+    showQueueImport({name:'ASOR suppliers'}, {kind:'ASOR suppliers', skipped:0, rows:L.map(function(s){
+      return {row_no:s.id, data:Procure.discoveryRow({company_name:s.name, country:s.country, city:s.location, website:s.website, category:s.specialty, specialty:s.specialty, contact_person:s.contact, email:s.email, phone:s.phone,
+        notes:'ASOR '+s.id, found_by:'ASOR', found_on:today()},{found_on:today()})}; })});
+  }).catch(fail);
+}
+
 /* ----- Company & letterhead, approval addressee, public holidays (admin) ----- */
 /* ---------- Admin Settings (v3.1.3): Team & access · Company & letterhead · RFQ settings · Connections ---------- */
 var ADM={ tab:'team' };
@@ -6637,14 +6658,31 @@ function setsLoad(share){ if(share&&PR.setBusy) return PR.setBusy;   // v5.10.0:
   var p, done=function(){ if(PR.setBusy===p) PR.setBusy=null; }; p=PR.setBusy=api('settings').then(function(st){ PR.set=st; S.driveDb=(st.connections&&st.connections.drive_url)||''; return st; }); p.then(done, done); return p; }
 function renderAdmin(){
   var el=$('vUS'); if(!isAdmin()){ el.innerHTML='<div class="empty">Only the admin can open Admin Settings.</div>'; return; }
-  var tabs=[['team','Team & access'],['company','Company & letterhead'],['rfq','RFQ settings'],['conn','Connections']];
-  el.innerHTML='<div class="bar"><div><h2>Admin Settings</h2><div class="scope">Team accounts, the official letterhead, RFQ settings (FX, holidays, approval addressee) and the connection to Google Drive.</div></div></div>'+
+  var tabs=[['team','Team & access'],['company','Company & letterhead'],['rfq','RFQ settings'],['conn','Connections'],['check','Set-up check']];
+  el.innerHTML='<div class="bar"><div><h2>Admin Settings</h2><div class="scope">Team accounts, the official letterhead, RFQ settings (FX, holidays, approval addressee), the connection to Google Drive and the set-up check.</div></div></div>'+
     '<div class="tabs abtabs" id="admTabs">'+tabs.map(function(t){ return '<a href="#" data-t="'+t[0]+'"'+(ADM.tab===t[0]?' class="on"':'')+'>'+esc(t[1])+'</a>'; }).join('')+'</div><div id="admBody"></div>';
   $('admTabs').onclick=function(e){ var a=e.target.closest('a[data-t]'); if(a){ ADM.tab=a.dataset.t; renderAdmin(); } };
   var b=$('admBody');
   if(ADM.tab==='team') return renderTeam(b);
+  if(ADM.tab==='check') return admCheck(b);
   b.innerHTML='<div class="empty"><span class="spin"></span> Loading…</div>';
   setsLoad().then(function(st){ if(ADM.tab==='company') admCompany(b,st); else if(ADM.tab==='rfq') admRfq(b,st); else admConn(b,st); }).catch(function(e){ prNeedDb(b,e); });
+}
+/* v5.11.0: set-up check - gaps in the data that weaken pricing, claims, reports or access, each with a link to where it is fixed */
+function admCheck(b){
+  b.innerHTML='<div class="empty"><span class="spin"></span> Checking…</div>';
+  api('health').then(function(d){
+    var L=d.checks||[], n=function(l){ return L.filter(function(x){ return x.level===l; }).length; }, W={warn:'To fix',info:'Worth a look',ok:'OK'}, C={warn:'st-Lost',info:'st-Pending',ok:'st-Won'}, O={warn:0,info:1,ok:2};
+    L=L.map(function(x,i){ x.i=i; return x; }).sort(function(p,q){ return O[p.level]-O[q.level]||p.i-q.i; });
+    b.innerHTML='<div class="bar"><div class="scope">Gaps in the data that weaken pricing, claims or reports. Checked '+esc(d.at)+'. Nothing is changed by this page.</div><span style="flex:1"></span><button class="btn" id="hcRef">Check again</button></div>'+
+      kpiRow([['To fix',n('warn'),'affects figures or access'],['Worth a look',n('info'),'when there is time'],['OK',n('ok'),'nothing to do']])+
+      '<div class="tbl"><table class="hct"><thead><tr><th>Status</th><th>Area</th><th>Check</th><th></th></tr></thead><tbody>'+L.map(function(x){ var it=x.items||[];
+        return '<tr style="cursor:default"><td class="nw"><span class="chip '+C[x.level]+'">'+W[x.level]+'</span></td><td class="nw">'+esc(x.area)+'</td><td class="dsc"><b>'+esc(x.title)+(it.length&&x.level!=='ok'?' ('+it.length+')':'')+'</b>'+
+          (x.level==='ok'&&it.length===0&&x.items!==null?'':'<div class="sub2">'+esc(x.detail)+'</div>')+(it.length?'<div class="sub2">'+esc(it.slice(0,30).join(', '))+(it.length>30?' and '+(it.length-30)+' more':'')+'</div>':'')+'</td>'+
+          '<td class="nw">'+(x.level==='ok'?'':'<a href="#" class="btn sm" data-hgo="'+esc(x.go)+'">Open</a>')+'</td></tr>'; }).join('')+'</tbody></table></div>';
+    $('hcRef').onclick=function(){ admCheck(b); };
+    b.querySelectorAll('[data-hgo]').forEach(function(a){ a.onclick=function(e){ e.preventDefault(); notifGo(a.dataset.hgo); }; });
+  }).catch(function(e){ prNeedDb(b,e); });
 }
 function renderTeam(b){
   b.innerHTML='<div class="bar"><div class="scope">Who can sign in to QS CRM and what they can do. Roles: admin — '+ROLE_HELP.admin+' · qs — '+ROLE_HELP.qs+' · viewer — '+ROLE_HELP.viewer+' · pm / site — read only for now.</div><span style="flex:1"></span><button class="btn pri" id="usAdd">+ Add team member</button></div>'+
