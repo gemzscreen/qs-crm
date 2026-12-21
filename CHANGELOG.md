@@ -2,6 +2,16 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.10.0 — 22 Dec 2026
+
+- Audit release. Estimate Engine: loading a blank BQ no longer fails when the BQ is long. Matching against the rate library and the 7,000 SSOR items ran past the database time limit of 8 seconds and the whole load was undone; it is now about 8 times faster and runs 40 lines at a time with a progress count.
+- Estimate Engine: new Find suggestions button matches every line again with the library and SSOR as they are now. Nothing is priced by it.
+- ASOR › Quotes: each quote that cannot be used now says why: no resource code, expired, rejected, non-compliant, no quote date, or priced in another unit.
+- ASOR: a quote in another unit (for example per roll when the resource is per m) no longer counts as a valid quote and cannot be adopted as the price until its unit and price are converted.
+- Faster: signing in makes 10 database calls instead of 19, and the bell takes its project, FM and ASOR alerts in one call instead of eight. If an alert source fails, the bell now says so instead of staying silent.
+- ASOR and Estimate Engine: night theme (same Auto / Day / Night setting as QS CRM), wider pages, and on phones one row of tabs with tables that scroll inside their box.
+- Database: run by the Database workflow after merging (new functions crm_bell, crm_prwhy, crm_prbestall; crm_estmatch, crm_esthints and crm_estload changed; one new index). No Code.gs change.
+
 ## v5.9.0 — 18 Dec 2026
 
 - FM › OCCM tenders › Price this OCCM: Non-SOR items now take their quotes and prices from ASOR (the Rate Library) instead of typing them. In the Quotations panel, + Quotes from ASOR finds the library resource and lists all its quotes; valid ones are ticked, expired or rejected ones are not. Add ticked quotes copies them in with the library quote id.

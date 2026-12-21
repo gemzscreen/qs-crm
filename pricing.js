@@ -160,7 +160,7 @@
     var b = r.best, valid = quotes.filter(function (q) { return q.valid; });
     return '<div class="card2"><h3>Adopt a price</h3><div class="grid">' +
       '<div><label for="adQuote">From a quote</label><select id="adQuote"><option value="">— not from a quote —</option>' +
-        quotes.filter(function (q) { return q.status !== 'Rejected'; }).map(function (q) { return '<option value="' + esc(q.id) + '"' + (b && b.quote_id === q.id ? ' selected' : '') + '>' + esc(q.id + ' ' + q.supplier + ' B$' + money(q.price) + (q.valid ? '' : ' (expired)')) + '</option>'; }).join('') + '</select></div>' +
+        quotes.filter(function (q) { return q.status !== 'Rejected'; }).map(function (q) { return '<option value="' + esc(q.id) + '"' + (b && b.quote_id === q.id ? ' selected' : '') + '>' + esc(q.id + ' ' + q.supplier + ' B$' + money(q.price) + (q.valid ? '' : ' (' + (q.why || 'not valid') + ')')) + '</option>'; }).join('') + '</select></div>' +
       '<div><label for="adPrice">Price B$ / ' + esc(r.unit) + '</label><input id="adPrice" class="p" inputmode="decimal" value="' + esc(b ? b.price : (r.price == null ? '' : r.price)) + '"></div>' +
       '<div><label for="adConf">Confidence</label><select id="adConf">' + ['A', 'B', 'C'].map(function (c) { return '<option' + ((b ? b.conf : 'C') === c ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select></div>' +
       '<div><label for="adDate">Price date</label><input id="adDate" type="date" max="' + today() + '" value="' + esc(today()) + '"></div>' +
@@ -207,7 +207,7 @@
           '<td data-l="Supplier">' + esc(q.supplier) + '</td><td data-l="Item">' + esc(q.item) + (q.data && q.data['Model / spec'] ? '<div class="s">' + esc(String(q.data['Model / spec']).slice(0, 140)) + '</div>' : '') + '</td>' +
           '<td class="r" data-l="Quoted">' + (q.currency && q.currency !== 'BND' ? esc(q.currency) + ' ' + money(q.price_quoted) : '') + '</td><td class="r" data-l="B$ / unit"><b>' + money(q.price) + '</b> / ' + esc(q.unit) + '</td>' +
           '<td data-l="Quote date">' + fdate(q.quote_date) + '</td><td data-l="Valid until">' + vu + '</td>' +
-          '<td data-l="Status">' + esc(q.status) + ' ' + (q.valid ? '<span class="b ok">valid</span>' : '<span class="b grey">not valid</span>') + (q.compliant ? '' : ' <span class="b red">non-compliant</span>') + '</td></tr>';
+          '<td data-l="Status">' + esc(q.status) + ' ' + (q.valid ? '<span class="b ok">valid</span>' : '<span class="b ' + (/^per |no resource/.test(q.why || '') ? 'amb' : 'grey') + '">' + esc(q.why || 'not valid') + '</span>') + '</td></tr>';
       }).join('') + '</tbody></table></div>';
   }
   function bindQuoteRows(list) {
