@@ -69,6 +69,13 @@
     });
     return out;
   }
+  /* v5.16.1: is this the masterlist? '' = yes; 'priced' = a priced BQ / internal pricing / FM OCCM workbook; 'other' = anything else.
+     By tab names only: the masterlist always has Suppliers and ARZA SOR, and a priced workbook also has a Resources tab. */
+  function wrongFile(names) {
+    var n = (names || []).map(norm), has = function (x) { return n.indexOf(x) >= 0; };
+    if (has('suppliers') && has('arza sor')) return '';
+    return n.some(function (x) { return /^(rate analysis|rates|prelims|final summary|b\d+[a-z]?|fmoccm.*)$/.test(x) || /\bpriced\b/.test(x); }) ? 'priced' : 'other';
+  }
   /* the workbook as {sheetName: rows (arrays of cell text)} -> {tabs, headers, warnings, errors, counts} */
   function read(sheets) {
     var warn = [], err = [], tabs = {}, headers = {};
@@ -401,7 +408,7 @@
     return { tender: tenderOf(fileName), kind: kind || 'BQ lines', rows: rows || [], bq: bq, warnings: warn, errors: err };
   }
 
-  var api = { TABS: TABS, read: read, readTab: readTab, sheetsOf: sheetsOf, headerRow: headerRow, age: age, RES_CODE: RES_CODE,
+  var api = { TABS: TABS, read: read, wrongFile: wrongFile, readTab: readTab, sheetsOf: sheetsOf, headerRow: headerRow, age: age, RES_CODE: RES_CODE,
     cellsOf: cellsOf, workbookCells: workbookCells, formula: formula, readBuildups: readBuildups, readOutputs: readOutputs, readLP: readLP,
     readSettings: readSettings, readModel: readModel, readPast: readPast, readBQ: readBQ, readBill: readBill, tenderOf: tenderOf, BU_CODE: BU_CODE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
