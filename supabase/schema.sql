@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.14.1
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.15.0
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -769,6 +769,7 @@ create or replace function public.crm_unit(u text) returns text language sql imm
     when '' then '' when 'm²' then 'm2' when 'sqm' then 'm2' when 'm^2' then 'm2' when 'm³' then 'm3' when 'cum' then 'm3' when 'm^3' then 'm3'
     when 'lm' then 'm' when 'rm' then 'm' when 'mr' then 'm' when 'lin.m' then 'm'
     when 'nos' then 'no' when 'nr' then 'no' when 'each' then 'no' when 'ea' then 'no' when 'pcs' then 'no' when 'pc' then 'no' when 'piece' then 'no' when 'pieces' then 'no' when 'unit' then 'no' when 'units' then 'no'
+    when 'lgt' then 'no' when 'lgth' then 'no' when 'length' then 'no' when 'lengths' then 'no'
     when 'ls' then 'sum' when 'lumpsum' then 'sum' when 'lump' then 'sum'
     when 'kgs' then 'kg' when 'tonne' then 't' when 'ton' then 't' when 'tonnes' then 't'
     else lower(regexp_replace(coalesce(u, ''), '[\s.]', '', 'g')) end
@@ -7973,11 +7974,19 @@ begin
   if t ~ '^-?\d+(\.\d+)?$' then return t::numeric; end if;
   return null;
 end $$;
+/* v5.15.0: a quote line can be part of a package (prices only hold when the whole package is bought: data.Package = its name) or be kept as history
+   only (data."No code" = why). Neither needs a resource code and neither is ever a price reference */
+create or replace function public.crm_prkey(d jsonb, k text) returns text language sql immutable set search_path = public as $$ select btrim(coalesce(d ->> k, '')) $$;
+create or replace function public.crm_prloose(q pricing.quotes) returns boolean language sql stable set search_path = public as $$
+  select btrim(coalesce(q.code, '')) = '' and q.status <> 'Rejected' and crm_prkey(q.data, 'Package') = '' and crm_prkey(q.data, 'No code') = ''
+$$;
 /* v5.10.0: why a quote cannot be used for its resource ('' = it can). A quote per roll / length is never compared with a price per m:
    convert it to the resource's unit first */
 create or replace function public.crm_prwhy(q pricing.quotes) returns text language sql stable set search_path = public as $$
   select case when q.status = 'Rejected' then 'rejected'
     when not coalesce(q.compliant, false) then 'non-compliant'
+    when crm_prkey(q.data, 'Package') <> '' then 'part of a package: ' || crm_prkey(q.data, 'Package')                             -- v5.15.0
+    when btrim(coalesce(q.code, '')) = '' and crm_prkey(q.data, 'No code') <> '' then 'history only: ' || crm_prkey(q.data, 'No code')
     when btrim(coalesce(q.code, '')) = '' then 'no resource code'
     when coalesce(q.price, 0) <= 0 then 'no price'
     when crm_unit(q.unit) <> '' and exists (select 1 from pricing.resources r where r.code = q.code and crm_unit(r.unit) <> '' and crm_unit(r.unit) <> crm_unit(q.unit))
@@ -8081,7 +8090,7 @@ end $$;
    resources/suppliers/quotes/sor/log rows = {key fields..., data:{header: value}}; lp = [[cell, ...], ...]. A second load needs replace = true. */
 create or replace function public.crm_primport(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
 declare me profiles := crm_needs('pricing', 'write'); t jsonb := coalesce(p -> 'tabs', '{}'); bad text; n_r int; n_s int; n_q int; n_o int; n_l int; n_p int;
-  n_b int := 0; n_bl int := 0; n_k int := 0; n_lp int := 0; calc jsonb; chk jsonb;
+  n_b int := 0; n_bl int := 0; n_k int := 0; n_lp int := 0; calc jsonb; chk jsonb; kept jsonb;
 begin
   if jsonb_typeof(t -> 'resources') is distinct from 'array' or jsonb_array_length(t -> 'resources') = 0 then raise exception 'No Resources rows in the file'; end if;
   if exists (select 1 from pricing.resources) and not coalesce((p ->> 'replace')::boolean, false) then
@@ -8098,9 +8107,13 @@ begin
   if found then raise exception 'Supplier ID % is used twice', bad; end if;
   select btrim(x ->> 'code') into bad from jsonb_array_elements(coalesce(t -> 'sor', '[]')) x group by btrim(x ->> 'code') having count(*) > 1 limit 1;
   if found then raise exception 'ARZA SOR code % is used twice', bad; end if;
+  -- v5.15.0: what was sorted here stays: resources added from quotes, and the code / package / history mark of the sheet's quotes
+  select coalesce(jsonb_agg(jsonb_build_object('id', q.id, 'code', q.code, 'data', jsonb_strip_nulls(jsonb_build_object('Package', q.data -> 'Package', 'No code', q.data -> 'No code')))), '[]') into kept
+    from pricing.quotes q where q.id not like 'C-%' and (q.data ?| array['Package', 'No code'] or exists (select 1 from pricing.resources r where r.code = q.code and r.data ? 'Added from quotes'));
 
   -- v5.11.0: quotes and suppliers captured here (C-… / CS-…) are not in the sheet: they stay
-  delete from pricing.resources where true; delete from pricing.suppliers where id not like 'CS-%'; delete from pricing.quotes where id not like 'C-%';
+  delete from pricing.resources r where not (r.data ? 'Added from quotes') or exists (select 1 from jsonb_array_elements(t -> 'resources') x where btrim(x ->> 'code') = r.code);
+  delete from pricing.suppliers where id not like 'CS-%'; delete from pricing.quotes where id not like 'C-%';
   delete from pricing.sor where true; delete from pricing.lp where true;
   -- v5.1.0: build-ups, Outputs, Labour & Plant and the settings come with the same file (an older file without them leaves them empty)
   select x ->> 'code' into bad from jsonb_array_elements(coalesce(t -> 'bu', '[]')) x group by x ->> 'code' having count(*) > 1 limit 1;
@@ -8127,6 +8140,7 @@ begin
     o::int, coalesce(x -> 'data', '{}')
   from jsonb_array_elements(coalesce(t -> 'quotes', '[]')) with ordinality e(x, o) where btrim(coalesce(x ->> 'id', '')) <> '';
   get diagnostics n_q = row_count;
+  update pricing.quotes q set code = case when q.code = '' then k ->> 'code' else q.code end, data = q.data || (k -> 'data') from jsonb_array_elements(kept) k where q.id = k ->> 'id';
   insert into pricing.sor (code, trade, description, unit, net_cost, all_in, ssor_ref, sort, data)
   select btrim(x ->> 'code'), coalesce(x ->> 'trade', ''), coalesce(x ->> 'description', ''), coalesce(x ->> 'unit', ''), crm_prnum(x -> 'net_cost'),
     crm_prnum(x -> 'all_in'), coalesce(x ->> 'ssor_ref', ''), o::int, coalesce(x -> 'data', '{}')
@@ -9580,13 +9594,120 @@ create or replace function public.crm_prmatchall(p_rows jsonb, p_n int default 3
   select t.k, jsonb_agg(jsonb_build_object('code', t.code, 'name', t.name, 'unit', t.unit, 'price', t.price, 'score', t.sc, 'unit_ok', t.uok) order by t.rn)
   from t where t.rn <= least(greatest(p_n, 1), 10) group by t.k
 $$;
+/* v5.15.0: what to do with quotes that have no code. p_rows = [{k, supplier, country, ref, date, item, spec, unit, code}] -> {k: {action, code | name + unit | package, sure, why}}
+   1 package: two or more lines of one quotation from a far supplier (not Brunei, Malaysia or Singapore): the parts are priced as one lot;
+   2 the same item (item, spec and unit as written) already has a code; 3 one close match, same unit, same sizes; 4 otherwise a new resource with the item's own wording.
+   1 and 2 are sure (Capture applies them); 3 and 4 wait for one approval on Sort quotes. */
+create or replace function public.crm_prpropose(p_rows jsonb) returns jsonb language sql stable security definer set search_path = public as $$
+  with x as materialized (select v ->> 'k' k, btrim(coalesce(v ->> 'supplier', '')) sup, btrim(coalesce(v ->> 'ref', '')) ref, v ->> 'date' d, btrim(coalesce(v ->> 'item', '')) item, btrim(coalesce(v ->> 'spec', '')) spec,
+      btrim(coalesce(v ->> 'unit', '')) unit, btrim(coalesce(v ->> 'code', '')) code,
+      lower(regexp_replace(coalesce(v ->> 'supplier', ''), '[^a-zA-Z0-9]', '', 'g')) sk,
+      lower(regexp_replace(coalesce(v ->> 'item', '') || '|' || coalesce(v ->> 'spec', ''), '[^a-zA-Z0-9|./]', '', 'g')) || '|' || crm_unit(v ->> 'unit') ik,
+      btrim(coalesce(nullif(btrim(v ->> 'country'), ''), (select s.country from pricing.suppliers s where lower(regexp_replace(s.name, '[^a-zA-Z0-9]', '', 'g')) = lower(regexp_replace(coalesce(v ->> 'supplier', ''), '[^a-zA-Z0-9]', '', 'g')) order by s.sort limit 1), '')) ctry
+    from jsonb_array_elements(coalesce(p_rows, '[]')) v),
+  g as (select sk, ref, case when ref ~* '^(not in doc.*|n/?a|-)?$' then coalesce(d, '') else '' end d2, count(*) n from x where ctry <> '' and ctry !~* '^(brunei|negara brunei|malaysia|singapore|sarawak|sabah|labuan)' and sk <> '' group by 1, 2, 3 having count(*) > 1),
+  pk as (select x.k, x.sup || case when g.d2 = '' and x.ref <> '' then ' ' || x.ref else coalesce(' ' || x.d, '') end nm from x join g on g.sk = x.sk and g.ref = x.ref and (g.d2 = '' or g.d2 = coalesce(x.d, ''))
+    where x.ctry !~* '^(brunei|negara brunei|malaysia|singapore|sarawak|sabah|labuan)'),
+  old as materialized (select distinct on (o.ik) o.ik, o.code from (select lower(regexp_replace(q.item || '|' || coalesce(q.data ->> 'Model / spec', ''), '[^a-zA-Z0-9|./]', '', 'g')) || '|' || crm_unit(coalesce(q.data ->> 'Quoted unit', q.unit)) ik, q.code, q.quote_date, q.sort
+      from pricing.quotes q where q.code <> '' and q.status <> 'Rejected' and not q.data ? 'Quoted unit' and crm_prkey(q.data, 'Package') = '') o order by o.ik, o.quote_date desc nulls last, o.sort desc),
+  sg as materialized (select m.k, m.suggest -> 0 a, coalesce((m.suggest #>> '{1,score}')::numeric, 0) b
+    from crm_prmatchall((select jsonb_agg(jsonb_build_object('k', x.k, 't', x.item || ' ' || x.spec, 'u', x.unit)) from x where x.code = ''), 2) m),
+  num as (select x.k, (select array_agg(distinct w order by w) from regexp_matches(lower(x.item || ' ' || x.spec), '\d+(?:[./]\d+)*', 'g') r(w0), lateral (select w0[1] w) z) a from x)
+  select coalesce(jsonb_object_agg(x.k, case
+    when pk.k is not null then jsonb_build_object('action', 'package', 'package', pk.nm, 'sure', true, 'why', 'several lines of one overseas quotation')
+    when old.code is not null then jsonb_build_object('action', 'code', 'code', old.code, 'sure', true, 'why', 'same item as before')
+    when (sg.a ->> 'score')::numeric >= 0.7 and (sg.a ->> 'unit_ok')::boolean and (sg.a ->> 'score')::numeric - sg.b >= 0.1
+      and num.a is not distinct from (select array_agg(distinct w0[1] order by w0[1]) from regexp_matches(lower(sg.a ->> 'name'), '\d+(?:[./]\d+)*', 'g') r(w0))
+      then jsonb_build_object('action', 'code', 'code', sg.a ->> 'code', 'sure', false, 'why', round((sg.a ->> 'score')::numeric * 100) || '% of the words match, same unit and sizes')
+    else jsonb_build_object('action', 'new', 'name', left(x.item || case when x.spec <> '' and length(x.spec) <= 60 and strpos(lower(x.item), lower(x.spec)) = 0 then ', ' || x.spec else '' end, 200), 'unit', x.unit, 'sure', false, 'why', 'nothing close enough in ASOR') end), '{}')
+  from x left join pk on pk.k = x.k left join old on old.ik = x.ik left join sg on sg.k = x.k left join num on num.k = x.k where x.code = ''
+$$;
+create or replace function public.crm_practtext(a jsonb) returns text language sql immutable set search_path = public as $$
+  select case a ->> 'action' when 'package' then 'package: ' || (a ->> 'package') || ' (not a price reference)' when 'code' then 'resource ' || (a ->> 'code') || coalesce(': ' || (a ->> 'why'), '')
+    when 'new' then 'new resource: ' || (a ->> 'name') when 'history' then 'history only: ' || (a ->> 'reason') end
+$$;
+/* a first price for resources that have none, from their own quotes (3 or more = median, 2 = higher, 1 = used). Valid quotes give the usual confidence;
+   when all have expired, quotes up to 6 months old are used one grade lower. Never from a package, an overseas basis or another unit */
+create or replace function public.crm_prstart(p_codes text[]) returns int language plpgsql security definer set search_path = public as $$
+declare r pricing.resources; v record; n int := 0; pr numeric; c text; src text;
+begin
+  for r in select * from pricing.resources where code = any (p_codes) and price is null order by sort loop
+    for v in select a.lim, count(*) n, count(distinct lower(btrim(q.supplier))) ns, percentile_cont(0.5) within group (order by q.price)::numeric med, max(q.price) hi, max(q.quote_date) d, string_agg(q.id, ', ' order by q.id) ids
+      from (values (1, ''), (2, 'expired')) a(lim, ok) join pricing.quotes q on q.code = r.code and crm_prwhy(q) in ('', a.ok) and q.quote_date between crm_today() - 182 and crm_today() group by a.lim order by a.lim loop
+      pr := round(case when v.n >= 3 then v.med else v.hi end, 2); if pr <= 0 then continue; end if;
+      c := case when v.lim = 1 then case when v.ns >= 3 then 'A' else 'B' end else case when v.ns >= 3 then 'B' else 'C' end end;  -- the grade counts suppliers, not lines
+      src := case when v.n >= 3 then 'median of ' || v.n || ' quotes' when v.n = 2 then 'higher of 2 quotes' else '1 quote' end || case when v.lim = 2 then ' (expired)' else '' end || ': ' || v.ids;
+      update pricing.resources set price = pr, conf = c, price_date = v.d, source = src, updated_at = now(), updated_by = crm_prme() where code = r.code;
+      perform crm_prlog(r.code, r.name, r.unit, null, pr, src, '', 'Conf. ' || c || ' · first price');
+      n := n + 1; exit;
+    end loop;
+  end loop;
+  return n;
+end $$;
+/* sort quotes: rows = [{id, action: code | new | package | history | clear, code, name, unit, grp, package, reason, per}]. new = the resource with that name and unit is made once
+   (next free M number, no price). per = the quote is a price for that many units (a job of 4 manholes): price and unit are converted, the quoted figures are kept. start = first prices too. */
+create or replace function public.crm_prsortdo(p_rows jsonb, p_start boolean default false) returns jsonb language plpgsql security definer set search_path = public as $$
+declare x jsonb; q pricing.quotes; r pricing.resources; a text; v text; u text; k numeric; made text[] := '{}'; nc int := 0; nn int := 0; np int := 0; nh int := 0; nx int := 0; mis int := 0; st int := 0; pre text;
+begin
+  perform pg_advisory_xact_lock(hashtext('crm_prsort'));
+  for x in select * from jsonb_array_elements(p_rows) loop
+    select * into q from pricing.quotes where id = x ->> 'id' for update; if not found then raise exception 'Quote % not found', coalesce(x ->> 'id', '?'); end if;
+    a := coalesce(x ->> 'action', ''); r := null;
+    if q.status = 'Adopted' and not (a = 'code' and upper(btrim(coalesce(x ->> 'code', ''))) = upper(q.code)) then raise exception 'Quote % was adopted for %: it cannot change', q.id, q.code; end if;
+    if a = 'package' then
+      v := btrim(coalesce(x ->> 'package', '')); if v = '' then raise exception 'Quote %: give the package a name', q.id; end if;
+      update pricing.quotes set code = '', data = data - 'No code' || jsonb_build_object('Package', v), updated_at = now() where id = q.id; np := np + 1;
+    elsif a = 'history' then
+      v := btrim(coalesce(x ->> 'reason', '')); if v = '' then v := 'not a tender item'; end if;
+      update pricing.quotes set code = '', data = data - 'Package' || jsonb_build_object('No code', v), updated_at = now() where id = q.id; nh := nh + 1;
+    elsif a = 'clear' then
+      update pricing.quotes set code = '', data = data - 'Package' - 'No code', updated_at = now() where id = q.id; v := 'to sort again'; nx := nx + 1;
+    elsif a in ('code', 'new') then
+      if a = 'code' then
+        select * into r from pricing.resources where upper(code) = upper(btrim(coalesce(x ->> 'code', ''))); if not found then raise exception 'Resource % not found', coalesce(x ->> 'code', '(blank)'); end if;
+        nc := nc + 1;
+      else
+        v := btrim(regexp_replace(coalesce(x ->> 'name', ''), '\s+', ' ', 'g')); u := btrim(coalesce(nullif(btrim(x ->> 'unit'), ''), q.unit));
+        if v = '' or u = '' then raise exception 'Quote %: a new resource needs a description and a unit', q.id; end if;
+        select * into r from pricing.resources z where lower(regexp_replace(z.name, '[^a-zA-Z0-9./]', '', 'g')) = lower(regexp_replace(v, '[^a-zA-Z0-9./]', '', 'g')) and crm_unit(z.unit) = crm_unit(u) order by z.sort limit 1;
+        if r.code is null then
+          pre := case when coalesce(x ->> 'grp', '') ~* '^SERVICE' then 'S' else 'M' end;
+          insert into pricing.resources (code, grp, name, unit, conf, sort, data, updated_by)
+          values (pre || (greatest(coalesce((select max(substring(code from '^' || pre || '(\d{1,5})$')::int) from pricing.resources), 0), coalesce((select max(substring(code from '^' || pre || '(\d{1,5})$')::int) from pricing.bu), 0)) + 1)::text,
+            coalesce(nullif(btrim(x ->> 'grp'), ''), (select z.grp from pricing.resources z where z.code like pre || '%' order by z.sort limit 1), ''), v, u, 'C', coalesce((select max(sort) from pricing.resources), 0) + 1,
+            jsonb_build_object('Added from quotes', to_char(crm_today(), 'YYYY-MM-DD')), crm_prme()) returning * into r;
+          perform crm_prlog(r.code, r.name, r.unit, null, null, 'new resource', '', 'from quote ' || q.id || ', no price yet'); made := made || r.code;
+        end if;
+        nn := nn + 1;
+      end if;
+      k := crm_prnum(x -> 'per'); if k is not null and k <= 0 then raise exception 'Quote %: "per" must be above 0', q.id; end if;
+      if k is not null and not q.data ? 'Quoted unit' then
+        update pricing.quotes set price_quoted = round(price_quoted / k, 4), price = round(price / k, 4), unit = r.unit, data = data || jsonb_build_object('Quoted price', coalesce(price_quoted, price), 'Quoted unit', q.unit, 'Quoted for', k || ' ' || r.unit) where id = q.id;
+      end if;
+      update pricing.quotes set code = r.code, data = data - 'Package' - 'No code', updated_at = now() where id = q.id returning * into q; v := r.code;
+      if crm_prwhy(q) like 'per %' then mis := mis + 1; end if;
+    else raise exception 'Quote %: unknown action %', q.id, coalesce(nullif(a, ''), '(blank)');
+    end if;
+    perform crm_log('pricing', null, 'Quote ' || q.id || ' ' || q.supplier || ': ' || q.item || case a when 'package' then ' in package ' || v when 'history' then ' kept as history: ' || v when 'clear' then ' to sort again' else ' matched to ' || v end);
+  end loop;
+  if p_start then st := crm_prstart(made); end if;
+  return jsonb_build_object('coded', nc, 'new_lines', nn, 'new_resources', to_jsonb(made), 'package', np, 'history', nh, 'cleared', nx, 'unit_differs', mis, 'started', st);
+end $$;
+create or replace function public.crm_prsort(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+begin
+  perform crm_needs('pricing', 'write');
+  if jsonb_typeof(p -> 'rows') is distinct from 'array' or jsonb_array_length(p -> 'rows') = 0 then raise exception 'Nothing to save'; end if;
+  if jsonb_array_length(p -> 'rows') > 500 then raise exception 'Too many quotes at once (500 max)'; end if;
+  return crm_out(crm_prsortdo(p -> 'rows', coalesce((p ->> 'start')::boolean, false)));
+end $$;
 /* supplier quotes from a document: p = {rows: [{supplier, country, contact, email, phone, code, item, spec, unit, currency, price, fx, quote_date, valid_until, basis,
-   ref, link, notes}], file, save}. Without save: every row comes back checked (status ok | duplicate | error, notes, suggested resources, change against the ASOR price).
+   ref, link, notes, new_res, package, no_code}], file, save, start}. Without save: every row comes back checked (status ok | duplicate | error, notes, suggested resources, change against the ASOR price).
    With save: ok rows become quotes (Logged) and unknown suppliers are added. A price is never adopted here: QS does that on the resource. */
 create or replace function public.crm_prcapture(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
 declare me profiles := crm_needs('pricing', 'write'); do_save boolean := coalesce((p ->> 'save')::boolean, false); x jsonb; i int := 0; out jsonb := '[]'; r pricing.resources; s pricing.suppliers;
   v_sup text; v_code text; v_item text; v_unit text; v_cur text; pq numeric; v_fx numeric; pr numeric; d date; vu date; st text; note text[]; dup text;
   v_id text; n_ok int := 0; n_dup int := 0; n_err int := 0; n_sup int := 0; fxs jsonb := coalesce((select value from settings where key = 'fx'), '{}'); newsup text[] := '{}'; seen text[] := '{}'; k text; chg numeric; find jsonb := '[]'; nq int; sq numeric;
+  sorted jsonb := '[]'; prop jsonb := '{}'; v_new text; v_pack text; v_none text; act jsonb; n_auto int := 0; res jsonb;
 begin
   if jsonb_typeof(p -> 'rows') is distinct from 'array' or jsonb_array_length(p -> 'rows') = 0 then raise exception 'No price rows found'; end if;
   if jsonb_array_length(p -> 'rows') > 500 then raise exception 'Too many rows at once (500 max)'; end if;
@@ -9594,12 +9715,16 @@ begin
     perform pg_advisory_xact_lock(hashtext('crm_prcapture'));
     select coalesce(max(substring(id from '^C-(\d+)$')::int), 0), coalesce(max(sort), 0) into nq, sq from pricing.quotes;
   end if;
+  -- v5.15.0: what each row without a code could be (package, code used before for the same item, close match, new resource)
+  prop := crm_prpropose((select jsonb_agg(jsonb_build_object('k', y.n::text, 'supplier', y.v ->> 'supplier', 'country', y.v ->> 'country', 'ref', y.v ->> 'ref', 'date', crm_prdate(y.v ->> 'quote_date'), 'item', y.v ->> 'item',
+    'spec', y.v ->> 'spec', 'unit', y.v ->> 'unit', 'code', y.v ->> 'code')) from jsonb_array_elements(p -> 'rows') with ordinality y(v, n)));
   for x in select * from jsonb_array_elements(p -> 'rows') loop
-    i := i + 1; st := 'ok'; note := '{}'; dup := null; chg := null; v_id := null; r := null; s := null;
+    act := null; i := i + 1; st := 'ok'; note := '{}'; dup := null; chg := null; v_id := null; r := null; s := null;
     v_sup := btrim(regexp_replace(coalesce(x ->> 'supplier', ''), '\s+', ' ', 'g')); v_code := upper(btrim(coalesce(x ->> 'code', ''))); v_item := btrim(coalesce(x ->> 'item', ''));
     v_unit := btrim(coalesce(x ->> 'unit', '')); v_cur := upper(btrim(coalesce(nullif(btrim(x ->> 'currency'), ''), 'BND')));
     v_cur := case when v_cur in ('B$', 'BND', 'BN$') then 'BND' when v_cur in ('S$', 'SGD') then 'SGD' when v_cur in ('RM', 'MYR') then 'MYR' when v_cur in ('US$', 'USD') then 'USD' when v_cur in ('RMB', 'CNY') then 'CNY' else v_cur end;
     pq := crm_prnum(x -> 'price'); d := crm_prdate(x ->> 'quote_date'); vu := crm_prdate(x ->> 'valid_until'); v_fx := crm_prnum(x -> 'fx');
+    v_new := btrim(coalesce(x ->> 'new_res', '')); v_pack := btrim(coalesce(x ->> 'package', '')); v_none := btrim(coalesce(x ->> 'no_code', ''));
     if v_sup = '' then st := 'error'; note := note || 'no supplier name'::text; end if;
     if v_item = '' then st := 'error'; note := note || 'no item description'::text; end if;
     if v_unit = '' then st := 'error'; note := note || 'no unit'::text; end if;
@@ -9627,10 +9752,10 @@ begin
       if k = any (seen) then st := 'duplicate'; note := note || 'same row twice in this file'::text;
       else
         seen := seen || k;
-        select q1.id into dup from pricing.quotes q1 where q1.quote_date = d and coalesce(q1.price_quoted, q1.price) = pq and lower(regexp_replace(q1.supplier, '[^a-zA-Z0-9]', '', 'g')) = lower(regexp_replace(v_sup, '[^a-zA-Z0-9]', '', 'g'))
+        select q1.id into dup from pricing.quotes q1 where q1.quote_date = d and coalesce(crm_prnum(q1.data -> 'Quoted price'), q1.price_quoted, q1.price) = pq and lower(regexp_replace(q1.supplier, '[^a-zA-Z0-9]', '', 'g')) = lower(regexp_replace(v_sup, '[^a-zA-Z0-9]', '', 'g'))
           and lower(regexp_replace(q1.item, '[^a-zA-Z0-9]', '', 'g')) = lower(regexp_replace(v_item, '[^a-zA-Z0-9]', '', 'g'))
           and lower(regexp_replace(coalesce(q1.data ->> 'Model / spec', ''), '[^a-zA-Z0-9]', '', 'g')) = lower(regexp_replace(coalesce(x ->> 'spec', ''), '[^a-zA-Z0-9]', '', 'g'))
-          and crm_unit(q1.unit) = crm_unit(v_unit) limit 1;
+          and crm_unit(coalesce(q1.data ->> 'Quoted unit', q1.unit)) = crm_unit(v_unit) limit 1;
         if dup is not null then st := 'duplicate'; note := note || ('already captured as ' || dup); end if;
       end if;
     end if;
@@ -9644,7 +9769,11 @@ begin
       if coalesce(vu, d + 30) < crm_today() then note := note || 'already expired: kept as price history'::text; end if;
       if vu is null then note := note || 'no validity given: 30 days from the quote date'::text; end if;
       if coalesce(x ->> 'basis', '') ~* '^\s*(ex[- ]?works?|exw|fob|cif|cfr|c&f)\M' then note := note || (btrim(x ->> 'basis') || ' price: not landed on site, so it is not used as a best quote'); end if;
-      if v_code = '' then note := note || 'no resource code: kept, but not used for pricing until matched'::text; end if;
+      act := case when v_pack <> '' then jsonb_build_object('action', 'package', 'package', v_pack, 'by', 'sheet') when v_code <> '' then null
+        when v_none <> '' then jsonb_build_object('action', 'history', 'reason', v_none, 'by', 'sheet') when v_new <> '' then jsonb_build_object('action', 'new', 'name', v_new, 'by', 'sheet')
+        when prop #>> array[i::text, 'sure'] = 'true' then prop -> i::text end;
+      if act is not null then note := note || crm_practtext(act); n_auto := n_auto + 1;
+      elsif v_code = '' then note := note || 'no resource code: goes to Sort quotes with a proposal'::text; end if;
       if s.id is null and not lower(v_sup) = any (newsup) then newsup := newsup || lower(v_sup); note := note || 'new supplier'::text; n_sup := n_sup + 1; end if;
     end if;
     if st = 'ok' and do_save then
@@ -9659,29 +9788,35 @@ begin
         jsonb_strip_nulls(jsonb_build_object('Model / spec', nullif(btrim(coalesce(x ->> 'spec', '')), ''), 'Price basis', nullif(btrim(coalesce(x ->> 'basis', '')), ''), 'Doc ref no.', nullif(btrim(coalesce(x ->> 'ref', '')), ''),
           'Source file / link', coalesce(nullif(btrim(coalesce(x ->> 'link', '')), ''), nullif(btrim(coalesce(p ->> 'file', '')), '')), 'Notes', nullif(btrim(coalesce(x ->> 'notes', '')), ''),
           'Captured on', to_char(crm_today(), 'YYYY-MM-DD'), 'Captured by', crm_prme(), 'Price at capture', r.price)));
+      if act is not null then sorted := sorted || (act || jsonb_build_object('id', v_id)); end if;
     end if;
     if st = 'ok' then n_ok := n_ok + 1; elsif st = 'duplicate' then n_dup := n_dup + 1; else n_err := n_err + 1; end if;
     out := out || jsonb_build_object('row', i, 'status', st, 'notes', to_jsonb(note), 'supplier_id', s.id, 'supplier', coalesce(s.name, v_sup), 'code', v_code, 'res', r.name, 'res_unit', r.unit, 'res_price', r.price, 'price_bnd', pr,
-      'change', chg, 'quote_id', v_id, 'suggest', null);
+      'change', chg, 'quote_id', v_id, 'suggest', null, 'act', act, 'act_text', crm_practtext(coalesce(act, case when v_code = '' then prop -> i::text end)));
     if v_code = '' and v_item <> '' and not do_save then find := find || jsonb_build_object('k', i, 't', v_item || ' ' || coalesce(x ->> 'spec', ''), 'u', v_unit); end if;
   end loop;
   if find <> '[]' then   -- closest resources for the rows without a code, all together
     select jsonb_agg(case when f.k is null then o.v else o.v || jsonb_build_object('suggest', coalesce(m.suggest, '[]')) end order by o.n) into out
       from jsonb_array_elements(out) with ordinality o(v, n) left join (select y ->> 'k' k from jsonb_array_elements(find) y) f on f.k = o.v ->> 'row' left join crm_prmatchall(find, 3) m on m.k = f.k;
   end if;
+  if sorted <> '[]' then res := crm_prsortdo(sorted, coalesce((p ->> 'start')::boolean, false)); end if;
   if do_save and n_ok > 0 then
     perform crm_log('pricing', null, 'Price capture: ' || n_ok || ' quote(s) saved' || case when n_sup > 0 then ', ' || n_sup || ' new supplier(s)' else '' end || case when n_dup > 0 then ', ' || n_dup || ' duplicate(s) skipped' else '' end
       || case when n_err > 0 then ', ' || n_err || ' row(s) with errors left out' else '' end || coalesce(' from ' || nullif(btrim(p ->> 'file'), ''), ''));
   end if;
-  return crm_out(jsonb_build_object('saved', do_save, 'ok', n_ok, 'duplicates', n_dup, 'errors', n_err, 'new_suppliers', n_sup, 'rows', out));
+  return crm_out(jsonb_build_object('saved', do_save, 'ok', n_ok, 'duplicates', n_dup, 'errors', n_err, 'new_suppliers', n_sup, 'sorted', n_auto, 'sort', res, 'rows', out));
 end $$;
-/* quotes without a resource code, each with its closest resources */
+/* quotes still to sort, each with its closest resources and a proposal (v5.15.0) */
 create or replace function public.crm_prunlinked(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare rows jsonb; sug jsonb; prop jsonb;
 begin
   perform crm_needs('pricing', 'read');
-  return coalesce((with q as materialized (select z from pricing.quotes z where btrim(z.code) = '' and z.status <> 'Rejected'),
-      m as materialized (select * from crm_prmatchall((select coalesce(jsonb_agg(jsonb_build_object('k', (z).id, 't', (z).item || ' ' || coalesce((z).data ->> 'Model / spec', ''), 'u', (z).unit)), '[]') from q), 3))
-    select jsonb_agg(crm_prqj(q.z) || jsonb_build_object('suggest', coalesce(m.suggest, '[]')) order by (q.z).sort, (q.z).id) from q left join m on m.k = (q.z).id), '[]');
+  select jsonb_agg(jsonb_build_object('k', q.id, 'supplier', q.supplier, 'country', s.country, 'ref', q.data ->> 'Doc ref no.', 'date', q.quote_date, 'item', q.item, 'spec', q.data ->> 'Model / spec', 'unit', q.unit))
+    into rows from pricing.quotes q left join pricing.suppliers s on s.id = q.supplier_id where crm_prloose(q);
+  if rows is null then return '[]'; end if;
+  prop := crm_prpropose(rows);
+  select coalesce(jsonb_object_agg(m.k, m.suggest), '{}') into sug from crm_prmatchall((select jsonb_agg(jsonb_build_object('k', y ->> 'k', 't', (y ->> 'item') || ' ' || coalesce(y ->> 'spec', ''), 'u', y ->> 'unit')) from jsonb_array_elements(rows) y), 3) m;
+  return (select jsonb_agg(crm_prqj(q) || jsonb_build_object('suggest', coalesce(sug -> q.id, '[]'), 'propose', prop -> q.id) order by q.sort, q.id) from pricing.quotes q where crm_prloose(q));
 end $$;
 /* give quotes their resource: p = {links: [{id, code}]} ('' takes the code off). Prices do not change */
 create or replace function public.crm_prlink(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
@@ -9693,7 +9828,7 @@ begin
     if c <> '' then select code into c from pricing.resources where upper(code) = upper(c); if not found then raise exception 'Resource % not found', x ->> 'code'; end if; end if;
     select * into q from pricing.quotes where id = x ->> 'id'; if not found then raise exception 'Quote % not found', coalesce(x ->> 'id', '?'); end if;
     if q.status = 'Adopted' and q.code <> c then raise exception 'Quote % was adopted for %: its resource cannot change', q.id, q.code; end if;
-    update pricing.quotes set code = c, updated_at = now() where id = q.id returning * into q;
+    update pricing.quotes set code = c, data = case when c = '' then data else data - 'Package' - 'No code' end, updated_at = now() where id = q.id returning * into q;
     n := n + 1; if crm_prwhy(q) like 'per %' then mis := mis + 1; end if;
     perform crm_log('pricing', null, 'Quote ' || q.id || ' ' || q.supplier || ': ' || q.item || ' matched to ' || coalesce(nullif(c, ''), 'no resource'));
   end loop;
@@ -9723,8 +9858,8 @@ begin
   -- ASOR
   select count(*), count(*) filter (where crm_prvalid(q)) into n, m from pricing.quotes q;
   out := out || jsonb_build_object('area', 'ASOR', 'level', case when m > 0 or n = 0 then 'ok' else 'warn' end, 'title', 'Valid supplier quotes', 'items', null, 'go', 'pricing:quo', 'detail', m || ' of ' || n || ' quotes can be used now. Without valid quotes, OCCM Non-SOR items and the Refresh list have nothing to offer.');
-  select count(*) into n from pricing.quotes where btrim(code) = '' and status <> 'Rejected';
-  out := out || jsonb_build_object('area', 'ASOR', 'level', case when n = 0 then 'ok' else 'warn' end, 'title', 'Quotes without a resource code', 'items', null, 'go', 'pricing:match', 'detail', case when n = 0 then 'Every quote belongs to a resource.' else n || ' quotes are not used for pricing. Match them to resources.' end);
+  select count(*) into n from pricing.quotes q where crm_prloose(q);
+  out := out || jsonb_build_object('area', 'ASOR', 'level', case when n = 0 then 'ok' else 'warn' end, 'title', 'Quotes still to sort', 'items', null, 'go', 'pricing:match', 'detail', case when n = 0 then 'Every quote has a resource, belongs to a package or is kept as history.' else n || ' quotes are not used for pricing. Open Sort quotes: every line has a proposal, approve them together.' end);
   select count(*), count(*) filter (where conf = 'C' or crm_prage(price_date) = 'red') into n, m from pricing.resources where price is not null;
   out := out || jsonb_build_object('area', 'ASOR', 'level', case when n = 0 or m * 2 > n then 'warn' else 'ok' end, 'title', 'Resources at low confidence (C) or over 12 months old', 'items', null, 'go', 'pricing:top', 'detail', m || ' of ' || n || '. Start with the Refresh list: the items that carry most of the tender value.');
   select array_agg(code order by code) into a from pricing.bu where err <> '';
@@ -9755,11 +9890,11 @@ end $$;
 do $$
 declare f record;
 begin
-  for f in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = 'crm_prmatchall' loop
+  for f in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ('crm_prmatchall', 'crm_prpropose', 'crm_practtext', 'crm_prstart', 'crm_prsortdo', 'crm_prkey', 'crm_prloose') loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
   end loop;
   for f in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where n.nspname = 'public' and p.proname in ('crm_prcapture', 'crm_prunlinked', 'crm_prlink', 'crm_prsups', 'crm_health') loop
+           where n.nspname = 'public' and p.proname in ('crm_prcapture', 'crm_prunlinked', 'crm_prlink', 'crm_prsort', 'crm_prsups', 'crm_health') loop
     execute format('revoke all on function %s from public, anon', f.sig);
     execute format('grant execute on function %s to authenticated', f.sig);
   end loop;

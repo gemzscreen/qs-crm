@@ -65,6 +65,40 @@ begin;
 select public.crm_primport('{"replace":true,"tabs":{"resources":[{"code":"M1","name":"x","unit":"m"}],"quotes":[{"id":"Q-1","item":"a"}],"suppliers":[{"id":"SUP-1","name":"b"}]}}') is not null as x \gset
 select pg_temp.ok((select count(*) from pricing.quotes where id like 'C-%') = 4 and (select count(*) from pricing.quotes) = 5 and (select count(*) from pricing.suppliers) = 3, 'Replace everything keeps captured quotes and suppliers');
 rollback;
+-- v5.15.0: sort quotes: package, same item as before, new resource, history only, first price
+begin;
+reset role;
+select pg_temp.as_user(2);
+create temp table so as select public.crm_prcapture(jsonb_build_object('save', true, 'file', 'sort.xlsx', 'rows', jsonb_build_array(
+  jsonb_build_object('supplier', 'Far Prefab Sample', 'country', 'China', 'item', 'Site cabin', 'unit', 'nos', 'price', 4000, 'ref', 'PI-1', 'quote_date', public.crm_today()::text),
+  jsonb_build_object('supplier', 'Far Prefab Sample', 'country', 'China', 'item', 'Door for cabin', 'unit', 'nos', 'price', 300, 'ref', 'PI-1', 'quote_date', public.crm_today()::text),
+  jsonb_build_object('supplier', 'Far Single Sample', 'country', 'China', 'item', 'One pump 7kW', 'unit', 'nos', 'price', 900, 'ref', 'S-9', 'quote_date', public.crm_today()::text),
+  jsonb_build_object('supplier', 'Near Sample', 'country', 'Malaysia', 'item', 'Tie A', 'unit', 'pc', 'price', 1, 'ref', 'N-1', 'quote_date', public.crm_today()::text),
+  jsonb_build_object('supplier', 'Near Sample', 'country', 'Malaysia', 'item', 'Tie B', 'unit', 'pc', 'price', 2, 'ref', 'N-1', 'quote_date', public.crm_today()::text),
+  jsonb_build_object('supplier', 'Third Sample', 'item', 'Cable per metre', 'unit', 'm', 'price', 2.4, 'quote_date', public.crm_today()::text),
+  jsonb_build_object('supplier', 'Third Sample', 'item', 'Copper coil 1/4"', 'unit', 'roll', 'price', 36, 'new_res', 'Copper coil 6.35mm', 'quote_date', (public.crm_today() - 60)::text),
+  jsonb_build_object('supplier', 'Third Sample', 'item', 'Copper coil quarter', 'unit', 'roll', 'price', 38, 'new_res', 'Copper  coil 6.35MM', 'quote_date', (public.crm_today() - 50)::text),
+  jsonb_build_object('supplier', 'Third Sample', 'item', 'Spare board', 'unit', 'nos', 'price', 250, 'no_code', 'spare part', 'quote_date', public.crm_today()::text)), 'start', true)) r;
+create function pg_temp.sq(t text) returns pricing.quotes language sql as $$ select * from pricing.quotes where item = t and id like 'C-%' order by sort desc limit 1 $$;
+select pg_temp.ok((pg_temp.sq('Door for cabin')).data ->> 'Package' = 'Far Prefab Sample PI-1' and public.crm_prwhy(pg_temp.sq('Site cabin')) like 'part of a package%', 'lines of one overseas quotation become a package by themselves');
+select pg_temp.ok(public.crm_prloose(pg_temp.sq('One pump 7kW')) and public.crm_prloose(pg_temp.sq('Tie A')), 'one overseas line, or a Malaysian supplier, is not a package');
+select pg_temp.ok((pg_temp.sq('Cable per metre')).code = 'AU1', 'an item coded before gets the same code');
+select pg_temp.ok((select count(*) from pricing.resources where name ilike 'copper%coil 6.35mm') = 1 and (pg_temp.sq('Copper coil 1/4"')).code = (pg_temp.sq('Copper coil quarter')).code, 'two quotes for the same new resource make it once');
+select pg_temp.ok((select price = 38 and conf = 'C' and source like 'higher of 2 quotes (expired)%' and price_date = public.crm_today() - 50 from pricing.resources where name ilike 'copper%coil 6.35mm'), 'first price: higher of 2, one grade lower when expired');
+select pg_temp.ok(public.crm_prwhy(pg_temp.sq('Spare board')) = 'history only: spare part' and (select (r ->> 'sorted')::int = 6 and (r #>> '{sort,started}')::int = 1 from so), 'history only; the save says how many were sorted');
+select pg_temp.ok((select bool_and(x ->> 'item' not in ('Site cabin', 'Spare board') and x #>> '{propose,action}' is not null) from jsonb_array_elements(public.crm_prunlinked('{}')) x), 'Sort quotes lists only what is left, each with a proposal');
+select pg_temp.ok((public.crm_prsort(jsonb_build_object('rows', jsonb_build_array(jsonb_build_object('id', (pg_temp.sq('One pump 7kW')).id, 'action', 'new', 'name', 'Pump 7kW', 'per', 2)))) ->> 'new_lines')::int = 1, 'new resource without a first price');
+select pg_temp.ok((pg_temp.sq('One pump 7kW')).price = 450 and (pg_temp.sq('One pump 7kW')).data ->> 'Quoted price' = '900' and (select price is null from pricing.resources where name = 'Pump 7kW'), 'a price for several units is converted, no first price unless asked');
+select pg_temp.ok((public.crm_prcapture(jsonb_build_object('rows', jsonb_build_array(jsonb_build_object('supplier', 'Far Single Sample', 'country', 'China', 'item', 'One pump 7kW', 'unit', 'nos', 'price', 900, 'quote_date', public.crm_today()::text)))) ->> 'duplicates')::int = 1, 'a converted quote is still found as a duplicate');
+select pg_temp.ok((public.crm_prsort(jsonb_build_object('rows', jsonb_build_array(jsonb_build_object('id', (pg_temp.sq('Site cabin')).id, 'action', 'clear')))) ->> 'cleared')::int = 1, 'cleared');
+select pg_temp.ok(public.crm_prloose(pg_temp.sq('Site cabin')), 'a decision can be taken back');
+select pg_temp.err('select public.crm_prsort(''{"rows":[{"id":"C-00001","action":"code","code":"NOPE"}]}''::jsonb)', 'NOPE not found', 'unknown resource refused on Sort quotes');
+select pg_temp.as_user(3);
+select pg_temp.err('select public.crm_prsort(''{"rows":[{"id":"C-00001","action":"history"}]}''::jsonb)', 'cannot change', 'Management cannot sort quotes');
+select pg_temp.as_user(1);
+select public.crm_primport('{"replace":true,"tabs":{"resources":[{"code":"M1","name":"x","unit":"m"}],"quotes":[{"id":"Q-1","item":"a"}],"suppliers":[]}}') is not null as x \gset
+select pg_temp.ok((select count(*) from pricing.resources where data ? 'Added from quotes') = 2 and (pg_temp.sq('Door for cabin')).data ? 'Package', 'Replace everything keeps the sorted resources and packages');
+rollback;
 -- set-up check
 reset role;
 insert into public.tenders (arza_no, title, status, closing_date) values ('T972', 'Past closing', 'Pricing', now() - interval '3 days');

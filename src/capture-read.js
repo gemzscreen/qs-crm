@@ -1,7 +1,7 @@
 /*
  * QS CRM v5.11.0 — reads supplier prices from a sheet for ASOR › Capture (pricing.html). Input: rows as arrays (from the Excel library).
  * Finds the header row by name, maps the column names (the price-capture template, the masterlist Quotes tab and common supplier wording)
- * and returns {rows: [{supplier, country, contact, email, phone, code, item, spec, unit, currency, price, fx, quote_date, valid_until, basis, ref, link, notes, at}], missing: [...]}.
+ * and returns {rows: [{supplier, country, contact, email, phone, code, item, spec, unit, currency, price, fx, quote_date, valid_until, basis, ref, link, notes, new_res, package, no_code, at}], missing: [...]}.
  * Nothing is guessed: a blank cell stays blank and the database says what is missing.
  */
 (function (root) {
@@ -24,7 +24,10 @@
     ['valid_until', 'Valid until', ['valid until', 'validity', 'valid to', 'expiry']],
     ['ref', 'Doc ref no.', ['doc ref no.', 'doc ref no', 'ref', 'ref no', 'quotation no', 'quote no', 'quotation ref', 'invoice no']],
     ['link', 'Source file / link', ['source file / link', 'source', 'file', 'link']],
-    ['notes', 'Notes', ['notes', 'remarks', 'note']]
+    ['notes', 'Notes', ['notes', 'remarks', 'note']],
+    ['new_res', 'New resource', ['new resource', 'new resource name']],                   // v5.15.0: what the line becomes when ASOR has no code for it
+    ['package', 'Package', ['package', 'package name', 'part of package']],
+    ['no_code', 'History only (why)', ['history only (why)', 'history only', 'no code']]
   ];
   var NEED = ['item', 'unit', 'price'];
   function norm(v) { return String(v == null ? '' : v).toLowerCase().replace(/\s+/g, ' ').replace(/[*:]+$/, '').trim(); }

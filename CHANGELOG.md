@@ -2,6 +2,15 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.15.0 — 22 Dec 2026
+
+- ASOR › Quotes › Sort quotes (was Match them to resources): every quote without a code now comes with a proposal, and one Approve all button settles the whole list. A quote goes to an ASOR resource, a new resource, a package, or is kept as history only.
+- Packages: the lines of one quotation from an overseas supplier (outside Brunei, Malaysia and Singapore) are grouped as one row in Quotes. Their parts are never used as a price reference, a best quote or an OCCM quote. A package can also be set or removed on the quote itself.
+- ASOR › Capture: an item that was coded before gets its code by itself, and overseas packages are grouped on save. The sheet can also say New resource, Package or History only (why).
+- New resources made from quotes can take a first price at the same time (3 or more quotes = median, 2 = higher, 1 = used). It is a tick box, off by default. Prices already in ASOR never change here.
+- ASOR › Load: Replace everything keeps the resources, codes and packages settled on Sort quotes.
+- Database: run by the Database workflow after merging (new crm_prsort; crm_prcapture, crm_prunlinked, crm_prwhy, crm_prlink, crm_primport, crm_health and crm_unit changed). No Code.gs change.
+
 ## v5.14.1 — 22 Dec 2026
 
 - ASOR › Capture: checking a price sheet no longer stops with “canceling statement due to statement timeout”. The closest resources were searched again for every row; they are now found for all rows at once. A full sheet of 500 rows is checked in one go.
