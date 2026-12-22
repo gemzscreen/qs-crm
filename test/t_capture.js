@@ -10,5 +10,7 @@ ok(r.missing.join() === 'Supplier,Quote date', 'supplier wording mapped; missing
 ok(r.rows.length === 2 && r.rows[1].price === '', 'a row without a price is kept so the check can report it');
 r = C.read([['Description', 'UOM', 'Price'], ['Cement', 'bag', 7]], { supplier: 'S2', quote_date: '2026-12-01' });
 ok(!r.missing.length && r.rows[0].supplier === 'S2' && r.rows[0].quote_date === '2026-12-01', 'supplier and date typed on the page fill the blanks');
+r = C.read([['Supplier', 'Quote date', 'Description', 'UOM', 'Price', 'New resource', 'Package', 'History only (why)'], ['S', '2026-12-01', 'Door', 'nos', 7, 'Door leaf', 'P1', 'tool']]);
+ok(r.rows[0].new_res === 'Door leaf' && r.rows[0].package === 'P1' && r.rows[0].no_code === 'tool', 'New resource, Package and History only columns read');
 ok(C.read([['a', 'b'], ['c', 'd']]).rows.length === 0, 'a sheet without the columns gives nothing');
 console.log(`t_capture: ${p} passed, ${f} failed`); process.exit(f ? 1 : 0);
