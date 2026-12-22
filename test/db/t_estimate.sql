@@ -43,6 +43,29 @@ select pg_temp.ok((select count(*) from jsonb_array_elements(public.crm_estsugge
   and (select x ->> 'ref' from jsonb_array_elements(public.crm_estsuggest(jsonb_build_object('arza_no', 'T970', 'id', pg_temp.lid('B1.1.D'), 'q', 'brick'))) x where x ->> 'kind' = 'res' limit 1) = 'M20',
   'suggestions for one line, also for other words typed by the QS');
 
+-- v5.17.0: bulk accept leaves a suggestion in another unit, or a material price on a supply-and-install line, for the QS
+update public.est_lines set unit = 'nos' where arza_no = 'T970' and item_id = 'B1.1.C';
+select public.crm_estaccept('{"arza_no":"T970","kind":"bu","min_score":0.3}') as r \gset
+select pg_temp.ok(pg_temp.ln('B1.1.C') ->> 'ckind' = '' and (:'r'::jsonb ->> 'skipped')::int >= 1, 'a build-up per m2 is not taken for a line per nos');
+select public.crm_estline(jsonb_build_object('arza_no', 'T970', 'id', pg_temp.lid('B1.1.C'), 'ckind', 'bu', 'cref', 'SUB-PG'));
+select pg_temp.ok(pg_temp.ln('B1.1.C') -> 'flags' ? 'unit differs', 'picked by hand: flagged unit differs');
+select public.crm_estline(jsonb_build_object('arza_no', 'T970', 'id', pg_temp.lid('B1.1.C'), 'ckind', ''));
+update public.est_lines set unit = 'sqm' where arza_no = 'T970' and item_id = 'B1.1.C';
+select public.crm_estaccept('{"arza_no":"T970","kind":"res","min_score":0.3}');
+select pg_temp.ok(pg_temp.ln('B1.1.D') ->> 'ckind' = '', 'a material price is not taken in bulk (no labour in it)');
+update public.est_lines set heading = 'PAINTING, supply only' where arza_no = 'T970' and item_id = 'B1.1.D';
+select public.crm_estaccept('{"arza_no":"T970","kind":"res","min_score":0.3}');
+select pg_temp.ok(pg_temp.ln('B1.1.D') ->> 'ckind' = 'res' and not pg_temp.ln('B1.1.D') -> 'flags' ? 'material only', 'supply only line: material price taken, not flagged');
+update public.est_lines set heading = 'PAINTING' where arza_no = 'T970' and item_id = 'B1.1.D';
+select pg_temp.ok(pg_temp.ln('B1.1.D') -> 'flags' ? 'material only', 'material price on an ordinary line: flagged material only');
+select public.crm_estline(jsonb_build_object('arza_no', 'T970', 'id', pg_temp.lid('B1.1.D'), 'ckind', ''));
+select public.crm_estline(jsonb_build_object('arza_no', 'T970', 'id', pg_temp.lid('B1.1.A'), 'ckind', 'net', 'cnet', 1));
+update public.est_lines set unit = 'nos' where arza_no = 'T970' and item_id = 'B1.1.A';
+select public.crm_estaccept('{"arza_no":"T970","ssor":true,"min_score":0.5}') as r \gset
+select pg_temp.ok(pg_temp.ln('B1.1.A') ->> 'skind' = '' and (:'r'::jsonb ->> 'skipped')::int = 1, 'SSOR rule: a rate per another unit is not used');
+update public.est_lines set unit = 'm2' where arza_no = 'T970' and item_id = 'B1.1.A';
+select public.crm_estline(jsonb_build_object('arza_no', 'T970', 'id', pg_temp.lid('B1.1.A'), 'ckind', ''));
+
 -- cost basis and selling rate per line
 select public.crm_estaccept('{"arza_no":"T970","kind":"bu","min_score":0.3}');
 select pg_temp.ok(pg_temp.ln('B1.1.C') ->> 'ckind' = 'bu' and (pg_temp.ln('B1.1.C') ->> 'rate')::numeric = round(7.634 * 1.06 * 1.04, 2)

@@ -99,6 +99,27 @@ select pg_temp.as_user(1);
 select public.crm_primport('{"replace":true,"tabs":{"resources":[{"code":"M1","name":"x","unit":"m"}],"quotes":[{"id":"Q-1","item":"a"}],"suppliers":[]}}') is not null as x \gset
 select pg_temp.ok((select count(*) from pricing.resources where data ? 'Added from quotes') = 2 and (pg_temp.sq('Door for cabin')).data ? 'Package', 'Replace everything keeps the sorted resources and packages');
 rollback;
+-- v5.17.0 price check: latest price per supplier in the last 6 months, expired or not, never overseas, package or old prices
+begin;
+reset role;
+delete from pricing.quotes;
+insert into pricing.resources (code, name, unit, price, conf) values ('CK1', 'Sample pan suite washdown', 'nos', 100, 'C'), ('CK2', 'Sample pan suite washdown R1', 'nos', 60, 'C'), ('CK3', 'Zinc hinge', 'nos', 10, 'C');
+insert into pricing.bu_lines (code, line_no, res, qty) select (select min(code) from pricing.bu), 900 + n, 'CK' || case n when 1 then 1 else 3 end, 1 from generate_series(1, 2) n;
+insert into pricing.quotes (id, code, supplier, item, unit, price, quote_date, compliant, status, data) values
+  ('CK-1', 'CK3', 'One', 'hinge', 'nos', 4, public.crm_today() - 100, true, 'Logged', '{}'), ('CK-2', 'CK3', 'One', 'hinge', 'nos', 6, public.crm_today() - 50, true, 'Logged', '{}'),
+  ('CK-3', 'CK3', 'Two', 'hinge', 'nos', 7, public.crm_today() - 60, true, 'Logged', '{}'), ('CK-4', 'CK3', 'Three', 'hinge', 'nos', 9, public.crm_today() - 300, true, 'Logged', '{}'),
+  ('CK-5', 'CK3', 'Four', 'hinge', 'nos', 1, public.crm_today() - 10, true, 'Logged', '{"Price basis":"FOB"}'), ('CK-6', 'CK3', 'Five', 'hinge', 'nos', 1, public.crm_today() - 10, true, 'Logged', '{"Package":"P"}'),
+  ('CK-7', 'CK2', 'Two', 'pan', 'nos', 60, public.crm_today() - 40, true, 'Logged', '{}');
+select pg_temp.as_user(2);
+create temp table ck as select x from jsonb_array_elements(public.crm_prcheck() -> 'rows') x;
+select pg_temp.ok((select x ->> 'kind' = 'own' and (x ->> 'recent')::numeric = 7 and (x ->> 'n')::int = 2 and (x ->> 'diff')::numeric = -30 from ck where x ->> 'code' = 'CK3'),
+  'same code: One 6 (latest) and Two 7 = higher 7, -30%; old, FOB and package prices left out');
+select pg_temp.ok((select x ->> 'kind' = 'alike' and x ->> 'other' = 'CK2' and (x ->> 'recent')::numeric = 60 and (x ->> 'diff')::numeric = -40 from ck where x ->> 'code' = 'CK1'),
+  'a similar item under another code is listed to be checked');
+select pg_temp.ok((select price from pricing.resources where code = 'CK3') = 10, 'the price check changes no price');
+select pg_temp.as_user(0);
+select pg_temp.err('select public.crm_prcheck()', 'signed in|permission|not allowed', 'the price check needs a sign-in');
+rollback;
 -- set-up check
 reset role;
 insert into public.tenders (arza_no, title, status, closing_date) values ('T972', 'Past closing', 'Pricing', now() - interval '3 days');

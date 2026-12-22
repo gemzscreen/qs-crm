@@ -99,7 +99,7 @@
   }
   function confB(c) { return c ? '<span class="c c' + esc(c) + '" title="Confidence of the cost basis">' + esc(c) + '</span>' : ''; }
   function flagB(l) {
-    var f = (l.flags || []).filter(function (x) { return x !== 'unpriced'; }).map(function (x) { return '<span class="b ' + (x === 'below cost' || x === 'no cost' ? 'red' : 'amb') + '">' + esc(x) + '</span>'; });
+    var f = (l.flags || []).filter(function (x) { return x !== 'unpriced'; }).map(function (x) { return '<span class="b ' + (x === 'below cost' || x === 'no cost' || x === 'unit differs' ? 'red' : 'amb') + '">' + esc(x) + '</span>'; });
     if (/\[SSOR .*below cost\]/.test(l.note || '')) f.push('<span class="b amb" title="' + esc(l.note) + '">SSOR below cost</span>');
     return f.join(' ');
   }
@@ -151,8 +151,8 @@
       (d.ssor_rule ? ' SSOR rule: Conf. C lines take the matched SSOR rate unless it is below our cost.' : '') + '</span></div></div>';
     if (w) html += '<div class="acts" style="margin-bottom:12px"><button class="btn" id="bLoad" type="button">Reload blank BQ…</button>' +
       '<button class="btn" id="bHint" type="button" title="Match every line again with the library and the SSOR as they are now. Nothing is priced by it">Find suggestions</button>' +
-      '<button class="btn" id="bAccBu" type="button" title="Unpriced lines take their best ARZA SOR build-up when the match is 60% or more">Accept build-up matches</button>' +
-      '<button class="btn" id="bAccRes" type="button" title="Unpriced lines take their best library resource when the match is 60% or more">Accept resource matches</button>' +
+      '<button class="btn" id="bAccBu" type="button" title="Unpriced lines take their best ARZA SOR build-up when the match is 60% or more and the unit is the same">Accept build-up matches</button>' +
+      '<button class="btn" id="bAccRes" type="button" title="Unpriced lines take their best library resource when the match is 60% or more and the unit is the same. Material prices have no labour, so they are only taken for lines that say supply only">Accept resource matches</button>' +
       (d.ssor_rule ? '<button class="btn" id="bSsor" type="button" title="Conf. C lines take the matched SSOR rate (60%+ match), never below our cost">Apply SSOR rule</button>' : '') +
       '<span style="flex:1"></span><button class="btn" id="bXl" type="button">Priced BQ (Excel)</button><button class="btn pri" id="bSend" type="button">Send to tendered BQ…</button></div>';
     if (!w) html += '<div class="acts" style="margin-bottom:12px"><button class="btn" id="bXl" type="button">Priced BQ (Excel)</button></div>';
@@ -275,8 +275,8 @@
   }
   function accept(p, what) {
     act('crm_estaccept', p, function (r) {
-      return p.ssor ? 'SSOR rule: ' + r.applied + ' line(s) at SSOR' + (r.below_cost ? ', ' + r.below_cost + ' kept (SSOR below our cost)' : '')
-        : r.applied + ' line(s) priced from the suggested ' + what;
+      return p.ssor ? 'SSOR rule: ' + r.applied + ' line(s) at SSOR' + (r.below_cost ? ', ' + r.below_cost + ' kept (SSOR below our cost)' : '') + (r.skipped ? ', ' + r.skipped + ' left (unit differs)' : '')
+        : r.applied + ' line(s) priced from the suggested ' + what + (r.skipped ? ', ' + r.skipped + ' left for you (unit differs or material only)' : '');
     });
   }
 
