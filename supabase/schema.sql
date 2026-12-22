@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.16.0
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.17.0
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -8925,6 +8925,45 @@ begin
 end $$;
 
 /* top-N resources by what they cost across the past build-ups, with their library price, age, Conf. and best valid quote. p = {n (default 50)} */
+/* v5.17.0 price check: the library prices the build-ups use against what suppliers quoted or were paid in the last 6 months.
+   A quote is only "valid" for 30 days when it states no validity, so a captured purchase would otherwise stop showing after a month.
+   Counted: the latest price of each supplier, landed, compliant, same unit, not part of a package. 3+ suppliers = median, 2 = higher, 1 = that price.
+   kind own = quotes under the same code; alike = quotes under another code whose name looks the same (to be checked by the QS: it may be another size or grade).
+   Prices are never changed here: the QS adopts them. */
+create or replace function public.crm_prcheck(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public set jit = off as $$
+declare me profiles := crm_needs('pricing', 'read'); out jsonb; n_used int; n_own int;
+begin
+  with q as materialized (
+    select distinct on (x.code, lower(btrim(x.supplier))) x.code, x.supplier, x.price, x.quote_date from pricing.quotes x
+    where btrim(coalesce(x.code, '')) <> '' and x.quote_date between (crm_today() - interval '6 months')::date and crm_today() and crm_prwhy(x) in ('', 'expired')
+    order by x.code, lower(btrim(x.supplier)), x.quote_date desc, x.sort desc),
+  rc as materialized (
+    select q.code, count(*) n, max(q.quote_date) last_date, string_agg(q.supplier || ' ' || crm_m(q.price), ', ' order by q.quote_date desc, q.supplier) who,
+      round((case when count(*) >= 3 then percentile_cont(0.5) within group (order by q.price) else max(q.price) end)::numeric, 2) price
+    from q group by q.code),
+  u as materialized (
+    select r.code, r.name, r.unit, r.price, r.conf, r.price_date, crm_estwords(r.name) w, crm_estunit(r.unit) eu, b.n used_in
+    from pricing.resources r join (select res, count(distinct code) n from pricing.bu_lines group by res) b on b.res = r.code where r.price > 0),
+  f as materialized (select r.code, r.name, crm_estwords(r.name) w, crm_estunit(r.unit) eu from rc join pricing.resources r on r.code = rc.code),
+  al as (
+    select * from (
+      select u.code, f.code other, f.name other_name, round(2.0 * c.n / (cardinality(u.w) + cardinality(f.w)), 2) score,
+        row_number() over (partition by u.code order by 2.0 * c.n / (cardinality(u.w) + cardinality(f.w)) desc, f.code) rn
+      from u join f on f.eu = u.eu and f.code <> u.code cross join lateral (select count(*) n from unnest(u.w) x where x = any (f.w)) c
+      where c.n > 0 and not exists (select 1 from rc where rc.code = u.code)) z
+    where rn = 1 and score >= 0.4),
+  z as (
+    select 'own' kind, u.code, null::text other, null::text other_name, null::numeric score from u join rc on rc.code = u.code
+    union all select 'alike', code, other, other_name, score from al)
+  select coalesce(jsonb_agg(jsonb_build_object('kind', z.kind, 'code', u.code, 'name', u.name, 'unit', u.unit, 'price', u.price, 'conf', u.conf, 'price_date', u.price_date,
+      'used_in', u.used_in, 'other', z.other, 'other_name', z.other_name, 'score', z.score, 'recent', rc.price, 'n', rc.n, 'who', rc.who, 'last_date', rc.last_date,
+      'diff', round((rc.price / u.price - 1) * 100, 1)) order by z.kind desc, abs(rc.price / u.price - 1) desc, u.code) filter (where abs(rc.price / u.price - 1) >= 0.05), '[]'),
+      (select count(*) from u), count(*) filter (where z.kind = 'own')
+    into out, n_used, n_own
+    from z join u on u.code = z.code join rc on rc.code = coalesce(z.other, z.code);
+  return jsonb_build_object('rows', out, 'used', n_used, 'with_recent', n_own);
+end $$;
+
 create or replace function public.crm_prtop(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare me profiles := crm_needs('pricing', 'read'); n int := least(greatest(coalesce(crm_prnum(p -> 'n'), 50)::int, 1), 500); tot numeric; out jsonb;
 begin
@@ -9025,7 +9064,7 @@ begin
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
   end loop;
   for f in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where n.nspname = 'public' and p.proname in ('crm_prpast', 'crm_prbq', 'crm_prtop', 'crm_prhealth', 'crm_prpastload', 'crm_prwin') loop
+           where n.nspname = 'public' and p.proname in ('crm_prpast', 'crm_prbq', 'crm_prtop', 'crm_prcheck', 'crm_prhealth', 'crm_prpastload', 'crm_prwin') loop
     execute format('revoke all on function %s from public, anon', f.sig);
     execute format('grant execute on function %s to authenticated', f.sig);
   end loop;
@@ -9131,8 +9170,21 @@ begin
   return case when coalesce(base, 0) > 0 then pn / base else 0 end;
 end $$;
 drop function if exists public.crm_estlj(public.est_lines, public.est);
+/* v5.17.0: does a priced basis fit the BQ line? '' = yes; 'unit differs' = the price is per another unit; 'material only' = a material price
+   (no labour, no fixing) on a BQ line. Lines that ask for supply only are fine. */
+create or replace function public.crm_estfit(l public.est_lines, p_kind text, p_ref text) returns text language sql stable security definer set search_path = public as $$
+  with b as (
+    select case p_kind when 'bu' then (select x.unit from pricing.bu x where x.code = p_ref) when 'res' then (select x.unit from pricing.resources x where x.code = p_ref)
+      when 'past' then (select x.unit from pricing.past x where x.id::text = p_ref)
+      when 'ssor' then (select x.unit from sor_items x where x.item_id = p_ref and x.rate is not null order by x.imported_at desc limit 1) end unit)
+  select case when crm_estunit(b.unit) <> '' and crm_estunit(l.unit) <> '' and crm_estunit(b.unit) <> crm_estunit(l.unit) then 'unit differs'
+    when p_kind = 'res' and l.heading || ' ' || l.description !~* '\m(supply|deliver|delivery|purchase) only\M'
+      and exists (select 1 from pricing.resources r where r.code = p_ref and r.grp !~* '^(lab|plant|service|sub)' and not exists (select 1 from pricing.lp_items i where i.code = r.code))
+      then 'material only' else '' end from b
+$$;
+
 create or replace function public.crm_estlj(l public.est_lines, e public.est, p_ga numeric default null) returns jsonb language plpgsql stable security definer set search_path = public as $$
-declare st jsonb := crm_prset(); cost numeric := crm_estcost(l); oh numeric; pr numeric; rate numeric; c text; flags text[] := '{}'; eb est_bills; ga numeric;
+declare st jsonb := crm_prset(); cost numeric := crm_estcost(l); oh numeric; pr numeric; rate numeric; c text; flags text[] := '{}'; ft text; eb est_bills; ga numeric;
 begin
   select * into eb from est_bills where arza_no = l.arza_no and bill = l.bill;
   ga := case when l.skind = '' then coalesce(p_ga, crm_estga(l.arza_no), 0) else 0 end;
@@ -9143,6 +9195,8 @@ begin
   if l.skind <> '' and cost is not null and l.srate < cost then flags := flags || 'below cost'::text; end if;
   if rate is null then flags := flags || 'unpriced'::text; end if;
   if l.qty is null then flags := flags || 'no qty'::text; end if;
+  if l.ckind in ('bu', 'res', 'past') then ft := crm_estfit(l, l.ckind, l.cref); if ft <> '' then flags := flags || ft; end if; end if;
+  if l.skind = 'ssor' and crm_estfit(l, 'ssor', l.sref) <> '' and not flags @> array['unit differs'] then flags := flags || 'unit differs'::text; end if;
   return jsonb_build_object('id', l.id, 'item_id', l.item_id, 'bill', l.bill, 'page', l.page, 'item', l.item, 'heading', l.heading, 'description', l.description,
     'unit', l.unit, 'qty', l.qty, 'remarks', l.remarks, 'ckind', l.ckind, 'cref', l.cref, 'cnet', l.cnet, 'skind', l.skind, 'sref', l.sref, 'srate', l.srate,
     'conf', c, 'conf_own', l.conf, 'oh_own', l.oh, 'pr_own', l.pr, 'oh', oh, 'pr', pr, 'ga', ga, 'oh_bill', eb.oh, 'pr_bill', eb.pr, 'note', l.note, 'hint', l.hint,
@@ -9346,11 +9400,11 @@ begin
   return crm_out(jsonb_build_object('ok', true));
 end $$;
 
-/* accept the suggestions: p = {arza_no, kind: 'bu' | 'res' | 'past', min_score (default 0.6), ids (optional)}: unpriced lines take the best match of that kind;
+/* accept the suggestions: p = {arza_no, kind: 'bu' | 'res' | 'past', min_score (default 0.6), ids (optional)}: unpriced lines take the best match of that kind (same unit; not a material price on a supply-and-install line);
    p = {arza_no, ssor: true}: the SSOR rule on Conf. C lines (SSOR rate when it is not below our cost) */
 create or replace function public.crm_estaccept(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
 declare me profiles := crm_needs('tender', 'write'); t tenders := crm_tender(p ->> 'arza_no'); k text := coalesce(p ->> 'kind', ''); ms numeric := coalesce(crm_prnum(p -> 'min_score'), 0.6);
-  n int := 0; loss int := 0; l est_lines; cost numeric; c text; h jsonb; sv numeric;
+  n int := 0; loss int := 0; skipped int := 0; l est_lines; cost numeric; c text; h jsonb; sv numeric;
 begin
   perform crm_needs('pricing', 'read'); perform crm_estopen(t);
   if coalesce((p ->> 'ssor')::boolean, false) then
@@ -9359,6 +9413,7 @@ begin
       if c <> 'C' or cost is null or crm_prnum(h -> 'score') < ms then continue; end if;
       select s.rate into sv from sor_items s where s.item_id = h ->> 'ref' and s.rate is not null order by s.imported_at desc limit 1;
       if sv is null then continue; end if;
+      if crm_estfit(l, 'ssor', h ->> 'ref') <> '' then skipped := skipped + 1; continue; end if;   -- v5.17.0
       if sv < cost then
         update est_lines set note = left(trim(both ' ' from regexp_replace(note, '\s*\[SSOR .*?below cost\]', '') || ' [SSOR ' || (h ->> 'ref') || ' B$' || sv || ' below cost]'), 500) where id = l.id;
         loss := loss + 1;
@@ -9367,15 +9422,17 @@ begin
       end if;
     end loop;
     perform crm_log('tender', t.arza_no, 'Estimate: SSOR rule applied to ' || n || ' Conf. C lines' || case when loss > 0 then ', ' || loss || ' left (SSOR below our cost)' else '' end);
-    return crm_out(jsonb_build_object('applied', n, 'below_cost', loss));
+    return crm_out(jsonb_build_object('applied', n, 'below_cost', loss, 'skipped', skipped));
   end if;
   if k not in ('bu', 'res', 'past') then raise exception 'Accept build-ups (bu), resources (res) or past build-ups (past)'; end if;
-  update est_lines set ckind = k, cref = hint -> k ->> 'ref'
-    where arza_no = t.arza_no and ckind = '' and skind = '' and hint ? k and crm_prnum(hint -> k -> 'score') >= ms
-      and (jsonb_typeof(p -> 'ids') is distinct from 'array' or id in (select (x #>> '{}')::bigint from jsonb_array_elements(p -> 'ids') x));
-  get diagnostics n = row_count;
-  perform crm_log('tender', t.arza_no, 'Estimate: ' || n || ' lines priced from the suggested ' || k || ' (score ' || ms || '+)');
-  return crm_out(jsonb_build_object('applied', n));
+  -- v5.17.0: a suggestion in another unit, or a material price on a supply-and-install line, is left for the QS
+  for l in select * from est_lines where arza_no = t.arza_no and ckind = '' and skind = '' and hint ? k and crm_prnum(hint -> k -> 'score') >= ms
+      and (jsonb_typeof(p -> 'ids') is distinct from 'array' or id in (select (x #>> '{}')::bigint from jsonb_array_elements(p -> 'ids') x)) loop
+    if crm_estfit(l, k, l.hint -> k ->> 'ref') <> '' then skipped := skipped + 1; continue; end if;
+    update est_lines set ckind = k, cref = l.hint -> k ->> 'ref' where id = l.id; n := n + 1;
+  end loop;
+  perform crm_log('tender', t.arza_no, 'Estimate: ' || n || ' lines priced from the suggested ' || k || ' (score ' || ms || '+)' || case when skipped > 0 then ', ' || skipped || ' left (unit differs or material only)' else '' end);
+  return crm_out(jsonb_build_object('applied', n, 'skipped', skipped));
 end $$;
 
 /* write the priced lines into the tender's Tendered BQ and set our tender sum (refused when locked or with revisions) */
@@ -9545,7 +9602,7 @@ do $$
 declare f record;
 begin
   for f in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where n.nspname = 'public' and p.proname in ('crm_estrow', 'crm_estconf', 'crm_estcost', 'crm_estlj', 'crm_estopen', 'crm_estmatch', 'crm_estga') loop
+           where n.nspname = 'public' and p.proname in ('crm_estrow', 'crm_estconf', 'crm_estcost', 'crm_estfit', 'crm_estlj', 'crm_estopen', 'crm_estmatch', 'crm_estga') loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
   end loop;
   for f in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace

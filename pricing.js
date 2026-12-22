@@ -837,10 +837,22 @@
   }
 
   /* ---------- v5.2.0: top-50 refresh list (resources that carry the most value across the past build-ups) ---------- */
+  function checkCard(c) {   // v5.17.0: library prices the build-ups use against the last 6 months of captured prices
+    var rs = c.rows || [];
+    return '<h3>Price check</h3><p class="s">' + esc(c.used) + ' resources are used in build-ups; ' + esc(c.with_recent) + ' of them have a captured price from the last 6 months. Listed: those where that price differs by 5% or more. ' +
+        '<b>Same code</b> = quoted under the same code. <b>Looks like</b> = a similar item under another code: check size, grade and brand before you use it. Nothing changes until you adopt a price on the resource.</p>' +
+      (rs.length ? '<div class="tbl"><table data-c="k=Code;t=Resource;v=Recent price B$;m=Library price B$|Difference|Match"><thead><tr><th>Code</th><th>Resource</th><th>Unit</th><th class="r">Library price B$</th><th class="r">Recent price B$</th>' +
+        '<th class="r">Difference</th><th>Suppliers</th><th class="r">Used in</th><th>Match</th></tr></thead><tbody>' +
+        rs.map(function (r) {
+          return '<tr class="click" data-code="' + esc(r.code) + '"><td data-l="Code"><b>' + esc(r.code) + '</b></td><td data-l="Resource">' + esc(r.name) + (r.other ? '<div class="s">like ' + esc(r.other) + ' ' + esc(r.other_name) + '</div>' : '') + '</td>' +
+            '<td data-l="Unit">' + esc(r.unit) + '</td><td class="r" data-l="Library price B$">' + money(r.price) + '</td><td class="r" data-l="Recent price B$"><b>' + money(r.recent) + '</b><div class="s">' + fdate(r.last_date) + '</div></td>' +
+            '<td class="r" data-l="Difference">' + (r.diff > 0 ? '+' : '') + esc(r.diff) + '%</td><td data-l="Suppliers">' + esc(r.who) + '</td><td class="r" data-l="Used in">' + esc(r.used_in) + ' build-up(s)</td>' +
+            '<td data-l="Match">' + (r.kind === 'own' ? '<span class="b amb">Same code</span>' : '<span class="b grey">Looks like ' + esc(r.other) + '</span>') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="s">No differences of 5% or more.</p>');
+  }
   function drawTop() {
-    if (!S.top) { $('main').innerHTML = '<p class="s">Loading…</p>'; rpc('crm_prtop', { n: 50 }).then(function (d) { S.top = d; drawTop(); }).catch(function (e) { toast(errMsg(e), true); }); return; }
+    if (!S.top) { $('main').innerHTML = '<p class="s">Loading…</p>'; Promise.all([rpc('crm_prtop', { n: 50 }), rpc('crm_prcheck', {})]).then(function (d) { S.top = d[0]; S.chk = d[1]; drawTop(); }).catch(function (e) { toast(errMsg(e), true); }); return; }
     var rows = (S.top.rows || []).filter(function (r) { return !S.tdue || r.refresh; }), due = (S.top.rows || []).filter(function (r) { return r.refresh; }).length;
-    $('main').innerHTML = '<h3>Top ' + esc(S.top.n) + ' refresh list</h3><p class="s">Resources ranked by what they cost across the ' + esc(S.top.tenders) + ' past tender(s) with build-ups (net amount for the bill quantity). ' +
+    $('main').innerHTML = checkCard(S.chk || {}) + '<h3>Top ' + esc(S.top.n) + ' refresh list</h3><p class="s">Resources ranked by what they cost across the ' + esc(S.top.tenders) + ' past tender(s) with build-ups (net amount for the bill quantity). ' +
         'Refresh these monthly: get quotes for the ones marked <b>Refresh</b> (price over 6 months old, no date, Conf. C or no valid quote).</p>' +
       '<div class="tiles">' + tile((S.top.rows || []).length, 'resources on the list', '') + tile(due, 'due for refresh', due ? 'amb' : '') + tile('B$ ' + money(S.top.total), 'value in past build-ups', '') + '</div>' +
       '<div class="bar"><label class="chk"><input type="checkbox" id="tDue"' + (S.tdue ? ' checked' : '') + '> Only those due for refresh</label><button class="btn" id="tXl" type="button">Download Excel</button></div>' +

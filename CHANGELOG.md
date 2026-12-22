@@ -2,6 +2,13 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.17.0 — 22 Dec 2026
+
+- Estimate Engine: Accept matches now takes a suggestion only when its unit is the same as the BQ line. The SSOR rule does the same.
+- Estimate Engine: a material price has no labour in it, so it is no longer accepted in bulk unless the line says supply only. You can still pick it by hand; the line then shows "material only". A basis in another unit shows "unit differs".
+- ASOR > Refresh list starts with a Price check: prices used in build-ups against the latest captured price of each supplier in the last 6 months, also when the quote is over 30 days old. It also points out similar items kept under another code.
+- The Price check changes nothing by itself: a price moves only when you adopt it.
+
 ## v5.16.1 — 22 Dec 2026
 
 - ASOR › Load: the page now takes only the full masterlist. A priced BQ, internal pricing or FM OCCM workbook is refused before it is read, so it cannot replace the library.
