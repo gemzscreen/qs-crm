@@ -2,6 +2,17 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.14.0 — 22 Dec 2026
+
+- FM › Claims is one screen, from draft to paid. Monthly claims and Certified claims & payments were two lists of the same money; each claim is now one row with its stage, gross, LADs, certified, paid, still to be paid and days.
+- A certified monthly claim has a Payment tab: TAFIS upload, payments, retention and its release are recorded on the claim itself. Its reference on the payment-request letter stays FM-nn.
+- OCCM / work order claims are in the same list, with their own button. Filters: to send, with the client, to be paid, paid, and the kind of claim. The first three tiles filter the list.
+- The steps of each claim (draft, submitted, OIC verified, LADs agreed, certified, TAFIS, paid) show at the top of the claim. Past claims, documents, history, holds, prints and Collections work as before. No recorded figure is changed.
+- Fixed: the main buttons in the claim and payment windows had unreadable text, and their boxes shrank to slivers on a phone.
+- Export Excel has three sheets: all claims, the monthly claim steps, and the OCCM / work order lines.
+- FM › Claims and the Contract page open faster on a contract with a long schedule of rates: the rates are loaded only where they are used.
+- Database: run by the Database workflow after merging (crm_tc only). No Code.gs change.
+
 ## v5.13.0 — 22 Dec 2026
 
 - FM and Works no longer overlap. The page of an FM contract in Works is merged into the FM page, and FM contracts are no longer in the Works list. Your contracts, BQ, SSOR, work orders, claims and stock are unchanged; only the screens moved.

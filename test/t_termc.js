@@ -67,5 +67,25 @@ eq([T.rank('Received'), T.rank('Paid'), T.rank('On hold')], [0, 9, -1], 'status 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'), src = fs.readFileSync(path.join(__dirname, '..', 'src', 'termc.js'), 'utf8').trim();
 eq(html.indexOf('<script>\n' + src + '\n</script>') >= 0, true, 'index.html embeds src/termc.js unchanged');
 
+// v5.14.0: one claims list (monthly FM claims + contract claims), hand-calculated
+{ const fm = [
+    { id: 1, claim_no: 1, period: '2026-08', status: 'Certified', tot: { gross: 1050, lad: 60 }, lad_agreed: 50, certified: 1000, claim_id: 11 },
+    { id: 2, claim_no: 2, period: '2026-09', status: 'Certified', tot: { gross: 2000, lad: 0 }, lad_agreed: 0, certified: 2000, claim_id: 12 },
+    { id: 3, claim_no: 3, period: '2026-10', status: 'OIC verified', tot: { gross: 1500, lad: 20 }, lad_agreed: null, certified: null, claim_id: null },
+    { id: 4, claim_no: 4, period: '2026-11', status: 'Returned', tot: { gross: 700, lad: 0 }, lad_agreed: null, certified: null, claim_id: null },
+    { id: 5, claim_no: 5, period: '2026-07', status: 'Certified', tot: { gross: 300, lad: 0 }, lad_agreed: 0, certified: 300, claim_id: 15 }];
+  const k = [
+    { id: 11, claim_no: 'FM-01', source: 'fm', period: '2026-08', status: 'Part paid', gross: 1000, retention: 50, released: 0, net: 950, paid: 400, outstanding: 550, tafis_on: '2026-09-20', submitted_on: '2026-09-10', age_days: 93 },
+    { id: 12, claim_no: 'FM-02', source: 'fm', period: '2026-09', status: 'Submitted', gross: 2000, retention: 100, released: 0, net: 1900, paid: 0, outstanding: 1900, tafis_on: null, submitted_on: '2026-12-01', age_days: 21 },
+    { id: 15, claim_no: 'FM-05', source: 'fm', period: '2026-07', status: 'Paid', gross: 300, retention: 15, released: 15, net: 285, paid: 285, outstanding: 0, tafis_on: '2026-08-20', submitted_on: '2026-08-10', age_days: null },
+    { id: 20, claim_no: 'P-C01', source: 'app', period: '2026-10', status: 'Submitted', gross: 500, retention: 25, released: 0, net: 475, paid: 0, outstanding: 475, tafis_on: null, submitted_on: '2026-11-22', age_days: 30 },
+    { id: 21, claim_no: 'P-C02', source: 'app', period: '2026-11', status: 'Draft', gross: 80, retention: 4, released: 0, net: 76, paid: 0, outstanding: 76, tafis_on: null, submitted_on: null, age_days: null }];
+  const R2 = T.claimRows(fm, k), U = T.claimSums(R2);
+  eq(R2.map(x => x.key + ' ' + x.stage + ' ' + x.group), ['f4 Returned arza', 'w21 Draft arza', 'f3 OIC verified client', 'w20 Submitted pay', 'f2 Certified pay', 'f1 Part paid pay', 'f5 Paid paid'], 'claims list: one row per claim, newest month first, stage and group');
+  eq([U.pay, U.over60, U.client, U.arza, U.paid], [{ n: 3, v: 2925 }, { n: 1, v: 550 }, { n: 1, v: 1500 }, { n: 2, v: 780 }, { n: 1, v: 285 }], 'claims list: tiles');
+  eq([U.held, U.certified], [175, 3800], 'claims list: retention held and certified to date');
+  const A2 = T.aging(k, '2026-12-22'); eq([U.pay.v, U.pay.n, U.held], [A2.total, A2.n, A2.retention], 'claims list agrees with the aging figures');
+  eq(T.claimRows([], []), [], 'no claims'); }
+
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

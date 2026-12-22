@@ -23,6 +23,10 @@ select public.crm_tcimportsor(jsonb_build_object('arza_no', :'tc', 'mode', 'merg
   {"item_id":"ZZ2","section":"ZZ Sample trade","page":"SZZ/2","description":"Sample plaster to walls","unit":"m2","rate":"9.00"},
   {"item_id":"AB901","section":"AB Daywork Schedule","page":"SAB/9","description":"Labour — Sample tool operator","unit":"hour","rate":"8.00"}]'::jsonb)) as r \gset
 select pg_temp.ok((select page from public.sor_items where arza_no = :'tc' and item_id = 'ZZ1') = 'SZZ/1', 'SOR import keeps the page ref (SZZ/1)');
+-- v5.14.0: the light load of FM > Claims leaves out the SOR items only
+select pg_temp.ok((f ->> 'lite') = 'false' and jsonb_array_length(f -> 'sor') = (f ->> 'sor_n')::int and (f ->> 'sor_n')::int > 0
+    and (l ->> 'lite') = 'true' and l -> 'sor' = '[]'::jsonb and l - 'sor' - 'lite' = f - 'sor' - 'lite', 'crm_tc lite: same data without the SOR items')
+  from (select public.crm_tc(jsonb_build_object('arza_no', :'tc')) f, public.crm_tc(jsonb_build_object('arza_no', :'tc', 'lite', true)) l) z;
 select public.crm_sorfind(jsonb_build_object('arza_no', :'tc', 'q', 'sample plaster')) as r \gset
 select pg_temp.ok(jsonb_array_length(:'r'::jsonb) = 1 and :'r'::jsonb -> 0 ->> 'item_id' = 'ZZ2' and :'r'::jsonb -> 0 ->> 'page' = 'SZZ/2', 'SOR search: every word must match (sample plaster -> ZZ2)');
 select public.crm_sorfind(jsonb_build_object('arza_no', :'tc', 'q', 'zz1')) as r \gset

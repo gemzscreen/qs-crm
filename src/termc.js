@@ -184,6 +184,41 @@
     g.t.all = r2(g.t.tafis + g.t.submitted + g.t.retention);
     return g;
   }
+  /* v5.14.0: one list of an FM contract's claims, draft to paid. fm = the monthly FM claims (crm_fmclaims), claims = the contract claims (crm_tc).
+     A certified FM claim and its contract claim (FM-nn, linked by claim_id) are ONE row; every other contract claim (OCCMs, work orders, recurring items,
+     imported) is its own row. Amounts to be paid come from the contract claim only, so the sum of the rows equals aging().total.
+     group: arza = to send, client = with the client, pay = certified or billed and not fully paid, paid */
+  function claimRows(fm, claims) {
+    var byId = {}, used = {}, R = [], n = function (v) { return v == null || v === '' ? null : +v; };
+    (claims || []).forEach(function (c) { byId[c.id] = c; });
+    var pay = function (k) { return { net: n(k.net), paid: n(k.paid) || 0, outstanding: k.status === 'Draft' ? 0 : r2(k.outstanding != null ? k.outstanding : (+k.net || 0) - (+k.paid || 0)),
+      held: k.status === 'Draft' ? 0 : r2((+k.retention || 0) - (+k.released || 0)), age: k.age_days == null ? null : +k.age_days, tafis_on: k.tafis_on || null, contract_no: k.claim_no }; };
+    (fm || []).forEach(function (c) {
+      var k = c.claim_id != null ? byId[c.claim_id] : null, st = c.status, tot = c.tot || {};
+      if (k) used[k.id] = 1;
+      if (st === 'Certified' && k && k.status !== 'Submitted' && k.status !== 'Draft') st = k.status;
+      R.push(Object.assign({ key: 'f' + c.id, kind: 'FM', id: c.id, cid: k ? k.id : null, no: 'No. ' + c.claim_no, sort: +c.claim_no, period: c.period, stage: st, submitted_on: c.submitted_on || null,
+        gross: n(tot.gross) || 0, lad: c.lad_agreed != null ? +c.lad_agreed : (n(tot.lad) || 0), certified: n(c.certified),
+        group: st === 'Paid' ? 'paid' : c.status === 'Certified' ? 'pay' : c.status === 'Draft' || c.status === 'Returned' ? 'arza' : 'client', src: c },
+        k ? pay(k) : { net: null, paid: 0, outstanding: 0, held: 0, age: null, tafis_on: null, contract_no: null }));
+    });
+    (claims || []).forEach(function (k) {
+      if (used[k.id]) return;
+      R.push(Object.assign({ key: 'w' + k.id, kind: 'WO', id: k.id, cid: k.id, no: k.claim_no, sort: +k.id, period: k.period, stage: k.status, submitted_on: k.submitted_on || null,
+        gross: n(k.gross) || 0, lad: null, certified: k.status === 'Draft' ? null : (n(k.gross) || 0),
+        group: k.status === 'Draft' ? 'arza' : k.status === 'Paid' ? 'paid' : 'pay', src: k }, pay(k)));
+    });
+    return R.sort(function (a, b) { return String(b.period || '').localeCompare(String(a.period || '')) || (a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : b.sort - a.sort); });
+  }
+  function claimSums(rows) {
+    var g = { arza: { n: 0, v: 0 }, client: { n: 0, v: 0 }, pay: { n: 0, v: 0 }, paid: { n: 0, v: 0 }, over60: { n: 0, v: 0 }, held: 0, certified: 0 };
+    (rows || []).forEach(function (x) {
+      var b = g[x.group]; b.n++; b.v = r2(b.v + (x.group === 'pay' ? x.outstanding : x.group === 'paid' ? x.paid : x.gross));
+      if (x.group === 'pay' && x.age != null && x.age > 60) { g.over60.n++; g.over60.v = r2(g.over60.v + x.outstanding); }
+      g.held = r2(g.held + (x.held || 0)); g.certified = r2(g.certified + (x.certified || 0));
+    });
+    return g;
+  }
   /* % of the term elapsed */
   function termElapsed(start, end, today) {
     if (!start || !end) return null; var t = days(start, end); if (t <= 0) return null;
@@ -204,7 +239,7 @@
   }
 
   var api = { WO_STATUS: WO_STATUS, WO_SIDE: WO_SIDE, CATEGORIES: CATEGORIES, WO_GROUPS: WO_GROUPS, SOR_COLS: SOR_COLS, WO_COLS: WO_COLS, BUCKETS: BUCKETS,
-    rank: rank, group: group, isoDate: isoDate, findHeader: findHeader, readSheet: readSheet, template: template, aging: aging, letterGroups: letterGroups,
+    rank: rank, group: group, isoDate: isoDate, findHeader: findHeader, readSheet: readSheet, template: template, aging: aging, letterGroups: letterGroups, claimRows: claimRows, claimSums: claimSums,
     termElapsed: termElapsed, totals: totals, days: days };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TermC = api;
