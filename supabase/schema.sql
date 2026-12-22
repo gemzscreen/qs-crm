@@ -9632,10 +9632,10 @@ create or replace function public.crm_prstart(p_codes text[]) returns int langua
 declare r pricing.resources; v record; n int := 0; pr numeric; c text; src text;
 begin
   for r in select * from pricing.resources where code = any (p_codes) and price is null order by sort loop
-    for v in select a.lim, count(*) n, percentile_cont(0.5) within group (order by q.price)::numeric med, max(q.price) hi, max(q.quote_date) d, string_agg(q.id, ', ' order by q.id) ids
+    for v in select a.lim, count(*) n, count(distinct lower(btrim(q.supplier))) ns, percentile_cont(0.5) within group (order by q.price)::numeric med, max(q.price) hi, max(q.quote_date) d, string_agg(q.id, ', ' order by q.id) ids
       from (values (1, ''), (2, 'expired')) a(lim, ok) join pricing.quotes q on q.code = r.code and crm_prwhy(q) in ('', a.ok) and q.quote_date between crm_today() - 182 and crm_today() group by a.lim order by a.lim loop
       pr := round(case when v.n >= 3 then v.med else v.hi end, 2); if pr <= 0 then continue; end if;
-      c := case when v.lim = 1 then case when v.n >= 3 then 'A' else 'B' end else case when v.n >= 3 then 'B' else 'C' end end;
+      c := case when v.lim = 1 then case when v.ns >= 3 then 'A' else 'B' end else case when v.ns >= 3 then 'B' else 'C' end end;  -- the grade counts suppliers, not lines
       src := case when v.n >= 3 then 'median of ' || v.n || ' quotes' when v.n = 2 then 'higher of 2 quotes' else '1 quote' end || case when v.lim = 2 then ' (expired)' else '' end || ': ' || v.ids;
       update pricing.resources set price = pr, conf = c, price_date = v.d, source = src, updated_at = now(), updated_by = crm_prme() where code = r.code;
       perform crm_prlog(r.code, r.name, r.unit, null, pr, src, '', 'Conf. ' || c || ' · first price');
