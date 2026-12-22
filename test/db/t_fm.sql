@@ -30,11 +30,30 @@ select public.crm_fm(jsonb_build_object('arza_no', :'tc')) as r \gset
 select pg_temp.ok(not (:'r'::jsonb #>> '{can,write}')::boolean, 'pm reads the register, cannot change it');
 select pg_temp.err(format('select public.crm_occmsave(%L)', jsonb_build_object('arza_no', :'tc', 'fields', '{"ref_no":"FM-OCCM-0001","scope":"Fence"}'::jsonb)), 'only QS and admin', 'pm cannot add an OCCM');
 select pg_temp.as_user(5);
-select pg_temp.err($q$select public.crm_fm('{}')$q$, 'cannot', 'site (no amounts) cannot open FM');
+-- v5.13.0: the Works page of an FM contract is merged into FM; Project engineers open it without OCCMs or amounts
+select public.crm_fm(jsonb_build_object('arza_no', :'tc')) as r \gset
+select pg_temp.ok(:'r'::jsonb ->> 'arza_no' = :'tc' and not (:'r'::jsonb #>> '{can,money}')::boolean and not (:'r'::jsonb #>> '{can,write}')::boolean
+  and :'r'::jsonb -> 'occm' = '[]'::jsonb and :'r'::jsonb #>> '{contracts,0,occm}' is null, 'site: opens FM on its own contract, no OCCMs, no amounts');
+select pg_temp.ok(not exists (select 1 from jsonb_array_elements(:'r'::jsonb -> 'contracts') x where not exists (select 1 from public.project_members m
+  where m.arza_no = x ->> 'arza_no' and m.user_id = '00000000-0000-0000-0000-000000000005')), 'site: only the FM contracts it is on');
+select pg_temp.ok(not exists (select 1 from jsonb_array_elements(public.crm_tc(jsonb_build_object('arza_no', :'tc')) -> 'wos') w where w -> 'money' <> 'null'::jsonb), 'site: work orders carry no amounts');
+select pg_temp.err(format('select public.crm_fmclaims(%L)', jsonb_build_object('arza_no', :'tc')), 'cannot see amounts', 'site cannot read FM claims');
+select pg_temp.err(format('select public.crm_fmcollect(%L)', jsonb_build_object('arza_no', :'tc')), 'cannot see amounts', 'site cannot read FM collections');
+select pg_temp.err(format('select public.crm_fmstore(%L)', jsonb_build_object('arza_no', :'tc')), 'cannot see amounts', 'site cannot read the FM store with costs');
 select pg_temp.as_user(6);
 select pg_temp.err($q$select public.crm_fm('{}')$q$, 'cannot', 'procurement cannot open FM');
 select pg_temp.as_user(2);
 select pg_temp.err($q$select public.crm_fm('{"arza_no":"T902"}')$q$, 'not a term contract', 'a lump-sum project has no OCCM register');
+-- v5.13.0: FM contract or other term contract (is_fm)
+select public.crm_addproject('{"ptype":"Term contract","is_fm":false,"fields":{"title":"Sample supply term contract","client":"Sample client"}}') as r \gset
+select :'r'::jsonb ->> 'arza_no' as oth \gset
+select pg_temp.ok(not (:'r'::jsonb ->> 'is_fm')::boolean and not exists (select 1 from jsonb_array_elements(public.crm_fm('{}') -> 'contracts') x where x ->> 'arza_no' = :'oth'), 'a term contract that is not FM is not on the FM page');
+select pg_temp.err(format('select public.crm_fm(%L)', jsonb_build_object('arza_no', :'oth')), 'not an FM contract', 'FM refuses it by number');
+select pg_temp.ok((public.crm_tc(jsonb_build_object('arza_no', :'oth')) -> 'project') is not null, 'its work-order page still opens (Works)');
+select pg_temp.ok((public.crm_saveproject(jsonb_build_object('arza_no', :'oth', 'is_fm', true)) ->> 'is_fm')::boolean
+  and exists (select 1 from jsonb_array_elements(public.crm_fm('{}') -> 'contracts') x where x ->> 'arza_no' = :'oth'), 'QS moves it to the FM page');
+select pg_temp.ok(not (public.crm_saveproject(jsonb_build_object('arza_no', :'oth', 'is_fm', false)) ->> 'is_fm')::boolean, 'and back while it has no FM records');
+select pg_temp.ok((select is_fm from public.projects where arza_no = :'tc'), 'existing term contracts are FM contracts by default');
 
 -- ---------- add, checks ----------
 select pg_temp.err(format('select public.crm_occmsave(%L)', jsonb_build_object('arza_no', :'tc', 'fields', '{"scope":"Fence"}'::jsonb)), 'ref no', 'ref no. required');
@@ -141,6 +160,8 @@ select pg_temp.as_user(5);
 set role authenticated;
 select pg_temp.ok((select count(*) from public.occm) = 0 and (select count(*) from public.occm_log) = 0, 'RLS site: no OCCM rows');
 reset role;
+select pg_temp.as_user(2);
+select pg_temp.err(format('select public.crm_saveproject(%L)', jsonb_build_object('arza_no', :'tc', 'is_fm', false)), 'stays on the FM page', 'an FM contract with OCCMs cannot be moved to Works');
 select pg_temp.as_user(3);
 set role authenticated;
 select pg_temp.ok((select count(*) from public.occm) = 3 and (select count(*) from public.occm_log) > 0, 'RLS Management: reads the register');

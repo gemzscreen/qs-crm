@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.11.0
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.13.0
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -2430,6 +2430,8 @@ create table if not exists public.projects (
   created_at timestamptz default now(), created_by uuid, updated_at timestamptz default now(), updated_by uuid
 );
 create index if not exists projects_status on public.projects (status);
+/* v5.13.0: a term contract managed on the FM page (default) or, when false, under Works; no meaning for lump-sum projects */
+alter table public.projects add column if not exists is_fm boolean not null default true;
 /* v4.9.0: term contracts (FM ...) are not tendered projects: the tender KPIs, win rate and won projects leave them out */
 create or replace function public.crm_is_term(p_no text, p_type text) returns boolean language sql stable security definer set search_path = public as $$
   select coalesce(p_type, '') = 'Term contract' or exists (select 1 from projects pr where pr.arza_no = p_no and pr.ptype = 'Term contract')
@@ -2567,8 +2569,8 @@ begin
       case when ty = 'Term contract' then 'Term contract' end, 'Won', cs, cs, coalesce(loa, crm_today()), 'ARZA SDN BHD', cs,
       case when ty = 'Term contract' then 'Term contract (added by hand)' else 'Existing contract / direct award' end,
       case when ty = 'Term contract' then 'Term contract' else 'Existing contract' end, nullif(btrim(coalesce(f ->> 'notes', '')), ''), 'N', me.id, me.id);
-  insert into projects (arza_no, ptype, contract_no, loa_date, commencement_date, completion_due, dlp_months, created_by, updated_by)
-    values (v_no, ty, nullif(btrim(coalesce(f ->> 'contract_no', '')), ''), loa, nullif(f ->> 'commencement_date', '')::date, nullif(f ->> 'completion_due', '')::date,
+  insert into projects (arza_no, ptype, is_fm, contract_no, loa_date, commencement_date, completion_due, dlp_months, created_by, updated_by)
+    values (v_no, ty, coalesce((p ->> 'is_fm')::boolean, true), nullif(btrim(coalesce(f ->> 'contract_no', '')), ''), loa, nullif(f ->> 'commencement_date', '')::date, nullif(f ->> 'completion_due', '')::date,
       nullif(f ->> 'dlp_months', '')::int, me.id, me.id);
   insert into project_status_log (arza_no, to_status, note, eff_date, by_id, by_name) values (v_no, 'For implementation', 'Added by hand (' || lower(ty) || ')', crm_today(), me.id, crm_actor());
   if me.role = 'pm' then insert into project_members (arza_no, user_id, proj_role, added_by) values (v_no, me.id, 'pm', me.id); end if;
@@ -2604,6 +2606,13 @@ begin
   update projects set (contract_no, loa_date, possession_date, commencement_date, completion_due, eot_days, dlp_months, dlp_end, actual_completion, client_rep, consultant, notes, updated_at, updated_by)
     = (n.contract_no, n.loa_date, n.possession_date, n.commencement_date, n.completion_due, n.eot_days, n.dlp_months, n.dlp_end, n.actual_completion, n.client_rep, n.consultant, n.notes, now(), me.id)
     where arza_no = v_no;
+  -- v5.13.0: move a term contract between the FM page and Works (it stays on FM once it has FM records)
+  if p ? 'is_fm' and o.ptype = 'Term contract' and (p ->> 'is_fm')::boolean is distinct from o.is_fm then
+    if not (p ->> 'is_fm')::boolean and (exists (select 1 from occm where arza_no = v_no) or exists (select 1 from fm_items where arza_no = v_no) or exists (select 1 from fm_claims where arza_no = v_no)) then
+      raise exception '% has OCCMs, an FM BQ or FM claims, so it stays on the FM page', v_no; end if;
+    update projects set is_fm = (p ->> 'is_fm')::boolean where arza_no = v_no;
+    ch := ch || (case when (p ->> 'is_fm')::boolean then 'moved to the FM page' else 'moved from the FM page to Works' end)::text;
+  end if;
   -- title / client / location: only on projects added by hand (tender records belong to the Tenders tab)
   t := crm_tender(v_no);
   if t.arza_no ~ '^P' and (f ? 'title' or f ? 'client' or f ? 'location') then
@@ -5594,28 +5603,35 @@ declare me profiles;
 begin
   if p_kind = 'write' then return crm_tcneed(p_no, 'claim'); end if;
   me := crm_tcneed(p_no, 'read');
+  if not (select is_fm from projects where arza_no = p_no) then raise exception '% is not an FM contract (it is under Works)', p_no; end if;   -- v5.13.0
   if not crm_project_ok(p_no, 'money') then raise exception 'Not allowed: % accounts cannot see amounts', crm_role_label(me.role); end if;
   return me;
 end $$;
 
-/* the FM page: the term contracts the user may read with amounts, and the OCCM register of one of them */
+/* the FM page: the FM contracts the user may read, and the OCCM register of one of them.
+   v5.13.0: accounts without amounts (Project engineers) get only their contracts, no OCCM and no figures: the page shows them work orders, manpower and materials */
 create or replace function public.crm_fm(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
-declare me profiles := crm_needs('project', 'money'); v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); cs jsonb; wr boolean;
+declare me profiles := crm_needs('project', 'read'); v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); cs jsonb; wr boolean; mon boolean := crm_can(me.role, 'project', 'money');
 begin
   perform crm_proj_auto();
   select coalesce(jsonb_agg(jsonb_build_object('arza_no', pr.arza_no, 'title', t.title, 'client', t.client, 'status', pr.status,
-      'contract_no', coalesce(pr.contract_no, t.tender_ref), 'occm', (select count(*) from occm o where o.arza_no = pr.arza_no))
+      'contract_no', coalesce(pr.contract_no, t.tender_ref), 'occm', case when mon then (select count(*) from occm o where o.arza_no = pr.arza_no) end)
       order by (pr.status in ('Archived', 'Cancelled', 'Completed')), pr.arza_no), '[]')
     into cs from projects pr join tenders t on t.arza_no = pr.arza_no
-    where pr.ptype = 'Term contract' and crm_project_ok(pr.arza_no, 'money');
+    where pr.ptype = 'Term contract' and pr.is_fm and crm_project_ok(pr.arza_no, case when mon then 'money' else 'read' end);
   if v_no = '' then v_no := coalesce(cs -> 0 ->> 'arza_no', ''); end if;
-  if v_no = '' then return jsonb_build_object('contracts', cs, 'arza_no', null, 'occm', '[]'::jsonb, 'today', crm_fd(crm_today())); end if;
+  if v_no = '' then return jsonb_build_object('contracts', cs, 'arza_no', null, 'occm', '[]'::jsonb, 'today', crm_fd(crm_today()), 'can', jsonb_build_object('write', false, 'admin', me.role = 'admin', 'money', mon)); end if;
+  if not mon then
+    perform crm_tcneed(v_no, 'read');
+    if not exists (select 1 from jsonb_array_elements(cs) x where x ->> 'arza_no' = v_no) then raise exception '% is not an FM contract (it is under Works)', v_no; end if;
+    return jsonb_build_object('contracts', cs, 'arza_no', v_no, 'today', crm_fd(crm_today()), 'occm', '[]'::jsonb, 'can', jsonb_build_object('write', false, 'admin', false, 'money', false));
+  end if;
   perform crm_fmneed(v_no, 'read');
   wr := crm_project_ok(v_no, 'write') and crm_can(me.role, 'project', 'claim') and (select status from projects where arza_no = v_no) not in ('Archived', 'Cancelled');
   return jsonb_build_object('contracts', cs, 'arza_no', v_no, 'today', crm_fd(crm_today()),
     'occm', coalesce((select jsonb_agg(crm_occmj(o) order by o.ref_no desc, o.id desc) from occm o where o.arza_no = v_no), '[]'),
     'categories', coalesce((select jsonb_agg(value order by sort, value) from lists where list = 'occm_category'), '[]'),
-    'can', jsonb_build_object('write', wr, 'admin', me.role = 'admin'));
+    'can', jsonb_build_object('write', wr, 'admin', me.role = 'admin', 'money', true));
 end $$;
 /* one OCCM with its history */
 create or replace function public.crm_occmget(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
@@ -6790,7 +6806,7 @@ declare me profiles := crm_need(false); ws date := date_trunc('week', crm_today(
 begin
   if not crm_can(me.role, 'project', 'money') then return null; end if;
   select coalesce(array_agg(pr.arza_no order by pr.arza_no), '{}') into nos from projects pr
-    where pr.ptype = 'Term contract' and pr.status not in ('Archived', 'Cancelled') and crm_project_ok(pr.arza_no, 'money');
+    where pr.ptype = 'Term contract' and pr.is_fm and pr.status not in ('Archived', 'Cancelled') and crm_project_ok(pr.arza_no, 'money');
   if cardinality(nos) = 0 then return jsonb_build_object('contracts', 0); end if;
   return jsonb_build_object('contracts', cardinality(nos), 'week_start', crm_fd(ws), 'month', to_char(ms, 'Mon YYYY'), 'first', nos[1],
     'occm', (select jsonb_build_object(
@@ -9708,7 +9724,7 @@ begin
   -- FM and works
   select array_agg(pr.arza_no order by pr.arza_no) into a from projects pr where pr.ptype = 'Term contract' and pr.status not in ('Archived', 'Cancelled') and exists (select 1 from fm_items f where f.arza_no = pr.arza_no) and not exists (select 1 from fm_claims c where c.arza_no = pr.arza_no);
   out := out || jsonb_build_object('area', 'FM', 'level', case when a is null then 'ok' else 'warn' end, 'title', 'FM contracts with a BQ but no claims', 'items', to_jsonb(a), 'go', 'fm', 'detail', 'Collections, Valuation and the dashboard FM panels stay empty until the past claims are loaded.');
-  select array_agg(pr.arza_no order by pr.arza_no) into a from projects pr where pr.ptype = 'Term contract' and pr.status not in ('Archived', 'Cancelled') and not exists (select 1 from fm_items f where f.arza_no = pr.arza_no);
+  select array_agg(pr.arza_no order by pr.arza_no) into a from projects pr where pr.ptype = 'Term contract' and pr.is_fm and pr.status not in ('Archived', 'Cancelled') and not exists (select 1 from fm_items f where f.arza_no = pr.arza_no);
   if a is not null then out := out || jsonb_build_object('area', 'FM', 'level', 'info', 'title', 'Term contracts without a contract BQ', 'items', to_jsonb(a), 'go', 'fm', 'detail', 'Import the contract BQ (Attachment A) to prepare monthly claims.'); end if;
   select array_agg(coalesce(ref_no, label) order by ref_no) into a from occm where status = 'Draft' and target_submit is null and created_at < now() - interval '7 days';
   out := out || jsonb_build_object('area', 'FM', 'level', case when a is null then 'ok' else 'info' end, 'title', 'OCCMs still Draft with no target date', 'items', to_jsonb(a), 'go', 'fm', 'detail', 'If they were submitted, set the status and dates; otherwise give a target date so the bell can remind you.');

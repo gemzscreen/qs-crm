@@ -25,7 +25,7 @@
   /* [page, label, permission, description]; a menu = [label, [items]]. "!x.html" = one of the own pages */
   var NAV = [['dash', 'Dashboard', 'dash.read'], ['tenders', 'Tenders', 'tender.read'],
     ['Contract', [['rev', 'Rationalized BQ', 'tender.read', 'Revisions of the contract BQ, approvals'], ['asbuilt', 'As-built', 'tender.read', 'Measured quantities vs contract']]],
-    ['projects', 'Works', 'project.read'], ['fm', 'FM', 'project.money'],
+    ['projects', 'Works', 'project.read'], ['fm', 'FM', 'project.read'],
     ['ASOR', [['!pricing.html', 'Rate Library', 'pricing.read', 'Resource prices, build-ups, quotes and suppliers'], ['!estimate.html', 'Estimate Engine', 'pricing.read tender.read', 'Price a client’s blank BQ from the rate library']]],
     ['RFQ', [['rfqs', 'RFQs', 'rfq.read', 'New RFQ, send list, chase today'], ['suppliers', 'Suppliers', 'rfq.read', 'Contacts, categories, zones, verification'], ['queue', 'Review queue', 'rfq.read', 'AI-found suppliers waiting for approval'],
       ['qprices', 'Quote prices', 'rates.read', 'Price history per material from supplier quotes'], ['rateprops', 'Rate proposals', 'rates.read', 'Awarded prices to update the masterlist']]],
