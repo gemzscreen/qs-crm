@@ -40,6 +40,15 @@ select pg_temp.ok((select (r ->> 'ok')::int = 4 and r #>> '{rows,0,quote_id}' ~ 
 select pg_temp.ok((select price from pricing.resources where code = 'AU1') = 2 and not exists (select 1 from pricing.quotes where id like 'C-%' and status <> 'Logged'), 'no price is adopted by a capture');
 select pg_temp.ok((public.crm_prcapture((select j from cap) || '{"save":true}') ->> 'ok')::int = 0 and (select count(*) from pricing.quotes) = :q0 + 4, 'the same file again saves nothing');
 select pg_temp.ok((select string_agg(public.crm_prwhy(q), '|' order by id) from pricing.quotes q where id like 'C-%') like '|per roll, resource is per m|no resource code|expired', 'only the comparable quote is valid');
+-- v5.14.1: a full sheet (500 rows without codes, 400 more resources) is checked well inside the 8-second limit, and each row keeps its own suggestions
+select pg_temp.ok((select r #> '{rows,0,suggest}' = 'null' and (r #> '{rows,2,suggest,0,unit_ok}') = 'true' and jsonb_array_length(r -> 'rows') = 7 from pv), 'suggestions only on rows without a code, rows stay in order');
+begin;
+reset role;
+insert into pricing.resources (code, name, unit, sort) select 'ZZ' || g, 'Synthetic part number' || g || ' galvanised steel bracket for ceiling board', 'nos', 9000 + g from generate_series(1, 400) g;
+select set_config('statement_timeout', '4s', true) is not null as x \gset
+create temp table big as select public.crm_prcapture(jsonb_build_object('rows', (select jsonb_agg(jsonb_build_object('supplier', 'Big Sample', 'item', 'number' || g || ' galvanised bracket', 'spec', 'size ' || g, 'unit', 'pcs', 'price', g, 'quote_date', public.crm_today()::text) order by g) from generate_series(1, 500) g))) r;
+select pg_temp.ok((select (r ->> 'ok')::int = 500 and r #>> '{rows,41,suggest,0,code}' = 'ZZ42' and r #>> '{rows,399,suggest,0,code}' = 'ZZ400' and jsonb_array_length(r #> '{rows,0,suggest}') = 3 from big), '500 rows checked in one go, each with its closest resources');
+rollback;
 -- match to resources
 select pg_temp.ok((select jsonb_agg(x ->> 'id') @> jsonb_build_array((select r #>> '{rows,2,quote_id}' from sv)) from jsonb_array_elements(public.crm_prunlinked('{}')) x), 'unmatched quotes listed');
 select pg_temp.ok((public.crm_prlink(jsonb_build_object('links', jsonb_build_array(jsonb_build_object('id', (select r #>> '{rows,2,quote_id}' from sv), 'code', 'au2')))) ->> 'linked')::int = 1, 'quote matched to a resource');
