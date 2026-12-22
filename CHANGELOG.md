@@ -2,6 +2,12 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.14.1 — 22 Dec 2026
+
+- ASOR › Capture: checking a price sheet no longer stops with “canceling statement due to statement timeout”. The closest resources were searched again for every row; they are now found for all rows at once. A full sheet of 500 rows is checked in one go.
+- ASOR › Quotes › Match them to resources: same change, so the list stays fast as more quotes are captured.
+- Database: run by the Database workflow after merging (crm_prcapture and crm_prunlinked changed, crm_prmatchall replaces crm_prmatch). No Code.gs change.
+
 ## v5.14.0 — 22 Dec 2026
 
 - FM › Claims is one screen, from draft to paid. Monthly claims and Certified claims & payments were two lists of the same money; each claim is now one row with its stage, gross, LADs, certified, paid, still to be paid and days.

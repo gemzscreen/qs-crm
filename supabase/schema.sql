@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.14.0
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.14.1
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -9567,13 +9567,18 @@ grant execute on function public.crm_bell(jsonb) to authenticated;
 -- v5.11.0 — Price capture into ASOR (supplier quotes from a sheet, checked before saving), quotes matched to resources, ASOR suppliers for the
 -- RFQ review queue, and the set-up check (gaps in the data that weaken pricing, claims or reports)
 -- =====================================================================================================
-/* the closest resources for a description: {code, name, unit, price, score 0-1, unit_ok} */
-create or replace function public.crm_prmatch(p_text text, p_unit text, p_n int default 3) returns jsonb language sql stable security definer set search_path = public as $$
-  with w as (select crm_estwords(p_text) a),
-  c as (select r.code, r.name, r.unit, r.price, crm_estwords(r.name) b, crm_unit(p_unit) <> '' and crm_unit(r.unit) = crm_unit(p_unit) uok from pricing.resources r),
-  s as (select c.*, round(2.0 * (select count(*) from unnest(c.b) x where x = any (w.a)) / nullif(cardinality(c.b) + cardinality(w.a), 0), 3) sc from c, w)
-  select coalesce(jsonb_agg(jsonb_build_object('code', t.code, 'name', t.name, 'unit', t.unit, 'price', t.price, 'score', t.sc, 'unit_ok', t.uok) order by t.sc desc, t.uok desc, t.code), '[]')
-  from (select * from s where sc >= 0.2 order by sc desc, uok desc, code limit least(greatest(p_n, 1), 10)) t
+/* v5.14.1: the closest resources for many descriptions in one pass: p_rows = [{k, t: text, u: unit}] -> k, [{code, name, unit, price, score 0-1, unit_ok}].
+   The words of every resource are worked out once per call (once per row ran past the 8-second limit on a sheet of 37 rows). */
+drop function if exists public.crm_prmatch(text, text, int);
+create or replace function public.crm_prmatchall(p_rows jsonb, p_n int default 3) returns table (k text, suggest jsonb) language sql stable security definer set search_path = public as $$
+  with q as materialized (select x ->> 'k' k, crm_unit(x ->> 'u') u, crm_estwords(x ->> 't') a from jsonb_array_elements(p_rows) x),
+  r as materialized (select code, name, unit, price, crm_unit(unit) u, crm_estwords(name) b from pricing.resources),
+  qw as materialized (select q.k, unnest(q.a) w from q), rw as materialized (select r.code, unnest(r.b) w from r),
+  h as (select qw.k, rw.code, count(*) n from qw join rw on rw.w = qw.w group by qw.k, rw.code),
+  s as (select h.k, r.code, r.name, r.unit, r.price, round(2.0 * h.n / (cardinality(r.b) + cardinality(q.a)), 3) sc, q.u <> '' and r.u = q.u uok from h join q on q.k = h.k join r on r.code = h.code),
+  t as (select s.*, row_number() over (partition by s.k order by s.sc desc, s.uok desc, s.code) rn from s where s.sc >= 0.2)
+  select t.k, jsonb_agg(jsonb_build_object('code', t.code, 'name', t.name, 'unit', t.unit, 'price', t.price, 'score', t.sc, 'unit_ok', t.uok) order by t.rn)
+  from t where t.rn <= least(greatest(p_n, 1), 10) group by t.k
 $$;
 /* supplier quotes from a document: p = {rows: [{supplier, country, contact, email, phone, code, item, spec, unit, currency, price, fx, quote_date, valid_until, basis,
    ref, link, notes}], file, save}. Without save: every row comes back checked (status ok | duplicate | error, notes, suggested resources, change against the ASOR price).
@@ -9581,11 +9586,14 @@ $$;
 create or replace function public.crm_prcapture(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
 declare me profiles := crm_needs('pricing', 'write'); do_save boolean := coalesce((p ->> 'save')::boolean, false); x jsonb; i int := 0; out jsonb := '[]'; r pricing.resources; s pricing.suppliers;
   v_sup text; v_code text; v_item text; v_unit text; v_cur text; pq numeric; v_fx numeric; pr numeric; d date; vu date; st text; note text[]; dup text;
-  v_id text; n_ok int := 0; n_dup int := 0; n_err int := 0; n_sup int := 0; fxs jsonb := coalesce((select value from settings where key = 'fx'), '{}'); newsup text[] := '{}'; seen text[] := '{}'; k text; chg numeric;
+  v_id text; n_ok int := 0; n_dup int := 0; n_err int := 0; n_sup int := 0; fxs jsonb := coalesce((select value from settings where key = 'fx'), '{}'); newsup text[] := '{}'; seen text[] := '{}'; k text; chg numeric; find jsonb := '[]'; nq int; sq numeric;
 begin
   if jsonb_typeof(p -> 'rows') is distinct from 'array' or jsonb_array_length(p -> 'rows') = 0 then raise exception 'No price rows found'; end if;
   if jsonb_array_length(p -> 'rows') > 500 then raise exception 'Too many rows at once (500 max)'; end if;
-  if do_save then perform pg_advisory_xact_lock(hashtext('crm_prcapture')); end if;
+  if do_save then
+    perform pg_advisory_xact_lock(hashtext('crm_prcapture'));
+    select coalesce(max(substring(id from '^C-(\d+)$')::int), 0), coalesce(max(sort), 0) into nq, sq from pricing.quotes;
+  end if;
   for x in select * from jsonb_array_elements(p -> 'rows') loop
     i := i + 1; st := 'ok'; note := '{}'; dup := null; chg := null; v_id := null; r := null; s := null;
     v_sup := btrim(regexp_replace(coalesce(x ->> 'supplier', ''), '\s+', ' ', 'g')); v_code := upper(btrim(coalesce(x ->> 'code', ''))); v_item := btrim(coalesce(x ->> 'item', ''));
@@ -9645,17 +9653,22 @@ begin
         values ('CS-' || lpad((coalesce((select max(substring(id from '^CS-(\d+)$')::int) from pricing.suppliers), 0) + 1)::text, 4, '0'), coalesce((select max(sort) from pricing.suppliers), 0) + 1,
           v_sup, btrim(coalesce(x ->> 'country', '')), btrim(coalesce(x ->> 'contact', '')), btrim(coalesce(x ->> 'email', '')), btrim(coalesce(x ->> 'phone', ''))) returning * into s;
       end if;
-      v_id := 'C-' || lpad((coalesce((select max(substring(id from '^C-(\d+)$')::int) from pricing.quotes), 0) + 1)::text, 5, '0');
+      nq := nq + 1; sq := sq + 1; v_id := 'C-' || lpad(nq::text, 5, '0');
       insert into pricing.quotes (id, sort, supplier_id, supplier, code, item, unit, currency, price_quoted, fx, price, quote_date, valid_until, status, compliant, data)
-      values (v_id, coalesce((select max(sort) from pricing.quotes), 0) + 1, s.id, s.name, v_code, v_item, v_unit, v_cur, pq, v_fx, pr, d, vu, 'Logged', true,
+      values (v_id, sq, s.id, s.name, v_code, v_item, v_unit, v_cur, pq, v_fx, pr, d, vu, 'Logged', true,
         jsonb_strip_nulls(jsonb_build_object('Model / spec', nullif(btrim(coalesce(x ->> 'spec', '')), ''), 'Price basis', nullif(btrim(coalesce(x ->> 'basis', '')), ''), 'Doc ref no.', nullif(btrim(coalesce(x ->> 'ref', '')), ''),
           'Source file / link', coalesce(nullif(btrim(coalesce(x ->> 'link', '')), ''), nullif(btrim(coalesce(p ->> 'file', '')), '')), 'Notes', nullif(btrim(coalesce(x ->> 'notes', '')), ''),
           'Captured on', to_char(crm_today(), 'YYYY-MM-DD'), 'Captured by', crm_prme(), 'Price at capture', r.price)));
     end if;
     if st = 'ok' then n_ok := n_ok + 1; elsif st = 'duplicate' then n_dup := n_dup + 1; else n_err := n_err + 1; end if;
     out := out || jsonb_build_object('row', i, 'status', st, 'notes', to_jsonb(note), 'supplier_id', s.id, 'supplier', coalesce(s.name, v_sup), 'code', v_code, 'res', r.name, 'res_unit', r.unit, 'res_price', r.price, 'price_bnd', pr,
-      'change', chg, 'quote_id', v_id, 'suggest', case when v_code = '' and v_item <> '' and not do_save then crm_prmatch(v_item || ' ' || coalesce(x ->> 'spec', ''), v_unit, 3) end);
+      'change', chg, 'quote_id', v_id, 'suggest', null);
+    if v_code = '' and v_item <> '' and not do_save then find := find || jsonb_build_object('k', i, 't', v_item || ' ' || coalesce(x ->> 'spec', ''), 'u', v_unit); end if;
   end loop;
+  if find <> '[]' then   -- closest resources for the rows without a code, all together
+    select jsonb_agg(case when f.k is null then o.v else o.v || jsonb_build_object('suggest', coalesce(m.suggest, '[]')) end order by o.n) into out
+      from jsonb_array_elements(out) with ordinality o(v, n) left join (select y ->> 'k' k from jsonb_array_elements(find) y) f on f.k = o.v ->> 'row' left join crm_prmatchall(find, 3) m on m.k = f.k;
+  end if;
   if do_save and n_ok > 0 then
     perform crm_log('pricing', null, 'Price capture: ' || n_ok || ' quote(s) saved' || case when n_sup > 0 then ', ' || n_sup || ' new supplier(s)' else '' end || case when n_dup > 0 then ', ' || n_dup || ' duplicate(s) skipped' else '' end
       || case when n_err > 0 then ', ' || n_err || ' row(s) with errors left out' else '' end || coalesce(' from ' || nullif(btrim(p ->> 'file'), ''), ''));
@@ -9666,8 +9679,9 @@ end $$;
 create or replace function public.crm_prunlinked(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
 begin
   perform crm_needs('pricing', 'read');
-  return coalesce((select jsonb_agg(crm_prqj(q) || jsonb_build_object('suggest', crm_prmatch(q.item || ' ' || coalesce(q.data ->> 'Model / spec', ''), q.unit, 3)) order by q.sort, q.id)
-    from pricing.quotes q where btrim(q.code) = '' and q.status <> 'Rejected'), '[]');
+  return coalesce((with q as materialized (select z from pricing.quotes z where btrim(z.code) = '' and z.status <> 'Rejected'),
+      m as materialized (select * from crm_prmatchall((select coalesce(jsonb_agg(jsonb_build_object('k', (z).id, 't', (z).item || ' ' || coalesce((z).data ->> 'Model / spec', ''), 'u', (z).unit)), '[]') from q), 3))
+    select jsonb_agg(crm_prqj(q.z) || jsonb_build_object('suggest', coalesce(m.suggest, '[]')) order by (q.z).sort, (q.z).id) from q left join m on m.k = (q.z).id), '[]');
 end $$;
 /* give quotes their resource: p = {links: [{id, code}]} ('' takes the code off). Prices do not change */
 create or replace function public.crm_prlink(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
@@ -9741,7 +9755,7 @@ end $$;
 do $$
 declare f record;
 begin
-  for f in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = 'crm_prmatch' loop
+  for f in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = 'crm_prmatchall' loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
   end loop;
   for f in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
