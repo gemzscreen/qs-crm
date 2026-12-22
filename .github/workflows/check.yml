@@ -45,6 +45,8 @@ jobs:
         run: node test/t_cost.js
       - name: Price capture sheet reader (src/capture-read.js)
         run: node test/t_capture.js
+      - name: BM Translator AI function (supabase/functions/bm-translate, no network)
+        run: node test/t_bmtranslate.mjs
       - name: Rate library - masterlist v4 workbook reader (src/pricing-read.js)
         run: node test/t_pricing.js
       - name: Database script + crm_* tests on a fresh PostgreSQL

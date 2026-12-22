@@ -68,6 +68,7 @@ Everyone can change their password by clicking their name (top right). Forgot pa
 | `VERSION`, `CHANGELOG.md`, `scripts/version.mjs` | version number, changelog (generated), version tool |
 | `.github/workflows/` | Check (pull requests), Database (apply schema.sql), Release (tag + notes) |
 | `config.js` | Supabase URL + anon key + Drive service URL |
+| `supabase/functions/bm-translate/` | v5.16.0: AI translation for the BM Translator app (Supabase Edge Function). Deployed by hand with JWT verification on; secret `ANTHROPIC_API_KEY` in Supabase › Edge Functions › Secrets. Limits: `settings` key `bm_ai` = `{"per_day": 40, "per_month": 600, "max_chars": 8000}` |
 | `supabase/schema.sql` | tables, row-level security, roles, all business rules (crm_* functions) |
 | `Code.gs` | Apps Script: Google Drive file service (+ add users) |
 | `src/*.js` | modules embedded in index.html: itemid, bq-read, tender-info, bqty-read (as-built), revision, procure-std (Procurement standards: IDs, zones, phones, de-dup, templates) |
