@@ -2,6 +2,17 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.12.0 — 22 Dec 2026
+
+- Design release. No change to data, prices or calculations.
+- ASOR and Estimate Engine on a phone: each row is now two short lines (description and price, then code, unit and status) and 50 rows load at a time with a Show more button. Tap a row for the rest.
+- Phones: the search box comes first on Tenders and in ASOR, the figures sit in one strip that scrolls sideways, and the filters open from one Filters button that shows how many are on.
+- ASOR and Estimate Engine have the same top bar as QS CRM: all menus you may open, the bell, the theme button and your account menu. The bell opens the notifications in QS CRM.
+- ASOR: the 12 tabs are in three groups. Prices: Resources, Quotes, Suppliers, Refresh list, Capture. Rates: ARZA SOR, Build-ups, Outputs, Labour & Plant. History: Past tenders, Price log, Load.
+- Figures have plain boxes. A colour now means action is needed: amber = to chase or decide, red = overdue or expired.
+- Easier to read: darker Import button, supplier zone labels and badges, larger chart and Reports labels, and larger suggestion buttons on phones.
+- No database or Code.gs change.
+
 ## v5.11.0 — 22 Dec 2026
 
 - ASOR › Capture (new tab): load supplier prices from an Excel or CSV sheet. Every row is checked before saving: missing details, duplicates, units, exchange rate, validity and the change against the ASOR price (over 15% check, over 30% big change). Rows are saved as Logged quotes and new suppliers are added. No ASOR price changes until you adopt it.

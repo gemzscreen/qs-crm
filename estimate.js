@@ -74,7 +74,7 @@
     $('main').innerHTML = '<div class="card"><h2>Estimate a tender</h2><p class="s">Pick the tender, load the client’s blank BQ (Excel, bill sheets B1, B2 …) and price each line from the rate library. ' +
       'Open tenders are listed (Prospect, Pricing, Pending) and any tender that already has an estimate.</p>' +
       '<div class="bar"><input id="pQ" type="search" placeholder="Search T number, title, client…" value="' + esc(S.pq) + '"></div>' +
-      '<div class="tbl"><table><thead><tr><th>Tender</th><th>Title</th><th>Client</th><th>Status</th><th>Closing</th><th>Estimate</th></tr></thead><tbody>' +
+      '<div class="tbl"><table data-c="k=Tender;t=Title;v=Estimate;m=Client|Status|Closing:"><thead><tr><th>Tender</th><th>Title</th><th>Client</th><th>Status</th><th>Closing</th><th>Estimate</th></tr></thead><tbody>' +
       (rows.length ? rows.map(function (t) {
         return '<tr class="click" data-no="' + esc(t.arza_no) + '"><td data-l="Tender"><b>' + esc(t.arza_no) + '</b></td><td data-l="Title">' + esc(t.title) + '</td><td data-l="Client">' + esc(t.client) +
           '</td><td data-l="Status">' + esc(t.status) + '</td><td data-l="Closing">' + fdate(t.closing_date) + '</td><td data-l="Estimate">' + (t.est ? '<span class="b ok">started</span>' : '<span class="s">—</span>') + '</td></tr>';
@@ -119,7 +119,7 @@
     }
     return h;
   }
-  function tile(v, l, c) { return '<div class="tile ' + (c || '') + '"><b>' + v + '</b><span>' + l + '</span></div>'; }
+  function tile(v, l, c) { if (v === 0) c = ''; return '<div class="tile ' + (c || '') + '"><b>' + v + '</b><span>' + l + '</span></div>'; }
   function drawEst() {
     var d = S.d, t = d.tender, all = lines(), rows = shown(), w = writer();
     var below = all.filter(function (l) { return (l.flags || []).indexOf('below cost') >= 0 || /below cost\]/.test(l.note || ''); }).length;
@@ -142,7 +142,7 @@
     html += '<div class="tiles">' + tile(d.priced + ' / ' + all.length, 'lines priced', d.priced === all.length ? 'ok' : 'amb') + tile('B$' + money(d.total), 'estimate total', '') +
       tile('B$' + money(d.cost), 'net cost (priced lines + prelims)', '') + tile(pctf(d.ga) || '0%', d.prelims_mode === 'spread' ? 'prelims spread as GA% (B$' + money(d.prelims_net) + ')' : 'prelims priced in the bills (B$' + money(d.prelims_net) + ' net)', '') + tile('B$' + money(margin) + (mAmt ? ' <small>(' + pctf(margin / mAmt) + ')</small>' : ''), 'margin after prelims, on ' + costed.length + ' costed lines', margin < 0 ? 'red' : 'ok') +
       tile(below, 'below cost / SSOR below cost', below ? 'red' : '') + tile(all.filter(function (l) { return l.skind === 'ssor'; }).length, 'lines at SSOR rate', '') + '</div>';
-    html += '<div class="card2"><div class="set">' +
+    html += '<div class="pcol" data-pcol="Mark-up and tools"><div class="card2"><div class="set">' +
       '<div><label for="sOh">Overhead %</label><input id="sOh" class="p" type="number" step="0.1" min="0" max="100" value="' + esc(d.oh == null ? '' : Math.round(d.oh * 10000) / 100) + '"' + (w ? '' : ' disabled') + '></div>' +
       '<div><label for="sPr">Profit %</label><input id="sPr" class="p" type="number" step="0.1" min="0" max="100" value="' + esc(d.pr == null ? '' : Math.round(d.pr * 10000) / 100) + '"' + (w ? '' : ' disabled') + '></div>' +
       '<label class="chk"><input id="sSsor" type="checkbox"' + (d.ssor_rule ? ' checked' : '') + (w ? '' : ' disabled') + '> SSOR rule (MOE / JKR)</label>' +
@@ -156,6 +156,7 @@
       (d.ssor_rule ? '<button class="btn" id="bSsor" type="button" title="Conf. C lines take the matched SSOR rate (60%+ match), never below our cost">Apply SSOR rule</button>' : '') +
       '<span style="flex:1"></span><button class="btn" id="bXl" type="button">Priced BQ (Excel)</button><button class="btn pri" id="bSend" type="button">Send to tendered BQ…</button></div>';
     if (!w) html += '<div class="acts" style="margin-bottom:12px"><button class="btn" id="bXl" type="button">Priced BQ (Excel)</button></div>';
+    html += '</div>';
     html += '<div class="seg" style="margin-bottom:10px">' + [['lines', 'BQ lines'], ['bills', 'Bills & mark-up'], ['prelims', 'Prelims']].map(function (o) {
       return '<button type="button" data-pane="' + o[0] + '"' + (S.pane === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>'; }).join('') + '</div>';
     if (S.pane === 'bills') { $('main').innerHTML = html + billsPane(); wire(); return; }
@@ -178,7 +179,7 @@
         '<td class="r" data-l="Amount B$">' + money(l.amount) + '</td><td data-l="Flags">' + flagB(l) + '</td></tr>';
     });
     body += subRow();
-    html += '<div class="tbl"><table><thead><tr><th>Item</th><th>Description</th><th>Unit</th><th class="r">Qty</th><th>Basis / suggestion</th><th class="r">Cost B$</th><th class="r">Net cost</th><th class="r">Rate B$</th><th class="r">Amount B$</th><th>Flags</th></tr></thead><tbody>' +
+    html += '<div class="tbl"><table data-c="k=Item;t=Description+;v=Amount B$;m=Unit|Qty:|Rate B$:|Flags;w=Basis"><thead><tr><th>Item</th><th>Description</th><th>Unit</th><th class="r">Qty</th><th>Basis / suggestion</th><th class="r">Cost B$</th><th class="r">Net cost</th><th class="r">Rate B$</th><th class="r">Amount B$</th><th>Flags</th></tr></thead><tbody>' +
       (rows.length ? body : '<tr><td colspan="10" class="s">No line matches the filter.</td></tr>') + '</tbody></table></div>' +
       '<p class="s">Showing ' + rows.length + ' of ' + all.length + ' lines. Click a line to see all suggestions, type a net cost or rate, or set its own mark-up. Costs follow the rate library live until the estimate is sent and the tender submitted.</p>';
     $('main').innerHTML = html; wire();
