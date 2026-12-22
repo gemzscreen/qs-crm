@@ -2,6 +2,14 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.16.0 — 22 Dec 2026
+
+- BM Translator (separate app): the database now holds a shared list of team words and counts the AI translations. It uses the same sign-in as QS CRM; nothing changes on the QS CRM screens.
+- Every active account may read and add team words. A word is changed or removed by the person who added it, a QS or the admin.
+- AI translation limits: 40 a day per person, 600 a month for everyone together, 8,000 characters at a time (setting bm_ai). Only the counts are stored, never the text.
+- New Supabase function bm-translate (supabase/functions). It is deployed separately and needs the secret ANTHROPIC_API_KEY.
+- Database: run by the Database workflow after merging (new tables bm_words and bm_usage; new crm_bmlist, crm_bmsave, crm_bmdel, crm_bmuse). No Code.gs change.
+
 ## v5.15.0 — 22 Dec 2026
 
 - ASOR › Quotes › Sort quotes (was Match them to resources): every quote without a code now comes with a proposal, and one Approve all button settles the whole list. A quote goes to an ASOR resource, a new resource, a package, or is kept as history only.

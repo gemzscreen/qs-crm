@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.15.0
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.16.0
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -9897,5 +9897,94 @@ begin
            where n.nspname = 'public' and p.proname in ('crm_prcapture', 'crm_prunlinked', 'crm_prlink', 'crm_prsort', 'crm_prsups', 'crm_health') loop
     execute format('revoke all on function %s from public, anon', f.sig);
     execute format('grant execute on function %s to authenticated', f.sig);
+  end loop;
+end $$;
+
+-- ---------- v5.16.0: BM Translator (separate app, same sign-in) - shared team words + the use limit of its AI translation ----------
+-- The app (gemzscreen.github.io/bm-translator) calls crm_bm* with the user's own sign-in. Every active account may read and add words;
+-- a word is changed or removed by the person who added it, a QS or the admin. No CRM data is read here.
+create table if not exists public.bm_words (
+  id bigint generated always as identity primary key,
+  ms text not null check (length(ms) between 1 and 300), en text not null check (length(en) between 1 and 300),
+  note text not null default '' check (length(note) <= 300), example text not null default '' check (length(example) <= 600),
+  by_id uuid references public.profiles (id) on delete set null, by_name text not null default '',
+  created_at timestamptz not null default now(), updated_at timestamptz not null default now()
+);
+create unique index if not exists bm_words_uq on public.bm_words (lower(ms), lower(en));
+-- one row per person per day (Brunei date): number of AI translations and characters sent; the text itself is never stored
+create table if not exists public.bm_usage (
+  user_id uuid not null references public.profiles (id) on delete cascade, day date not null,
+  calls int not null default 0, chars int not null default 0, primary key (user_id, day)
+);
+create index if not exists bm_usage_day on public.bm_usage (day);
+alter table public.bm_words enable row level security;
+alter table public.bm_usage enable row level security;
+revoke all on public.bm_words, public.bm_usage from anon, authenticated;
+
+create or replace function public.crm_bmj(w public.bm_words, me public.profiles) returns jsonb language sql stable set search_path = public as $$
+  select jsonb_build_object('id', w.id, 'ms', w.ms, 'en', w.en, 'note', w.note, 'example', w.example, 'by', w.by_name, 'at', public.crm_ftz(w.updated_at),
+    'edit', coalesce(w.by_id = me.id, false) or me.role in ('admin', 'qs'))
+$$;
+/* limits: settings key bm_ai = {"per_day": 40, "per_month": 600, "max_chars": 8000}; per_day is per person, per_month is everyone together */
+create or replace function public.crm_bmlimit(p_key text) returns int language sql stable security definer set search_path = public as $$
+  select coalesce((select case when value ->> p_key ~ '^\d{1,7}$' then (value ->> p_key)::int end from settings where key = 'bm_ai'), case p_key when 'per_day' then 40 when 'per_month' then 600 else 8000 end)
+$$;
+/* the whole team list, and who is signed in */
+create or replace function public.crm_bmlist(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare me profiles := crm_need(false);
+begin
+  return jsonb_build_object('me', jsonb_build_object('name', coalesce(nullif(me.full_name, ''), me.email), 'role', crm_role_label(me.role)),
+    'ai', jsonb_build_object('used', coalesce((select calls from bm_usage where user_id = me.id and day = crm_today()), 0), 'per_day', crm_bmlimit('per_day'), 'max_chars', crm_bmlimit('max_chars')),
+    'words', coalesce((select jsonb_agg(crm_bmj(w, me) order by lower(w.ms), w.id) from bm_words w), '[]'));
+end $$;
+/* add a word, or change one: p = {id?, ms, en, note, example} */
+create or replace function public.crm_bmsave(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare me profiles := crm_need(false); w bm_words; v_ms text := regexp_replace(btrim(coalesce(p ->> 'ms', '')), '\s+', ' ', 'g'); v_en text := regexp_replace(btrim(coalesce(p ->> 'en', '')), '\s+', ' ', 'g');
+  v_note text := btrim(coalesce(p ->> 'note', '')); v_ex text := btrim(coalesce(p ->> 'example', '')); v_id bigint := nullif(p ->> 'id', '')::bigint;
+begin
+  if v_ms = '' or v_en = '' then raise exception 'Type both the Malay and the English'; end if;
+  if length(v_ms) > 300 or length(v_en) > 300 or length(v_note) > 300 or length(v_ex) > 600 then raise exception 'That is too long: up to 300 characters, or 600 for the example'; end if;
+  if v_id is not null then
+    select * into w from bm_words where id = v_id for update;
+    if not found then raise exception 'This word is no longer in the team list'; end if;
+    if w.by_id is distinct from me.id and me.role not in ('admin', 'qs') then raise exception 'Only the person who added it, a QS or the admin can change this word'; end if;
+  elsif (select count(*) from bm_words) >= 5000 then raise exception 'The team list is full (5,000 words)'; end if;
+  if exists (select 1 from bm_words x where lower(x.ms) = lower(v_ms) and lower(x.en) = lower(v_en) and x.id is distinct from v_id) then raise exception 'The team list already has % = %', v_ms, v_en; end if;
+  if v_id is null then insert into bm_words (ms, en, note, example, by_id, by_name) values (v_ms, v_en, v_note, v_ex, me.id, coalesce(nullif(me.full_name, ''), me.email)) returning * into w;
+  else update bm_words set ms = v_ms, en = v_en, note = v_note, example = v_ex, updated_at = now() where id = v_id returning * into w; end if;
+  return crm_bmj(w, me);
+end $$;
+create or replace function public.crm_bmdel(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare me profiles := crm_need(false); w bm_words;
+begin
+  select * into w from bm_words where id = nullif(p ->> 'id', '')::bigint for update;
+  if not found then raise exception 'This word is no longer in the team list'; end if;
+  if w.by_id is distinct from me.id and me.role not in ('admin', 'qs') then raise exception 'Only the person who added it, a QS or the admin can remove this word'; end if;
+  delete from bm_words where id = w.id;
+  return jsonb_build_object('id', w.id);
+end $$;
+/* called by the bm-translate function BEFORE each AI translation, with the user's own sign-in: checks the account and the limits, counts the use,
+   and gives back the team words found in the text. p = {text}; the text is not stored */
+create or replace function public.crm_bmuse(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare me profiles := crm_need(false); t text := coalesce(p ->> 'text', ''); n int; m int; d date := crm_today();
+begin
+  if btrim(t) = '' then raise exception 'LIMIT: Nothing to translate'; end if;
+  if length(t) > crm_bmlimit('max_chars') then raise exception 'LIMIT: That text is too long: up to % characters at a time', crm_bmlimit('max_chars'); end if;
+  perform pg_advisory_xact_lock(hashtext('bm_usage'));   -- two requests at once cannot both take the last one
+  select coalesce(sum(calls), 0) into m from bm_usage where day >= date_trunc('month', d)::date;
+  if m >= crm_bmlimit('per_month') then raise exception 'LIMIT: The team has used all % AI translations for this month', crm_bmlimit('per_month'); end if;
+  select coalesce((select calls from bm_usage where user_id = me.id and day = d), 0) into n;
+  if n >= crm_bmlimit('per_day') then raise exception 'LIMIT: You have used all % AI translations for today', crm_bmlimit('per_day'); end if;
+  insert into bm_usage as u (user_id, day, calls, chars) values (me.id, d, 1, length(t)) on conflict (user_id, day) do update set calls = u.calls + 1, chars = u.chars + excluded.chars;
+  return jsonb_build_object('left', crm_bmlimit('per_day') - n - 1, 'words', coalesce((select jsonb_agg(jsonb_build_object('ms', x.ms, 'en', x.en, 'note', x.note)) from
+    (select * from bm_words w where position(lower(w.ms) in lower(t)) > 0 or position(lower(w.en) in lower(t)) > 0 order by length(w.ms) desc, w.id limit 40) x), '[]'));
+end $$;
+do $$
+declare f record;
+begin
+  for f in select p.oid::regprocedure as sig, p.proname as nm from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where n.nspname = 'public' and p.proname in ('crm_bmj', 'crm_bmlimit', 'crm_bmlist', 'crm_bmsave', 'crm_bmdel', 'crm_bmuse') loop
+    execute format('revoke all on function %s from public, anon, authenticated', f.sig);
+    if f.nm not in ('crm_bmj', 'crm_bmlimit') then execute format('grant execute on function %s to authenticated', f.sig); end if;
   end loop;
 end $$;
