@@ -2,6 +2,17 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.13.0 — 22 Dec 2026
+
+- FM and Works no longer overlap. The page of an FM contract in Works is merged into the FM page, and FM contracts are no longer in the Works list. Your contracts, BQ, SSOR, work orders, claims and stock are unchanged; only the screens moved.
+- FM now has eight tabs: Contract (details, dates, team, status), OCCM & work orders, Claims (Monthly claims, Certified claims & payments, Collections), Inventory (Stock & purchases, Purchase orders & needs), Manpower, Schedule of rates, Valuation & reports, and Set-up.
+- FM › Set-up is one page: approved BQ and its import, claim terms, alert days, contract terms, SLA table and recurring monthly items. The FM BQ & set-up window in Claims is gone.
+- Project engineers can open FM for the contracts they are on: work orders, purchase orders & needs, and manpower only, with no amounts. OCCMs, claims, collections, rates and stock costs stay closed to them, also in the database.
+- Works holds the tendered projects, plus any term contract that is not FM: a new Facility Management contract tick in Add term contract and Edit details decides where a term contract is listed. All existing term contracts are FM contracts. One with OCCMs, an FM BQ or FM claims stays in FM.
+- New FM contracts are added from FM › Contract. Bell alerts, dashboard tiles and links that opened the old page now open the matching FM tab.
+- Next step (separate release): Monthly claims and Certified claims & payments become one screen, from draft to paid.
+- Database: run by the Database workflow after merging (projects.is_fm new; crm_fm, crm_fmneed, crm_fmdash, crm_addproject, crm_saveproject, crm_health changed). No Code.gs change.
+
 ## v5.12.0 — 22 Dec 2026
 
 - Design release. No change to data, prices or calculations.
