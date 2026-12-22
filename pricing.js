@@ -9,7 +9,7 @@
 /* global PageHead */
 (function () {
   'use strict';
-  var S = { sb: null, me: null, lib: null, tab: 'res', q: '', grp: '', age: '', conf: '', quotes: null, sor: null, qq: '', qvalid: false, sq: '',
+  var S = { sb: null, me: null, lib: null, tab: 'res', last: { p: 'res', r: 'sor', h: 'past' }, q: '', grp: '', age: '', conf: '', quotes: null, sor: null, qq: '', qvalid: false, sq: '',
     bus: null, bq: '', bt: '', bf: '', oq: '', kq: '', past: null, pitems: null, pt: '', pq: '', pv: 'bu', pbq: null, top: null, tdue: false };
   var $ = function (id) { return document.getElementById(id); };
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -67,7 +67,13 @@
     });
   }
   function roleName(r) { return { admin: 'Admin', qs: 'QS', viewer: 'Management', pm: 'Project manager', proc: 'Procurement', prv: 'Pricing viewer' }[r] || r; }
-  function setTab(t) { S.tab = t; document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.t === t); }); draw(); }
+  function markTab() {   // v5.12.0: the 12 tabs sit in three groups; the group of the open tab shows its row
+    document.querySelectorAll('#tabs [data-t]').forEach(function (b) { b.classList.toggle('on', b.dataset.t === S.tab); });
+    var g = document.querySelector('#tabs [data-t="' + S.tab + '"]').closest('.tg').dataset.g;
+    document.querySelectorAll('#tabs .tg').forEach(function (d) { d.classList.toggle('on', d.dataset.g === g); });
+    document.querySelectorAll('#tabs [data-tg]').forEach(function (b) { b.classList.toggle('on', b.dataset.tg === g); });
+  }
+  function setTab(t) { S.tab = t; markTab(); draw(); }
   function draw() {
     var m = { res: drawRes, bu: drawBu, out: drawOut, lp: drawLp, past: drawPast, top: drawTop, quo: drawQuotes, cap: drawCapture, sup: drawSup, sor: drawSor, log: drawLog, imp: drawImport }[S.tab] || drawRes;
     m();
@@ -101,14 +107,14 @@
       tile(cnt(function (r) { return r.eff_conf === 'A'; }) + ' / ' + cnt(function (r) { return r.eff_conf === 'B'; }) + ' / ' + cnt(function (r) { return r.eff_conf === 'C'; }), 'Conf. A / B / C', '') +
       tile(S.lib.counts.valid_quotes + ' of ' + S.lib.counts.quotes, 'quotes still valid', '') + '</div>' +
       (all.length ? '' : '<div class="note w">The rate library is empty.' + (writer() ? ' Load masterlist v4 on the <b>Load</b> tab.' : ' Ask QS to load it.') + '</div>') +
-      '<div class="bar"><input id="fQ" type="search" placeholder="Search code, description, source…" value="' + esc(S.q) + '">' +
+      '<div class="bar top1"><input id="fQ" type="search" placeholder="Search code, description, source…" value="' + esc(S.q) + '">' +
       '<select id="fG"><option value="">All groups</option>' + grps.map(function (g) { return '<option' + (g === S.grp ? ' selected' : '') + '>' + esc(g) + '</option>'; }).join('') + '</select>' +
       '<select id="fA">' + [['', 'Any price age'], ['ok', 'Fresh'], ['amber', 'Over 6 months'], ['red', 'Over 12 months'], ['nodate', 'No price date'], ['best', 'Has a valid quote']]
         .map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === S.age ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
       '<select id="fC">' + [['', 'Any confidence'], ['A', 'Conf. A'], ['B', 'Conf. B'], ['C', 'Conf. C']]
         .map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === S.conf ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
       (writer() ? '<button class="btn" id="newRes">+ Resource</button>' : '') + '</div>' +
-      '<div class="tbl"><table><thead><tr><th>Code</th><th>Description</th><th>Unit</th><th class="r">Price B$</th><th>Conf.</th><th>Price date</th><th class="r">Best valid quote</th><th class="r">Quotes</th></tr></thead><tbody>' +
+      '<div class="tbl"><table data-c="k=Code;t=Description;v=Price B$;m=Unit|Conf.|Price date"><thead><tr><th>Code</th><th>Description</th><th>Unit</th><th class="r">Price B$</th><th>Conf.</th><th>Price date</th><th class="r">Best valid quote</th><th class="r">Quotes</th></tr></thead><tbody>' +
       shown.map(function (r) {
         return '<tr class="click" data-code="' + esc(r.code) + '"><td data-l="Code"><b>' + esc(r.code) + '</b></td><td data-l="Description">' + esc(r.name) +
           (r.source ? '<div class="s">' + esc(r.source) + '</div>' : '') + '</td><td data-l="Unit">' + esc(r.unit) + '</td><td class="r" data-l="Price B$"><b>' + money(r.price) + '</b></td>' +
@@ -127,7 +133,8 @@
   }
   var redrawT;
   function redrawRows() { clearTimeout(redrawT); redrawT = setTimeout(function () { var p = $('fQ').selectionStart; drawRes(); var f = $('fQ'); f.focus(); try { f.setSelectionRange(p, p); } catch (e) {} }, 180); }
-  function tile(n, l, cls) { return '<div class="tile ' + cls + '"><b>' + esc(n) + '</b><span>' + esc(l) + '</span></div>'; }
+  function tile(n, l, cls) { if (n === 0) cls = '';   // colour only when there is something to act on
+    return '<div class="tile ' + cls + '"><b>' + esc(n) + '</b><span>' + esc(l) + '</span></div>'; }
 
   /* ---------- one resource ---------- */
   function openItem(code) {
@@ -200,7 +207,7 @@
   /* ---------- quotes ---------- */
   function quoteTable(list, withCode) {
     if (!list.length) return '<p class="s">No quotes.</p>';
-    return '<div class="tbl"><table><thead><tr><th>Quote</th>' + (withCode ? '<th>Res code</th>' : '') + '<th>Supplier</th><th>Item</th><th class="r">Quoted</th><th class="r">B$ / unit</th><th>Quote date</th><th>Valid until</th><th>Status</th></tr></thead><tbody>' +
+    return '<div class="tbl"><table data-c="k=Quote;t=Item;v=B$ / unit;m=Supplier|Status"><thead><tr><th>Quote</th>' + (withCode ? '<th>Res code</th>' : '') + '<th>Supplier</th><th>Item</th><th class="r">Quoted</th><th class="r">B$ / unit</th><th>Quote date</th><th>Valid until</th><th>Status</th></tr></thead><tbody>' +
       list.map(function (q) {
         var vu = q.valid_until ? fdate(q.valid_until) : '<span class="s">' + esc((q.data && q.data['Valid until']) || '—') + '</span>';
         return '<tr' + (writer() ? ' class="click" data-q="' + esc(q.id) + '"' : '') + '><td data-l="Quote"><b>' + esc(q.id) + '</b></td>' + (withCode ? '<td data-l="Res code">' + esc(q.code || '—') + '</td>' : '') +
@@ -341,7 +348,7 @@
   function drawSup() {
     var w = words(S.sq), list = (S.lib.suppliers || []).filter(function (s) { return !w.length || hit([s.id, s.name, s.country, s.specialty, s.contact, s.email, s.phone].join(' '), w); });
     $('main').innerHTML = '<div class="bar"><input id="sQ" type="search" placeholder="Search supplier, country, specialty…" value="' + esc(S.sq) + '">' + (writer() ? '<button class="btn" id="sNew">+ Supplier</button>' : '') + '</div>' +
-      '<div class="tbl"><table><thead><tr><th>ID</th><th>Supplier</th><th>Country</th><th>Specialty</th><th>Contact</th><th>Email</th><th>Phone / WhatsApp</th><th class="r">Quotes</th></tr></thead><tbody>' +
+      '<div class="tbl"><table data-c="k=ID;t=Supplier;v=Country;m=Specialty|Phone / WhatsApp"><thead><tr><th>ID</th><th>Supplier</th><th>Country</th><th>Specialty</th><th>Contact</th><th>Email</th><th>Phone / WhatsApp</th><th class="r">Quotes</th></tr></thead><tbody>' +
       list.map(function (s) { return '<tr' + (writer() ? ' class="click" data-s="' + esc(s.id) + '"' : '') + '><td data-l="ID"><b>' + esc(s.id) + '</b></td><td data-l="Supplier">' + esc(s.name) + '</td><td data-l="Country">' + esc(s.country) + '</td>' +
         '<td data-l="Specialty">' + esc(s.specialty) + '</td><td data-l="Contact">' + esc(s.contact) + '</td><td data-l="Email">' + esc(s.email) + '</td><td data-l="Phone / WhatsApp">' + esc(s.phone) + '</td><td class="r" data-l="Quotes">' + (s.quotes || '') + '</td></tr>'; }).join('') +
       '</tbody></table></div>';
@@ -369,7 +376,7 @@
         var bu = {}; (S.bus.bu || []).forEach(function (b) { bu[b.code] = b; });
         var w = words(S.oq), list = S.sor.sor.filter(function (r) { return !w.length || hit([r.code, r.trade, r.description, r.ssor_ref].join(' '), w); });
         $('main').innerHTML = '<div class="bar"><input id="oQ" type="search" placeholder="Search code, trade, description, SSOR ref…" value="' + esc(S.oq || '') + '"></div>' +
-          '<div class="tbl"><table><thead><tr><th>Code</th><th>Trade</th><th>Description</th><th>Unit</th><th class="r">Net cost B$</th><th class="r">All-in B$</th><th>SSOR ref</th></tr></thead><tbody>' +
+          '<div class="tbl"><table data-c="k=Code;t=Description;v=All-in B$;m=Unit|Trade"><thead><tr><th>Code</th><th>Trade</th><th>Description</th><th>Unit</th><th class="r">Net cost B$</th><th class="r">All-in B$</th><th>SSOR ref</th></tr></thead><tbody>' +
           list.slice(0, 500).map(function (r) { var b = bu[r.code];
             return '<tr' + (b ? ' class="click" data-bu="' + esc(r.code) + '"' : '') + '><td data-l="Code"><b>' + esc(r.code) + '</b></td><td data-l="Trade">' + esc(r.trade) + '</td><td data-l="Description">' + esc(r.description) +
               (b ? '' : '<div class="s">no build-up: fixed as loaded</div>') + '</td><td data-l="Unit">' + esc(r.unit) + '</td>' +
@@ -382,7 +389,7 @@
   }
   function logTable(list) {
     if (!list.length) return '<p class="s">No price changes recorded.</p>';
-    return '<div class="tbl"><table><thead><tr><th>Date</th><th>Code</th><th>Item</th><th class="r">Old B$</th><th class="r">New B$</th><th>Source</th><th>By</th><th>Note</th></tr></thead><tbody>' +
+    return '<div class="tbl"><table data-c="k=Code;t=Item;v=New B$;m=Date|Old B$:"><thead><tr><th>Date</th><th>Code</th><th>Item</th><th class="r">Old B$</th><th class="r">New B$</th><th>Source</th><th>By</th><th>Note</th></tr></thead><tbody>' +
       list.map(function (l) { return '<tr><td data-l="Date">' + esc(l.on_text || String(l.at).slice(0, 10)) + '</td><td data-l="Code">' + esc(l.code) + '</td><td data-l="Item">' + esc(l.item) + (l.unit ? ' (' + esc(l.unit) + ')' : '') + '</td>' +
         '<td class="r" data-l="Old B$">' + money(l.old_price) + '</td><td class="r" data-l="New B$"><b>' + money(l.new_price) + '</b></td><td data-l="Source">' + esc(l.source) + (safeUrl(l.link) ? ' <a href="' + esc(safeUrl(l.link)) + '" target="_blank" rel="noopener noreferrer">link</a>' : '') + '</td>' +
         '<td data-l="By">' + esc(l.by_name) + '</td><td data-l="Note">' + esc(l.note) + '</td></tr>'; }).join('') + '</tbody></table></div>';
@@ -427,14 +434,14 @@
       $('main').innerHTML = '<div class="tiles">' + tile(all.length, 'build-ups', '') + tile(moved, 'moved more than 15%, not checked', moved ? 'amb' : 'ok') +
         tile(errs, 'with errors', errs ? 'red' : 'ok') + tile(all.filter(function (b) { return b.weak; }).length, 'use a weak price', '') + '</div>' +
         (all.length ? '' : '<div class="note w">No build-ups yet.' + (writer() ? ' Load masterlist v4 again on the <b>Load</b> tab (tick "Replace everything") to bring the Build-ups, Outputs and Labour &amp; Plant tabs in.' : '') + '</div>') +
-        '<div class="bar"><input id="bQ" type="search" placeholder="Search code, description, source…" value="' + esc(S.bq) + '">' +
+        '<div class="bar top1"><input id="bQ" type="search" placeholder="Search code, description, source…" value="' + esc(S.bq) + '">' +
         '<select id="bT"><option value="">All trades</option>' + trades.map(function (t) { return '<option' + (t === S.bt ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select>' +
         '<select id="bF">' + [['', 'All'], ['moved', 'Moved > 15%'], ['err', 'With errors'], ['weak', 'Weak price'], ['subcon', 'Sub-contract quote']]
           .map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === S.bf ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
         (writer() ? '<button class="pill" id="bMk" type="button">' + esc(markup()) + ' ✎</button><button class="btn" id="bNew">+ Build-up</button>' +
           (moved ? '<button class="btn" id="bAck">All moved rates checked</button>' : '') + '<button class="btn" id="bRe">Recalculate</button>'
           : '<span class="pill">' + esc(markup()) + '</span>') + '</div>' +
-        '<div class="tbl"><table><thead><tr><th>Code</th><th>Trade</th><th>Description</th><th>Unit</th><th class="r">Lines</th><th class="r">Direct cost used B$</th><th class="r">All-in B$</th><th>Check</th></tr></thead><tbody>' +
+        '<div class="tbl"><table data-c="k=Code;t=Description;v=All-in B$;m=Unit|Trade|Check"><thead><tr><th>Code</th><th>Trade</th><th>Description</th><th>Unit</th><th class="r">Lines</th><th class="r">Direct cost used B$</th><th class="r">All-in B$</th><th>Check</th></tr></thead><tbody>' +
         list.slice(0, 500).map(function (b) {
           return '<tr class="click" data-bu="' + esc(b.code) + '"><td data-l="Code"><b>' + esc(b.code) + '</b></td><td data-l="Trade">' + esc(b.trade) + '</td>' +
             '<td data-l="Description">' + esc(b.description) + (b.source ? '<div class="s">' + esc(b.source) + '</div>' : '') + '</td><td data-l="Unit">' + esc(b.unit) + '</td>' +
@@ -576,7 +583,7 @@
       var errs = all.filter(function (o) { return o.err; }).length;
       $('main').innerHTML = (errs ? '<div class="note bad">' + errs + ' key(s) cannot be worked out: see the red lines.</div>' : '') +
         '<div class="bar"><input id="kQ" type="search" placeholder="Search key, parameter, used in…" value="' + esc(S.kq) + '">' + (writer() ? '<button class="btn" id="kNew">+ Key</button>' : '') + '</div>' +
-        '<div class="tbl"><table><thead><tr><th>Key</th><th>Parameter</th><th class="r">Value</th><th>Unit</th><th>Formula</th><th>Used in</th></tr></thead><tbody>' +
+        '<div class="tbl"><table data-c="k=Key;t=Parameter;v=Value;m=Unit"><thead><tr><th>Key</th><th>Parameter</th><th class="r">Value</th><th>Unit</th><th>Formula</th><th>Used in</th></tr></thead><tbody>' +
         list.map(function (o) {
           var head = o.grp && o.grp !== grp ? '<tr class="tot"><td colspan="6">' + esc(o.grp) + '</td></tr>' : ''; grp = o.grp || grp;
           var plain = /^-?\d+(\.\d+)?$/.test(String(o.expr).trim());
@@ -699,7 +706,7 @@
         '<input type="file" id="paFile" accept=".xlsx,.xlsm,.xls" multiple><div id="paOut"></div></details>' : '') +
       '<div class="tiles">' + tile(T.length, 'tenders loaded', '') + tile(sum('items'), 'past build-ups', '') + tile(sum('bq'), 'past BQ lines', '') +
         tile(sum('promoted'), 'promoted to build-ups', '') + (full ? tile(sum('wins'), 'winning rates entered', '') : '') + '</div>' +
-      (T.length ? '<div class="tbl"><table><thead><tr><th>Tender</th><th>Title / client</th><th class="r">Build-ups</th><th class="r">BQ lines</th><th class="r">BQ total B$</th><th>Status</th>' +
+      (T.length ? '<div class="tbl"><table data-c="k=Tender;t=Title / client;v=BQ total B$;m=Status|Build-ups:|BQ lines:"><thead><tr><th>Tender</th><th>Title / client</th><th class="r">Build-ups</th><th class="r">BQ lines</th><th class="r">BQ total B$</th><th>Status</th>' +
         (full ? '<th class="r">Our sum B$</th><th>Winner</th><th class="r">Winning sum B$</th><th class="r">Diff</th>' : '') + '<th>Loaded</th></tr></thead><tbody>' +
         T.map(function (t) { var r = R(t); return '<tr class="click" data-t="' + esc(t.tender) + '"' + (t.tender === S.pt ? ' style="outline:2px solid var(--pri)"' : '') + '><td data-l="Tender"><b>' + esc(t.tender) + '</b></td>' +
           '<td data-l="Title / client">' + (r.arza_no ? esc(r.title) + '<div class="s">' + esc(r.client || '') + (r.closing_date ? ' · closed ' + fdate(r.closing_date) : '') + '</div>' : '<span class="s">' + esc(t.kind) + (/^T\d+$/i.test(t.tender) ? ' · not in QS CRM Tenders' : '') + '</span>') + '</td>' +
@@ -713,7 +720,7 @@
         '<input id="pQ" type="search" placeholder="' + (bqv ? 'Search all past BQ lines: description, heading, unit, tender…' : 'Search all past build-ups: description, resource, tender…') + '" value="' + esc(S.pq) + '">' +
         (S.pt ? '<span class="pill">' + esc(S.pt) + ' <a href="#" id="pClr" title="Show all tenders">×</a></span>' : '') + '</div>' +
       (!(S.pt || S.pq) ? '<p class="s">Pick a tender or search to see its ' + (bqv ? 'BQ lines' : 'build-ups') + '.</p>' : bqv ? bqTable(full) :
-        (S.pitems ? '<div class="tbl"><table><thead><tr><th>Tender</th><th>Item</th><th>Description</th><th>Unit</th><th class="r">Direct cost B$</th><th class="r">Rate B$</th><th class="r">Lines</th><th>Promoted</th></tr></thead><tbody>' +
+        (S.pitems ? '<div class="tbl"><table data-c="k=Item;t=Description;v=Rate B$;m=Unit|Tender|Promoted"><thead><tr><th>Tender</th><th>Item</th><th>Description</th><th>Unit</th><th class="r">Direct cost B$</th><th class="r">Rate B$</th><th class="r">Lines</th><th>Promoted</th></tr></thead><tbody>' +
         items.map(function (a) { return '<tr class="click" data-pa="' + esc(a.id) + '"><td data-l="Tender">' + esc(a.tender) + '</td><td data-l="Item">' + esc(a.item) + '</td><td data-l="Description">' + esc(a.description) + '</td>' +
           '<td data-l="Unit">' + esc(a.unit) + '</td><td class="r" data-l="Direct cost B$">' + money(a.used != null ? a.used : a.direct) + '</td><td class="r" data-l="Rate B$"><b>' + money(a.rate) + '</b></td>' +
           '<td class="r" data-l="Lines">' + (a.lines || []).length + '</td><td data-l="Promoted">' + (a.promoted_to ? '<span class="b ok">' + esc(a.promoted_to) + '</span>' : '') + '</td></tr>'; }).join('') +
@@ -730,7 +737,7 @@
   function bqTable(full) {
     if (!S.pbq) return '<p class="s">Loading…</p>';
     var L = S.pbq.lines || [], w = writer() && full;
-    return '<div class="tbl"><table><thead><tr><th>Tender</th><th>Bill</th><th>Item</th><th>Description</th><th class="r">Qty</th><th>Unit</th><th class="r">Rate B$</th><th class="r">Amount B$</th>' +
+    return '<div class="tbl"><table data-c="k=Item;t=Description+;v=Rate B$;m=Unit|Tender|Bill|Qty:"><thead><tr><th>Tender</th><th>Bill</th><th>Item</th><th>Description</th><th class="r">Qty</th><th>Unit</th><th class="r">Rate B$</th><th class="r">Amount B$</th>' +
       (full ? '<th class="r">Winning rate B$</th><th class="r">Ours vs winner</th>' : '') + '</tr></thead><tbody>' +
       L.map(function (l) { return '<tr' + (w ? ' class="click" data-bq="' + esc(l.id) + '" title="Enter the winning rate"' : '') + '><td data-l="Tender">' + esc(l.tender) + '</td><td data-l="Bill">' + esc(l.bill) + (l.page ? '<div class="s">p. ' + esc(l.page) + '</div>' : '') + '</td>' +
         '<td data-l="Item"><b>' + esc(l.item) + '</b></td><td data-l="Description">' + (l.heading ? '<div class="s">' + esc(l.heading) + '</div>' : '') + esc(l.description) + (l.remarks ? '<div class="s">' + esc(l.remarks) + '</div>' : '') + '</td>' +
@@ -800,7 +807,7 @@
         'Refresh these monthly: get quotes for the ones marked <b>Refresh</b> (price over 6 months old, no date, Conf. C or no valid quote).</p>' +
       '<div class="tiles">' + tile((S.top.rows || []).length, 'resources on the list', '') + tile(due, 'due for refresh', due ? 'amb' : '') + tile('B$ ' + money(S.top.total), 'value in past build-ups', '') + '</div>' +
       '<div class="bar"><label class="chk"><input type="checkbox" id="tDue"' + (S.tdue ? ' checked' : '') + '> Only those due for refresh</label><button class="btn" id="tXl" type="button">Download Excel</button></div>' +
-      (rows.length ? '<div class="tbl"><table><thead><tr><th class="r">#</th><th>Code</th><th>Resource</th><th>Unit</th><th class="r">Library price B$</th><th>Conf.</th><th>Price date</th><th>Best valid quote</th>' +
+      (rows.length ? '<div class="tbl"><table data-c="k=Code;t=Resource;v=Library price B$;m=Unit|Conf.|Price date|Refresh"><thead><tr><th class="r">#</th><th>Code</th><th>Resource</th><th>Unit</th><th class="r">Library price B$</th><th>Conf.</th><th>Price date</th><th>Best valid quote</th>' +
         '<th class="r">Value B$</th><th class="r">Share</th><th class="r">Tenders</th><th>Refresh</th></tr></thead><tbody>' +
         rows.map(function (r) { var b = r.best;
           return '<tr class="click" data-code="' + esc(r.code) + '"><td class="r" data-l="#">' + esc(r.rank) + '</td><td data-l="Code"><b>' + esc(r.code) + '</b></td><td data-l="Resource">' + esc(r.name) +
@@ -911,9 +918,10 @@
     $('dlgX').onclick = closeDialog;
     $('dlg').onclick = function (e) { if (e.target === this) closeDialog(); };
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('dlg').hidden) closeDialog(); });
-    document.querySelectorAll('#tabs button').forEach(function (b) { b.onclick = function () { setTab(b.dataset.t); }; });
-    if (location.hash === '#moved' || location.hash === '#bu') { S.tab = 'bu'; S.bf = location.hash === '#moved' ? 'moved' : ''; document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.t === 'bu'); }); }
-    else if (/^#(top|past|quo|res|match|cap)$/.test(location.hash)) { S.tab = location.hash === '#match' ? 'quo' : location.hash.slice(1); S.match = location.hash === '#match'; document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.t === S.tab); }); }
+    document.querySelectorAll('#tabs [data-t]').forEach(function (b) { b.onclick = function () { S.last[b.closest('.tg').dataset.g] = b.dataset.t; setTab(b.dataset.t); }; });
+    document.querySelectorAll('#tabs [data-tg]').forEach(function (b) { b.onclick = function () { setTab(S.last[b.dataset.tg]); }; });
+    if (location.hash === '#moved' || location.hash === '#bu') { S.tab = 'bu'; S.bf = location.hash === '#moved' ? 'moved' : ''; markTab(); }
+    else if (/^#(top|past|quo|res|match|cap)$/.test(location.hash)) { S.tab = location.hash === '#match' ? 'quo' : location.hash.slice(1); S.match = location.hash === '#match'; markTab(); }
     $('main').addEventListener('click', function (e) { var tr = e.target.closest && e.target.closest('tr[data-code]'); if (tr) openItem(tr.dataset.code); });
     document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[href="#"]'); if (a) e.preventDefault(); }, true);
     try {

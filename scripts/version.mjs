@@ -89,7 +89,7 @@ else if (cmd === 'check') {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'qscrm-'));
   const blocks = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
   blocks.forEach((b, i) => fs.writeFileSync(path.join(tmp, `inline${i}.js`), b));
-  const files = blocks.map((_, i) => path.join(tmp, `inline${i}.js`)).concat(['config.js', 'pricing.js', 'estimate.js'].concat(fs.existsSync(path.join(root, 'src')) ? fs.readdirSync(path.join(root, 'src')).map(f => 'src/' + f) : []).map(f => path.join(root, f)));
+  const files = blocks.map((_, i) => path.join(tmp, `inline${i}.js`)).concat(['config.js', 'pricing.js', 'estimate.js', 'pagehead.js', 'phoneui.js'].concat(fs.existsSync(path.join(root, 'src')) ? fs.readdirSync(path.join(root, 'src')).map(f => 'src/' + f) : []).map(f => path.join(root, f)));
   for (const f of files) { try { execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' }); } catch (e) { errs.push('Syntax error in ' + path.basename(f) + ': ' + String(e.stderr).split('\n').slice(0, 4).join(' ')); } }
   if (errs.length) { console.error('Version / build check FAILED:\n - ' + errs.join('\n - ')); process.exit(1); }
   console.log(`OK: v${v} — index.html, changelog, CHANGELOG.md${sv ? ', schema.sql v' + sv : ''}${gv ? ', Code.gs v' + gv : ''}; ${files.length} scripts pass the syntax check`);

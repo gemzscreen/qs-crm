@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-BBH8gxBnW8+iVHrAJg7xfVh87ZkvjKYESNOEzQWjqVU=' 'sha256-uriYN6ffgivSxJZOZN4SpV4lYHntvr3lYMi25x2TNTo=' 'sha256-LRUW1TyW7aNHEnGB+A4AcIwuUVxusFh0iJiyFo8RKQc=' 'sha256-EIv3+k9DiSqbYb+K1lGiBECnwIDYEj3RVZfjiJsp0l0=' 'sha256-ouGz4T8UVL7o43QSRdpv6feYxUtQTyXoaUSfpRZMFeg=' 'sha256-Ogm8WN9evIZH3c+KlMsrt/eD4j8cIl1dQYhRO/rm6SE=' 'sha256-eKPFcmINUczlQ9U8/2IOk2v7OfWA9N5xcX/6qLbX6r0=' 'sha256-xgF2qFywCm8kswKReCIBo78oswv5/WvyFDO2eo2Kvoo=' 'sha256-6MVmCQo1AfQMFrRgR0tr+8u4IbQMn1OHr2DH4g6Q+g8=' 'sha256-pyKv4pQluJIapmLknZNUAT/3Gn1w356Q7f0UNzFUqi8=' 'sha256-xYbAnYNeJ4Ljb+RyV4hbkcmw2jZg+NJf+pBLWBZHc2k=' 'sha256-d2OCwzSaZ8F/AqraPg9XnbhYmXbvT86ndT9DQotLTzY=' 'sha256-R9Pef9JirvV6bGvMkrn3gC/Ul873xX7dOSR1bu6A4PM=' 'sha256-uaWIfRNDEliG8cjyZ3B98ZWxS+aN/b5kuSRu22V4Qh4=' 'sha256-LUw2dNUJiqxbwgpDoLTvqe1YVB5QXdqjNf+D3dtGbxE=' 'sha256-GxTuwd0HmNI3KCR3MvOnFsr9gi7vUda2P/lU+7pzavs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://script.google.com https://script.googleusercontent.com https://dns.google https://cloudflare-dns.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-BBH8gxBnW8+iVHrAJg7xfVh87ZkvjKYESNOEzQWjqVU=' 'sha256-uriYN6ffgivSxJZOZN4SpV4lYHntvr3lYMi25x2TNTo=' 'sha256-LRUW1TyW7aNHEnGB+A4AcIwuUVxusFh0iJiyFo8RKQc=' 'sha256-EIv3+k9DiSqbYb+K1lGiBECnwIDYEj3RVZfjiJsp0l0=' 'sha256-ouGz4T8UVL7o43QSRdpv6feYxUtQTyXoaUSfpRZMFeg=' 'sha256-Ogm8WN9evIZH3c+KlMsrt/eD4j8cIl1dQYhRO/rm6SE=' 'sha256-eKPFcmINUczlQ9U8/2IOk2v7OfWA9N5xcX/6qLbX6r0=' 'sha256-xgF2qFywCm8kswKReCIBo78oswv5/WvyFDO2eo2Kvoo=' 'sha256-6MVmCQo1AfQMFrRgR0tr+8u4IbQMn1OHr2DH4g6Q+g8=' 'sha256-pyKv4pQluJIapmLknZNUAT/3Gn1w356Q7f0UNzFUqi8=' 'sha256-xYbAnYNeJ4Ljb+RyV4hbkcmw2jZg+NJf+pBLWBZHc2k=' 'sha256-d2OCwzSaZ8F/AqraPg9XnbhYmXbvT86ndT9DQotLTzY=' 'sha256-R9Pef9JirvV6bGvMkrn3gC/Ul873xX7dOSR1bu6A4PM=' 'sha256-uaWIfRNDEliG8cjyZ3B98ZWxS+aN/b5kuSRu22V4Qh4=' 'sha256-NWwvAN8HL9BYS75m4zXwCUgBHHcWnBGnNDITZzKYBqQ=' 'sha256-GxTuwd0HmNI3KCR3MvOnFsr9gi7vUda2P/lU+7pzavs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://script.google.com https://script.googleusercontent.com https://dns.google https://cloudflare-dns.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="description" content="ARZA SDN BHD QS CRM — tenders, contract BQ, pricing, procurement and projects.">
 <meta name="theme-color" content="#1f1f8a">
@@ -18,6 +18,7 @@
 <!-- v3.2.1: the Excel library (880 KB) is loaded in the background after the page shows - see needXlsx() -->
 <script src="vendor/supabase-js-2.119.0.js"></script>
 <script src="config.js"></script>
+<script src="phoneui.js"></script>
 <style>
 :root{
   --brand:#120377;--brand2:#2a1d9c;--bink:#120377;--bar:#120377;--accent:#c8762b;
@@ -27,7 +28,7 @@
   --mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;color-scheme:light;
   --s1:#2a78d6;--s2:#eb6834;--s3:#1baf7a;--s4:#eda100;--s5:#e87ba4;--s6:#008300;--s7:#6250d6;--s8:#9aa3ad;
   --good:#0ca30c;--crit:#d03b3b;--wait:#9aa3ad;
-  --exp:#1e7a4c;--expbg:#e8f5ee;--imp:#b5651d;--impbg:#fcefe2;
+  --exp:#1e7a4c;--expbg:#e8f5ee;--imp:#8a4a12;--impbg:#fcefe2;
 }
 [data-theme=dark]{
   --brand:#3f33c9;--brand2:#5446dd;--bink:#aeb3ff;--bar:#0e0f2b;
@@ -127,7 +128,7 @@ main{padding:18px 20px 30px;max-width:1500px;margin:0 auto;width:100%;flex:1}
 .donut .seg{transition:stroke-width .1s}
 .donut .seg:hover{stroke-width:26}
 .dc1{font-size:15px;font-weight:700;fill:var(--ink)}
-.dc2{font-size:10.5px;fill:var(--ink3)}
+.dc2{font-size:11.5px;fill:var(--ink3)}
 .leg{list-style:none;margin:0;padding:0;font-size:12.5px;flex:1;min-width:200px}
 .leg li{display:grid;grid-template-columns:12px 1fr auto 40px;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line2);color:var(--ink2)}
 .leg li:last-child{border-bottom:none}
@@ -140,9 +141,9 @@ main{padding:18px 20px 30px;max-width:1500px;margin:0 auto;width:100%;flex:1}
 .hbar{max-height:none;width:auto;max-width:100%}
 .vbar .grid{stroke:var(--line2);stroke-width:1}
 .vbar .axis,.hbar .axis{stroke:var(--line);stroke-width:1}
-.vbar .ax{font-size:10px;fill:var(--ink3)}
-.vbar .vl,.hbar .vl{font-size:10.5px;font-weight:600;fill:var(--ink2);font-variant-numeric:tabular-nums}
-.hbar .hl{font-size:11px;fill:var(--ink2);font-family:var(--mono)}
+.vbar .ax{font-size:11.5px;fill:var(--ink3)}
+.vbar .vl,.hbar .vl{font-size:11.5px;font-weight:600;fill:var(--ink2);font-variant-numeric:tabular-nums}
+.hbar .hl{font-size:11.5px;fill:var(--ink2);font-family:var(--mono)}
 .vbar g:hover path,.hbar g:hover path{filter:brightness(1.12)}
 .vtip{position:fixed;z-index:70;pointer-events:none;background:#16202c;color:#fff;font-size:12px;padding:6px 9px;border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.25);max-width:320px}
 .count{font-size:12.5px;color:var(--ink3);margin-left:auto}
@@ -346,8 +347,8 @@ table.mlt td.clipc{max-width:190px;white-space:nowrap;overflow:hidden;text-overf
 main>.bar:first-child{margin-bottom:16px}
 .kpi,.tbl,.card,#vUS .card{border-radius:10px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
 .kpi{position:relative;overflow:hidden;transition:box-shadow .15s,transform .15s}
-.kpi::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--brand2);opacity:.85}
-.kpi:nth-child(5n+2)::before{background:var(--s1)} .kpi:nth-child(5n+3)::before{background:var(--s3)} .kpi:nth-child(5n+4)::before{background:var(--s4)} .kpi:nth-child(5n+5)::before{background:var(--s2)}
+/* v5.12.0: plain boxes; an edge colour only when the figure needs action (kpiCls) */
+.kpi.act::before,.kpi.late::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--s4)}.kpi.late::before{background:var(--crit)}.kpi.act.num .v,.kpi.act:not(.num) .s{color:var(--warn)}.kpi.late.num .v,.kpi.late:not(.num) .s{color:var(--bad)}.kpi.act:not(.num) .s,.kpi.late:not(.num) .s{font-weight:600}
 .kpi[data-go]:hover{box-shadow:0 6px 18px rgba(16,24,40,.08);transform:translateY(-1px)}
 tbody tr{transition:background .1s}
 tbody tr:hover td{background:var(--hover)}
@@ -396,9 +397,10 @@ tbody tr:hover td{background:var(--hover)}
 .vf-Unverified{background:var(--mutebg);color:var(--mute)} .vf-Checked{background:var(--infobg);color:var(--info)} .vf-Verified{background:var(--okbg);color:var(--ok)} .vf-Failed{background:var(--badbg);color:var(--bad)}
 .ss-Inactive{background:var(--mutebg);color:var(--mute)} .ss-Blacklisted{background:var(--badbg);color:var(--bad)}
 .zn{display:inline-block;font-size:11.5px;font-weight:600;padding:1px 7px;border-radius:9px;border:1px solid var(--line);color:var(--ink2);white-space:nowrap}
-.zn.z1{border-color:var(--s3);color:var(--s3)} .zn.z2{border-color:var(--s1);color:var(--s1)} .zn.z3{border-color:var(--s7);color:var(--s7)} .zn.z4{border-color:var(--s2);color:var(--s2)} .zn.z5{border-color:var(--s8);color:var(--ink3)}
-.cat{display:inline-block;font-family:var(--mono);font-size:11px;font-weight:600;padding:1px 6px;border-radius:5px;background:var(--line2);color:var(--bink)}
-.nbadge{display:inline-block;min-width:18px;padding:0 6px;margin-left:6px;border-radius:9px;background:var(--accent);color:#fff;font-style:normal;font-size:11px;line-height:17px;text-align:center;vertical-align:1px}
+.zn::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;background:var(--s8);vertical-align:1px}
+.zn.z1::before{background:var(--s3)} .zn.z2::before{background:var(--s1)} .zn.z3::before{background:var(--s7)} .zn.z4::before{background:var(--s2)}
+.cat{display:inline-block;font-family:var(--mono);font-size:11.5px;font-weight:600;padding:1px 6px;border-radius:5px;background:var(--line2);color:var(--bink)}
+.nbadge{display:inline-block;min-width:18px;padding:0 6px;margin-left:6px;border-radius:9px;background:#a85d1c;color:#fff;font-style:normal;font-size:11.5px;line-height:17px;text-align:center;vertical-align:1px}
 .modal .box.xwide{width:min(1120px,100%);max-height:90vh}
 .modal dl.rec{display:grid;grid-template-columns:150px 1fr;gap:5px 12px;margin:0 0 6px;font-size:13px} .modal dl.rec dt{color:var(--ink3)} .modal dl.rec dd{margin:0;word-break:break-word}
 .modal .psec{margin:16px 0 6px;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--ink3)} .modal .psec .hint{text-transform:none;letter-spacing:0;font-weight:400;margin-left:6px}
@@ -490,7 +492,7 @@ th.mp-cur,td.mp-cur{background:var(--line2)}
 
 /* v3.2.2: notifications + profile picture */
 .top .ibtn{position:relative}
-.bdg{position:absolute;top:-6px;right:-6px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#e5484d;color:#fff;font:700 10.5px/17px inherit;font-style:normal;text-align:center;box-shadow:0 0 0 2px var(--bar)}
+.bdg{position:absolute;top:-6px;right:-6px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#c9282d;color:#fff;font:700 11.5px/17px inherit;font-style:normal;text-align:center;box-shadow:0 0 0 2px var(--bar)}
 .ddm.notif{width:370px;max-width:calc(100vw - 16px);padding:0;max-height:min(70vh,560px);overflow:auto}
 .nt-h{display:flex;align-items:baseline;gap:8px;padding:12px 14px 10px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card);z-index:1}
 .nt-h b{font-size:14px}.nt-h span{flex:1;font-size:12px;color:var(--ink3)}.ddm.notif .nt-h a{display:inline;padding:0;font-size:12px;color:var(--brand2);background:none}
@@ -518,6 +520,17 @@ table.pft td:first-child{width:56%}
 #vPF .kpis{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 .pfgrid>*{min-width:0}
 @media (max-width:1000px){.pfgrid{grid-template-columns:minmax(0,1fr)}}
+/* v5.12.0: phones - search first, figures in one strip, filters behind one button (phoneui.js) */
+.fbtn{display:none}.fbtn.on{border-color:var(--bink);color:var(--bink);font-weight:600}
+@media (max-width:720px){
+  #vMain:not(.hidden){display:flex;flex-direction:column}#vMain>*{flex:none;min-width:0}#vMain>.bar.fbar{order:-1}
+  #vMain .kpis,#vMain .types,#vFM .kpis,#vSP .kpis,#vRF .kpis{display:flex!important;overflow-x:auto;gap:8px;scrollbar-width:none;margin:0 -20px 10px;padding:0 20px}
+  #vMain .kpi,#vFM .kpi,#vSP .kpi,#vRF .kpi,#vMain .tcard{flex:0 0 auto;width:138px;padding:8px 11px}
+  #vMain .kpi .v,#vFM .kpi .v,#vSP .kpi .v,#vRF .kpi .v{font-size:17px}#vMain .kpi .l,#vFM .kpi .l,#vSP .kpi .l,#vRF .kpi .l{letter-spacing:.2px;line-height:1.25}
+  .bar.fbar input[type=search]{flex:1 1 180px;min-width:0}.fbtn{display:inline-block}
+  .bar.fbar:not(.fopen) select,.bar.fbar:not(.fopen) .chkrow{display:none}.bar.fbar.fopen select{flex:1 1 45%;min-width:0;order:5}
+  .bar .btn,.bar input[type=search],.bar select{min-height:38px}
+}
 </style>
 </head>
 <body>
@@ -662,7 +675,7 @@ table.pft td:first-child{width:56%}
 <footer class="foot">
   <div class="fl"><span class="conn hidden" id="conn"><i></i><span></span></span><span class="fclock" id="fclock"></span></div>
   <div class="fc"><b>QS CRM ARZA SDN BHD</b> — Powered by <a href="https://darkwizlab.com" target="_blank" rel="noopener">Darkwiz Lab</a> 2026</div>
-  <div class="fr"><button id="btnVer" class="ver" title="What's new">v5.11.0</button></div>
+  <div class="fr"><button id="btnVer" class="ver" title="What's new">v5.12.0</button></div>
 </footer>
 
 <div class="modal hidden" id="verModal" role="dialog" aria-label="Change log"><div class="box">
@@ -3812,8 +3825,18 @@ table.pft td:first-child{width:56%}
 (function(){
 'use strict';
 /* ---------- version & user ---------- */
-var APP = { name:'ARZA QS CRM SYSTEM', version:'5.11.0', user:'Gemz' };
+var APP = { name:'ARZA QS CRM SYSTEM', version:'5.12.0', user:'Gemz' };
 var CHANGELOG = [
+  { v:'5.12.0', date:'22 Dec 2026', items:[
+    'Design release. No change to data, prices or calculations.',
+    'ASOR and Estimate Engine on a phone: each row is now two short lines (description and price, then code, unit and status) and 50 rows load at a time with a Show more button. Tap a row for the rest.',
+    'Phones: the search box comes first on Tenders and in ASOR, the figures sit in one strip that scrolls sideways, and the filters open from one Filters button that shows how many are on.',
+    'ASOR and Estimate Engine have the same top bar as QS CRM: all menus you may open, the bell, the theme button and your account menu. The bell opens the notifications in QS CRM.',
+    'ASOR: the 12 tabs are in three groups. Prices: Resources, Quotes, Suppliers, Refresh list, Capture. Rates: ARZA SOR, Build-ups, Outputs, Labour & Plant. History: Past tenders, Price log, Load.',
+    'Figures have plain boxes. A colour now means action is needed: amber = to chase or decide, red = overdue or expired.',
+    'Easier to read: darker Import button, supplier zone labels and badges, larger chart and Reports labels, and larger suggestion buttons on phones.',
+    'No database or Code.gs change.'
+  ]},
   { v:'5.11.0', date:'22 Dec 2026', items:[
     'ASOR \u203a Capture (new tab): load supplier prices from an Excel or CSV sheet. Every row is checked before saving: missing details, duplicates, units, exchange rate, validity and the change against the ASOR price (over 15% check, over 30% big change). Rows are saved as Logged quotes and new suppliers are added. No ASOR price changes until you adopt it.',
     'ASOR \u203a Quotes \u203a Match them to resources: quotes without a resource code are listed with their closest ASOR resources, so they can be used for pricing.',
@@ -4512,7 +4535,7 @@ function enter(){
   $('bell').classList.toggle('hidden', fileMode()||!S.me); NT.items=[]; notifDraw();
   clearInterval(NT.timer); if(!fileMode()) NT.timer=setInterval(function(){ if(S.me&&!document.hidden) notifLoad(); }, 300000);   // every 5 minutes
   if(!fileMode()){ if(can('rfq')) prLoad(true).catch(function(){}); setsLoad(true).catch(function(){}); }   // review-queue badge, letterhead, Drive link (quietly)
-  fillFilters(); showView(homeView()); openFromHash();
+  fillFilters(); if(!viewFromHash()) showView(homeView()); openFromHash();
 }
 function refresh(){
   if(fileMode()) return Promise.resolve();
@@ -4637,7 +4660,7 @@ function render(){
     ['Value priced (B$)', money0(bid), sub.length+' submitted / decided'],
     ['Win rate', (won.length+lost.length)? Math.round(won.length/(won.length+lost.length)*100)+'%':'–', won.length+' won · '+lost.length+' lost'],
     ['Won value (B$)', money0(wonV), won.length? won.length+' contract'+(won.length>1?'s':''):'No results recorded yet']
-  ].map(function(k){ return '<div class="kpi"><div class="l">'+k[0]+'</div><div class="v">'+k[1]+'</div><div class="s">'+k[2]+'</div></div>'; }).join('');
+  ].map(function(k){ return '<div class="kpi'+kpiCls(k[0],k[1],k[2])+'"><div class="l">'+k[0]+'</div><div class="v">'+k[1]+'</div><div class="s">'+k[2]+'</div></div>'; }).join('');
   var tot=S.tenders.length, fl=filterNote();
   $('scope').textContent = fl ? 'Figures above: '+fl : 'Figures above: all records';
   $('count').textContent = list.length===tot ? tot+' records' : list.length+' of '+tot+' records';
@@ -4863,6 +4886,16 @@ function toggleFull(e){
     return;
   }
   $('drawer').classList.toggle('full'); drawHead();
+}
+/* v5.12.0: the menus of the ASOR pages open index.html#view=<page>; bell, profile and whatsnew open on the home page */
+function viewFromHash(){
+  var m=location.hash.match(/^#view=(\w+)$/); if(!m) return false;
+  history.replaceState(null,'',location.pathname+location.search);
+  var v=m[1]; if(v==='fmreports'){ FM.tab='reports'; FM.rep='dash'; v='fm'; }
+  if(VIEW_AREA[v]&&v!=='rfq'&&v!=='rfqedit'&&v!=='project'&&v!=='store'){ showView(v); return true; }
+  showView(homeView());
+  if(v==='bell') toggleMenu($('bell')); else if(v==='profile') account(); else if(v==='whatsnew') showVersions();
+  return true;
 }
 function openFromHash(){
   var m=location.hash.match(/open=([TP]\d+)(?:&tab=(\w+))?/); if(!m) return;
@@ -5865,7 +5898,12 @@ function showMigrate(file){
 
 /* ---------- v2.2.0: dashboard, BQ library + rate history, masterlist (read only) ---------- */
 function needLive(el, what){ if(!fileMode()) return false; el.innerHTML='<div class="empty">'+esc(what)+' needs the live database — sign in (not available in read-only file mode).</div>'; return true; }
-function kpiRow(kp){ return '<div class="kpis">'+kp.map(function(k){ return '<div class="kpi"'+(k[3]?' style="cursor:pointer" data-go="'+esc(k[3])+'"':'')+'><div class="l">'+esc(k[0])+'</div><div class="v">'+k[1]+'</div><div class="s">'+esc(k[2]||'')+'</div></div>'; }).join('')+'</div>'; }
+/* v5.12.0: a figure gets a colour only when it needs action: late = overdue / expired, act = to chase or decide */
+function kpiCls(l,v,s){ var n=parseFloat(String(v).replace(/<[^>]*>/g,'').replace(/[^\d.]/g,''))||0; s=String(s||'');
+  if(n>0&&/^overdue|expired|^over 90 days/i.test(l)) return ' late num';
+  if(n>0&&/^(chase today|completed, not certified|to certify|to fix)/i.test(l)) return ' act num';
+  return /^[1-9]\d* past the|^behind plan/i.test(s)?' late':/^[1-9]\d* (closing within|waiting 30\+)/i.test(s)?' act':''; }   // the note needs action: edge and note, not the figure
+function kpiRow(kp){ return '<div class="kpis">'+kp.map(function(k){ return '<div class="kpi'+kpiCls(k[0],k[1],k[2])+'"'+(k[3]?' style="cursor:pointer" data-go="'+esc(k[3])+'"':'')+'><div class="l">'+esc(k[0])+'</div><div class="v">'+k[1]+'</div><div class="s">'+esc(k[2]||'')+'</div></div>'; }).join('')+'</div>'; }
 
 /* ----- dashboard ----- */
 /* v3.2.2: notifications (bell beside the theme button) - everything that needs attention, worked out from live data.
@@ -11421,6 +11459,7 @@ document.addEventListener('keydown',function(e){ if(e.key!=='Escape') return; if
 $('dTabs').onclick=function(e){ var a=e.target.closest('a[data-t]'); if(!a||S.cur._new||a.dataset.t===S.tab) return; if(dirty() && !confirm('Discard the changes you made?')) return; S.tab=a.dataset.t; drawHead(); drawTab(); };
 
 /* ---------- start ---------- */
+window.addEventListener('hashchange',function(){ if(S.me) viewFromHash(); });
 $('btnVer').textContent='v'+APP.version; $('meVer').textContent='v'+APP.version; $('lver').textContent=APP.name+' · v'+APP.version;
 document.title=APP.name;
 clock(); setInterval(clock, 20000); applyTheme();
