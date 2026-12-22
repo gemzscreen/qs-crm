@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-BBH8gxBnW8+iVHrAJg7xfVh87ZkvjKYESNOEzQWjqVU=' 'sha256-uriYN6ffgivSxJZOZN4SpV4lYHntvr3lYMi25x2TNTo=' 'sha256-LRUW1TyW7aNHEnGB+A4AcIwuUVxusFh0iJiyFo8RKQc=' 'sha256-EIv3+k9DiSqbYb+K1lGiBECnwIDYEj3RVZfjiJsp0l0=' 'sha256-ouGz4T8UVL7o43QSRdpv6feYxUtQTyXoaUSfpRZMFeg=' 'sha256-Ogm8WN9evIZH3c+KlMsrt/eD4j8cIl1dQYhRO/rm6SE=' 'sha256-eKPFcmINUczlQ9U8/2IOk2v7OfWA9N5xcX/6qLbX6r0=' 'sha256-xgF2qFywCm8kswKReCIBo78oswv5/WvyFDO2eo2Kvoo=' 'sha256-6MVmCQo1AfQMFrRgR0tr+8u4IbQMn1OHr2DH4g6Q+g8=' 'sha256-pyKv4pQluJIapmLknZNUAT/3Gn1w356Q7f0UNzFUqi8=' 'sha256-xYbAnYNeJ4Ljb+RyV4hbkcmw2jZg+NJf+pBLWBZHc2k=' 'sha256-d2OCwzSaZ8F/AqraPg9XnbhYmXbvT86ndT9DQotLTzY=' 'sha256-R9Pef9JirvV6bGvMkrn3gC/Ul873xX7dOSR1bu6A4PM=' 'sha256-uaWIfRNDEliG8cjyZ3B98ZWxS+aN/b5kuSRu22V4Qh4=' 'sha256-WZdLEcqDrQ+N5bciVxeg9S26Mn33HO4XP1c1rUD5klo=' 'sha256-GxTuwd0HmNI3KCR3MvOnFsr9gi7vUda2P/lU+7pzavs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://script.google.com https://script.googleusercontent.com https://dns.google https://cloudflare-dns.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-BBH8gxBnW8+iVHrAJg7xfVh87ZkvjKYESNOEzQWjqVU=' 'sha256-uriYN6ffgivSxJZOZN4SpV4lYHntvr3lYMi25x2TNTo=' 'sha256-LRUW1TyW7aNHEnGB+A4AcIwuUVxusFh0iJiyFo8RKQc=' 'sha256-EIv3+k9DiSqbYb+K1lGiBECnwIDYEj3RVZfjiJsp0l0=' 'sha256-ouGz4T8UVL7o43QSRdpv6feYxUtQTyXoaUSfpRZMFeg=' 'sha256-Ogm8WN9evIZH3c+KlMsrt/eD4j8cIl1dQYhRO/rm6SE=' 'sha256-eKPFcmINUczlQ9U8/2IOk2v7OfWA9N5xcX/6qLbX6r0=' 'sha256-xgF2qFywCm8kswKReCIBo78oswv5/WvyFDO2eo2Kvoo=' 'sha256-AMq64aZsi5Eu2OvjP3tH7+RPjsIJj5Bn45kOzoFdLd4=' 'sha256-pyKv4pQluJIapmLknZNUAT/3Gn1w356Q7f0UNzFUqi8=' 'sha256-xYbAnYNeJ4Ljb+RyV4hbkcmw2jZg+NJf+pBLWBZHc2k=' 'sha256-d2OCwzSaZ8F/AqraPg9XnbhYmXbvT86ndT9DQotLTzY=' 'sha256-R9Pef9JirvV6bGvMkrn3gC/Ul873xX7dOSR1bu6A4PM=' 'sha256-uaWIfRNDEliG8cjyZ3B98ZWxS+aN/b5kuSRu22V4Qh4=' 'sha256-aYRcltltwl/2eH/gRISaxDa4VsmUau4CbIAK+sdzoSk=' 'sha256-GxTuwd0HmNI3KCR3MvOnFsr9gi7vUda2P/lU+7pzavs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://script.google.com https://script.googleusercontent.com https://dns.google https://cloudflare-dns.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="description" content="ARZA SDN BHD QS CRM — tenders, contract BQ, pricing, procurement and projects.">
 <meta name="theme-color" content="#1f1f8a">
@@ -197,7 +197,8 @@ td.dt{white-space:nowrap;font-size:13px}
 .drawer.full .df{padding-left:max(20px,calc((100% - 1100px)/2));padding-right:max(20px,calc((100% - 1100px)/2))}
 .fl{display:flex;gap:6px}
 .fl input{flex:1;min-width:0}
-.fl .btn{padding:6px 10px;white-space:nowrap;font-size:13px;text-decoration:none;color:inherit}
+.fl .btn{padding:6px 10px;white-space:nowrap;font-size:13px;text-decoration:none}.fl .btn:not(.pri){color:inherit}
+.fl[style*="wrap"] input:not([type=checkbox]){flex:1 1 130px}
 .help{font-size:12px;color:var(--bink);cursor:pointer;margin-left:6px;font-weight:600}
 .helpbox{margin-top:6px;border:1px solid var(--line);border-radius:6px;padding:10px 12px;font-size:12.5px;color:var(--ink2);background:var(--th)}
 .helpbox table{font-size:12.5px;margin:6px 0}
@@ -675,7 +676,7 @@ table.pft td:first-child{width:56%}
 <footer class="foot">
   <div class="fl"><span class="conn hidden" id="conn"><i></i><span></span></span><span class="fclock" id="fclock"></span></div>
   <div class="fc"><b>QS CRM ARZA SDN BHD</b> — Powered by <a href="https://darkwizlab.com" target="_blank" rel="noopener">Darkwiz Lab</a> 2026</div>
-  <div class="fr"><button id="btnVer" class="ver" title="What's new">v5.13.0</button></div>
+  <div class="fr"><button id="btnVer" class="ver" title="What's new">v5.14.0</button></div>
 </footer>
 
 <div class="modal hidden" id="verModal" role="dialog" aria-label="Change log"><div class="box">
@@ -2958,6 +2959,41 @@ table.pft td:first-child{width:56%}
     g.t.all = r2(g.t.tafis + g.t.submitted + g.t.retention);
     return g;
   }
+  /* v5.14.0: one list of an FM contract's claims, draft to paid. fm = the monthly FM claims (crm_fmclaims), claims = the contract claims (crm_tc).
+     A certified FM claim and its contract claim (FM-nn, linked by claim_id) are ONE row; every other contract claim (OCCMs, work orders, recurring items,
+     imported) is its own row. Amounts to be paid come from the contract claim only, so the sum of the rows equals aging().total.
+     group: arza = to send, client = with the client, pay = certified or billed and not fully paid, paid */
+  function claimRows(fm, claims) {
+    var byId = {}, used = {}, R = [], n = function (v) { return v == null || v === '' ? null : +v; };
+    (claims || []).forEach(function (c) { byId[c.id] = c; });
+    var pay = function (k) { return { net: n(k.net), paid: n(k.paid) || 0, outstanding: k.status === 'Draft' ? 0 : r2(k.outstanding != null ? k.outstanding : (+k.net || 0) - (+k.paid || 0)),
+      held: k.status === 'Draft' ? 0 : r2((+k.retention || 0) - (+k.released || 0)), age: k.age_days == null ? null : +k.age_days, tafis_on: k.tafis_on || null, contract_no: k.claim_no }; };
+    (fm || []).forEach(function (c) {
+      var k = c.claim_id != null ? byId[c.claim_id] : null, st = c.status, tot = c.tot || {};
+      if (k) used[k.id] = 1;
+      if (st === 'Certified' && k && k.status !== 'Submitted' && k.status !== 'Draft') st = k.status;
+      R.push(Object.assign({ key: 'f' + c.id, kind: 'FM', id: c.id, cid: k ? k.id : null, no: 'No. ' + c.claim_no, sort: +c.claim_no, period: c.period, stage: st, submitted_on: c.submitted_on || null,
+        gross: n(tot.gross) || 0, lad: c.lad_agreed != null ? +c.lad_agreed : (n(tot.lad) || 0), certified: n(c.certified),
+        group: st === 'Paid' ? 'paid' : c.status === 'Certified' ? 'pay' : c.status === 'Draft' || c.status === 'Returned' ? 'arza' : 'client', src: c },
+        k ? pay(k) : { net: null, paid: 0, outstanding: 0, held: 0, age: null, tafis_on: null, contract_no: null }));
+    });
+    (claims || []).forEach(function (k) {
+      if (used[k.id]) return;
+      R.push(Object.assign({ key: 'w' + k.id, kind: 'WO', id: k.id, cid: k.id, no: k.claim_no, sort: +k.id, period: k.period, stage: k.status, submitted_on: k.submitted_on || null,
+        gross: n(k.gross) || 0, lad: null, certified: k.status === 'Draft' ? null : (n(k.gross) || 0),
+        group: k.status === 'Draft' ? 'arza' : k.status === 'Paid' ? 'paid' : 'pay', src: k }, pay(k)));
+    });
+    return R.sort(function (a, b) { return String(b.period || '').localeCompare(String(a.period || '')) || (a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : b.sort - a.sort); });
+  }
+  function claimSums(rows) {
+    var g = { arza: { n: 0, v: 0 }, client: { n: 0, v: 0 }, pay: { n: 0, v: 0 }, paid: { n: 0, v: 0 }, over60: { n: 0, v: 0 }, held: 0, certified: 0 };
+    (rows || []).forEach(function (x) {
+      var b = g[x.group]; b.n++; b.v = r2(b.v + (x.group === 'pay' ? x.outstanding : x.group === 'paid' ? x.paid : x.gross));
+      if (x.group === 'pay' && x.age != null && x.age > 60) { g.over60.n++; g.over60.v = r2(g.over60.v + x.outstanding); }
+      g.held = r2(g.held + (x.held || 0)); g.certified = r2(g.certified + (x.certified || 0));
+    });
+    return g;
+  }
   /* % of the term elapsed */
   function termElapsed(start, end, today) {
     if (!start || !end) return null; var t = days(start, end); if (t <= 0) return null;
@@ -2978,7 +3014,7 @@ table.pft td:first-child{width:56%}
   }
 
   var api = { WO_STATUS: WO_STATUS, WO_SIDE: WO_SIDE, CATEGORIES: CATEGORIES, WO_GROUPS: WO_GROUPS, SOR_COLS: SOR_COLS, WO_COLS: WO_COLS, BUCKETS: BUCKETS,
-    rank: rank, group: group, isoDate: isoDate, findHeader: findHeader, readSheet: readSheet, template: template, aging: aging, letterGroups: letterGroups,
+    rank: rank, group: group, isoDate: isoDate, findHeader: findHeader, readSheet: readSheet, template: template, aging: aging, letterGroups: letterGroups, claimRows: claimRows, claimSums: claimSums,
     termElapsed: termElapsed, totals: totals, days: days };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TermC = api;
@@ -3825,8 +3861,18 @@ table.pft td:first-child{width:56%}
 (function(){
 'use strict';
 /* ---------- version & user ---------- */
-var APP = { name:'ARZA QS CRM SYSTEM', version:'5.13.0', user:'Gemz' };
+var APP = { name:'ARZA QS CRM SYSTEM', version:'5.14.0', user:'Gemz' };
 var CHANGELOG = [
+  { v:'5.14.0', date:'22 Dec 2026', items:[
+    'FM \u203a Claims is one screen, from draft to paid. Monthly claims and Certified claims & payments were two lists of the same money; each claim is now one row with its stage, gross, LADs, certified, paid, still to be paid and days.',
+    'A certified monthly claim has a Payment tab: TAFIS upload, payments, retention and its release are recorded on the claim itself. Its reference on the payment-request letter stays FM-nn.',
+    'OCCM / work order claims are in the same list, with their own button. Filters: to send, with the client, to be paid, paid, and the kind of claim. The first three tiles filter the list.',
+    'The steps of each claim (draft, submitted, OIC verified, LADs agreed, certified, TAFIS, paid) show at the top of the claim. Past claims, documents, history, holds, prints and Collections work as before. No recorded figure is changed.',
+    'Fixed: the main buttons in the claim and payment windows had unreadable text, and their boxes shrank to slivers on a phone.',
+    'Export Excel has three sheets: all claims, the monthly claim steps, and the OCCM / work order lines.',
+    'FM \u203a Claims and the Contract page open faster on a contract with a long schedule of rates: the rates are loaded only where they are used.',
+    'Database: run by the Database workflow after merging (crm_tc only). No Code.gs change.'
+  ]},
   { v:'5.13.0', date:'22 Dec 2026', items:[
     'FM and Works no longer overlap. The page of an FM contract in Works is merged into the FM page, and FM contracts are no longer in the Works list. Your contracts, BQ, SSOR, work orders, claims and stock are unchanged; only the screens moved.',
     'FM now has eight tabs: Contract (details, dates, team, status), OCCM & work orders, Claims (Monthly claims, Certified claims & payments, Collections), Inventory (Stock & purchases, Purchase orders & needs), Manpower, Schedule of rates, Valuation & reports, and Set-up.',
@@ -7690,7 +7736,7 @@ function pjDue(p){ if(p.days_left==null) return p.revised_due?esc(fmtDate(p.revi
 function pjPm(p){ return (p.members||[]).filter(function(m){ return m.proj_role==='pm'; }).map(function(m){ return esc(m.name); }).join(', '); }
 /* v5.13.0: FM contracts (term contracts with is_fm, the default) live on the FM page only; every old link to their Works page lands there */
 function pjIsFm(p){ return !!p&&p.ptype==='Term contract'&&p.is_fm!==false; }
-var FM_FROM={ overview:'contract', wo:'wo', claims:'pay', sor:'sor', manpower:'manpower', materials:'materials', setup:'setup' };
+var FM_FROM={ overview:'contract', wo:'wo', claims:'claims', sor:'sor', manpower:'manpower', materials:'materials', setup:'setup' };
 function fmGo(no, leaf){ FM.no=no||FM.no; if(leaf) FM.tab=leaf; showView('fm'); }
 function pjGo(no, tab){
   var k=(((PJ.data||{}).projects)||[]).filter(function(p){ return p.arza_no===no; })[0]; if(pjIsFm(k)){ fmGo(no, FM_FROM[tab||'overview']||'contract'); return; }
@@ -7904,13 +7950,13 @@ var FM={ no:'', d:null, tab:'occm', last:{}, rep:'dash', f:{st:'open', q:''} };
    (Project engineers: work orders, manpower, materials); the rest need project amounts */
 var FM_TABS=[['contract','Contract',[['contract','Contract']]],
   ['work','OCCM & work orders',[['occm','OCCM tenders'],['wo','Work orders','all']]],
-  ['claims','Claims',[['claims','Monthly claims'],['pay','Certified claims & payments'],['collect','Collections']]],
+  ['claims','Claims',[['claims','All claims'],['collect','Collections']]],
   ['inventory','Inventory',[['inventory','Stock & purchases'],['materials','Purchase orders & needs','all']]],
   ['manpower','Manpower',[['manpower','Manpower','all']]],
   ['sor','Schedule of rates',[['sor','Schedule of rates']]],
   ['valrep','Valuation & reports',[['valuation','Valuation'],['reports','Reports']]],
   ['setup','Set-up',[['setup','Set-up']]]];
-var FM_TC={ contract:'overview', wo:'wo', pay:'claims', sor:'sor', manpower:'manpower', materials:'materials', setup:'setup' };   // pages drawn by the term-contract code: their TC.tab
+var FM_TC={ contract:'overview', wo:'wo', claims:'claims', sor:'sor', manpower:'manpower', materials:'materials', setup:'setup' };   // pages drawn by the term-contract code: their TC.tab
 function fmMoney(){ var c=(FM.d||{}).can; return c&&c.money!=null?!!c.money:can('project','money'); }
 /* the tabs this account may open, with only its pages */
 function fmTabs(){ var M=fmMoney(); return FM_TABS.map(function(t){ return [t[0], t[1], t[2].filter(function(l){ return M||l[2]==='all'; })]; }).filter(function(t){ return t[2].length; }); }
@@ -7937,6 +7983,7 @@ function fmPage(){
   if(!cs.length){ el.innerHTML='<div class="bar"><div><h2>Facility Management</h2><div class="scope">FM contracts: OCCM tenders, work orders, claims, inventory, manpower, valuation and reports.</div></div></div>'+
       '<div class="empty">'+(add?'No FM contract yet.<div style="margin-top:10px"><button class="btn pri" id="fmAdd">+ Add FM contract</button></div>':can('project','readall')?'No FM contract yet. Ask QS or the admin to add it.':'You are not on the team of an FM contract yet. Ask the project manager or QS to add you.')+'</div>';
     if($('fmAdd')) $('fmAdd').onclick=function(){ pjAddDlg('Term contract',true); }; return; }
+  if(FM.tab==='pay') FM.tab='claims';   // v5.14.0: one claims screen
   var cur=cs.filter(function(c){ return c.arza_no===FM.no; })[0]||cs[0], T=fmTabs();
   var has=function(t){ return t[2].some(function(l){ return l[0]===FM.tab; }); }, on=T.filter(has)[0];
   if(!on){ on=T[0]; FM.tab=on[2][0][0]; }
@@ -7963,7 +8010,7 @@ function fmPage(){
   else if(FM.tab==='reports') fmRepTab(b);
   else if(FM.tab==='setup') fmSetupTab(b);
   else if(FM.tab==='inventory') fmStoreTab(b);
-  else { if(FM.tab==='materials') MT.d=null; b.innerHTML='<div id="tcBody"></div>'; tcDraw(); }   // work orders, certified claims, manpower, materials
+  else { if(FM.tab==='materials') MT.d=null; b.innerHTML='<div id="tcBody"></div>'; tcDraw(); }   // work orders, manpower, materials
 }
 /* ----- v5.13.0: FM › Contract (the overview of the old Works page) and FM › Set-up (approved BQ and claim terms, then terms, SLA, recurring items) ----- */
 function fmContractTab(el){
@@ -8761,40 +8808,71 @@ function fmcCalc(l){
   return {wr:v, cl:v};
 }
 function fmcLoad(){ return api('fmClaims',{arza_no:FM.no}).then(function(d){ FMC.d=d; return d; }); }
+/* v5.14.0: every claim of the contract in one list, from draft to paid: monthly BQ claims (with their payments once certified) and OCCM / work order claims */
+function clLoad(force){ PJ.no=FM.no; return Promise.all([fmcLoad(), tcLoad(force)]); }
 function fmClaimsTab(el){
   el.innerHTML='<div class="empty"><span class="spin"></span> Loading claims…</div>';
-  fmcLoad().then(function(){ fmcDraw(el); }).catch(function(e){ el.innerHTML='<div class="note w">'+esc(e.message)+
+  clLoad(true).then(function(){ clRedraw(); }).catch(function(e){ el.innerHTML='<div class="note w">'+esc(e.message)+
     (/crm_fmclaims|does not exist|schema cache/i.test(e.message)?' — the v4.6.1 database update has not run yet.':'')+'</div>'; });
 }
+function clOnTab(){ return S.view==='fm'&&FM.tab==='claims'; }
+function clRedraw(){ if(clOnTab()&&$('fmBody')&&TC.d&&TC.no===FM.no&&FMC.d&&FMC.d.arza_no===FM.no) fmcDraw($('fmBody')); }
+function clRefresh(){ TC.d=null; return (clOnTab()?clLoad(true):fmcLoad()).then(clRedraw); }
+var CL_G=[['','All claims'],['open','Not finished'],['arza','To send (draft, returned)'],['client','With the client'],['pay','To be paid'],['paid','Paid']];
+var CL_STEPS={ FM:['Draft','Submitted','OIC verified','LADs agreed','Certified','Uploaded to TAFIS','Paid'], WO:['Draft','Submitted','Uploaded to TAFIS','Paid'] };
+function clChip(x){ return ['Uploaded to TAFIS','Part paid','Paid'].indexOf(x.stage)>=0||x.kind==='WO'?tcChip(x.stage):fmcChip(x.stage); }
+/* where the claim is on the way from draft to paid */
+function clTrack(kind, stage){ var L=CL_STEPS[kind], i=L.indexOf(stage==='Part paid'?'Paid':stage==='Returned'?'Draft':stage);
+  return '<div class="fl" style="gap:4px 6px;flex-wrap:wrap;margin:6px 0" role="list" aria-label="Steps">'+L.map(function(s,n){ var cur=n===i;
+    return '<span role="listitem"'+(cur?' aria-current="step"':'')+' class="'+(cur?'':'sub2')+'">'+(n<i||(cur&&stage==='Paid')?'✓ ':'')+(cur?'<b>'+esc(stage)+'</b>':esc(s))+'</span>'; }).join('<span class="sub2" aria-hidden="true">›</span>')+'</div>'; }
 function fmcDraw(el){
-  var d=FMC.d, C=d.can, K=d.claims||[], bq=d.bq, sum=function(a,f){ return a.reduce(function(s,c){ return s+(Number(f(c))||0); },0); };
-  var cert=K.filter(function(c){ return c.status==='Certified'; }), last=K[0], open=K.filter(function(c){ return FMC_OPEN.indexOf(c.status)>=0; }), ret=K.filter(function(c){ return c.status==='Returned'; });
-  el.innerHTML=kpiRow([['FM BQ',bq.items?'B$ '+money0(bq.total):'not imported',bq.items?bq.items+' items · monthly B$ '+money(bq.monthly):'import AttachmentA first'],
-      ['Last claim',last?'No. '+last.claim_no:'—',last?fmMon(last.period)+' · '+last.status:''],
-      ['With the client',open.length,'B$ '+money0(sum(open,function(c){ return c.tot.gross; }))+' gross'],
-      ['Returned to ARZA',ret.length,ret.length?'B$ '+money0(sum(ret,function(c){ return c.tot.gross; }))+' to correct and resubmit':'none'],
-      ['Certified to date','B$ '+money0(sum(cert,function(c){ return c.certified; })),cert.length+' claims'],
-      ['Outstanding','B$ '+money0(sum(K,function(c){ return c.pay&&c.pay.outstanding; })),'certified, not yet paid']])+
-    '<div class="bar">'+(C.write&&bq.items?'<button class="btn pri" id="fcNew">+ New claim</button>':'')+(C.write?'<button class="btn" id="fcHist">+ Past claim (totals)</button>':'')+
-      '<span style="flex:1"></span><button class="btn" id="fcX">Export Excel</button></div>'+
+  var d=FMC.d, C=d.can, K=d.claims||[], bq=d.bq, tc=TC.d, cf=TC.cf, R=TermC.claimRows(K, tc.claims), U=TermC.claimSums(R), T=TermC.totals(tc.wos, tc.claims);
+  var draft=tc.claims.filter(function(c){ return c.status==='Draft'; })[0];
+  if(!CL_G.some(function(g){ return g[0]===cf.g; })) cf.g='';
+  el.innerHTML=kpiRow([['To send',U.arza.n,U.arza.n?tcB(U.arza.v)+' in drafts and returned claims':'no draft or returned claim','arza'],['With the client',U.client.n,tcB(U.client.v)+' gross, not certified yet','client'],
+      ['To be paid',tcB(U.pay.v),U.pay.n+(U.pay.n===1?' claim':' claims')+(U.over60.n?' · '+tcB(U.over60.v)+' over 60 days':', none over 60 days'),'pay'],
+      ['Certified to date',tcB(U.certified),tc.terms.ceiling?Math.round(U.certified/tc.terms.ceiling*100)+'% of the ceiling':''],['Retention held',tcB(U.held),'release after the term / DLP'],
+      ['Certified WOs, not claimed',T.toclaim,tcB(T.toclaimValue)]])+
+    '<div class="bar"><select id="clG" aria-label="Show">'+CL_G.map(function(g){ return '<option value="'+g[0]+'"'+(cf.g===g[0]?' selected':'')+'>'+g[1]+'</option>'; }).join('')+'</select>'+
+      '<select id="clK" aria-label="Kind of claim"><option value="">Both kinds</option><option value="FM"'+(cf.k==='FM'?' selected':'')+'>Monthly (BQ)</option><option value="WO"'+(cf.k==='WO'?' selected':'')+'>OCCM / work orders</option></select><span class="count" id="clN"></span><span style="flex:1"></span>'+
+      (C.write&&bq.items?'<button class="btn pri" id="fcNew">+ Monthly claim</button>':'')+
+      (tc.can.claim?(draft?'<button class="btn" id="clDr">Open draft '+esc(draft.claim_no)+'</button>':'<button class="btn" id="clNew">+ OCCM / work order claim</button>'):'')+
+      (C.write?'<button class="btn" id="fcHist">+ Past claim (totals)</button>':'')+
+      '<button class="btn" id="clLet">Payment-request letter (PDF)</button><button class="btn" id="fcX">Export Excel</button></div>'+
     (bq.items?'':'<div class="note">Import the approved BQ first: <a href="#" id="fcSet"><b>Set-up</b></a> › Import the BQ — the claim workbook, sheet <b>AttachmentA</b>, columns A to I.</div>')+
-    (K.length?'<div class="tbl"><table class="mini"><thead><tr><th>Claim</th><th>Month</th><th>Status</th><th class="r">Work rate</th><th class="r">Deduction</th><th class="r">Gross</th><th class="r">LADs</th><th class="r">Certified</th><th>Payment</th></tr></thead><tbody>'+
-      K.map(function(c){ var p=c.pay, t=c.tot;
-        return '<tr data-fc="'+c.id+'"><td class="no">No. '+c.claim_no+'<div class="sub2">'+(c.history?'totals only':'rev '+c.rev)+((c.bills||[]).length?' · '+esc(c.bills.join(', ')):'')+'</div></td><td class="nw">'+esc(fmMon(c.period))+'</td><td>'+fmcChip(c.status)+
-          (c.submitted_on?'<div class="sub2">sent '+esc(fmtDate(c.submitted_on))+'</div>':'')+fmcTrack(c)+'</td><td class="r num">'+money(t.work_rate)+'</td><td class="r num">'+money(t.deduction)+'</td><td class="r num"><b>'+money(t.gross)+'</b></td>'+
-          '<td class="r num">'+money(c.lad_agreed!=null?c.lad_agreed:t.lad)+'<div class="sub2">'+(c.lad_agreed!=null?'agreed':'computed')+'</div></td><td class="r num">'+(c.certified!=null?money(c.certified):'<span class="sub2">—</span>')+'</td>'+
-          '<td>'+(p?esc(p.claim_no)+' · '+esc(p.status)+(p.outstanding>0?'<div class="sub2'+(p.age_days>=60?' neg':'')+'">B$ '+money(p.outstanding)+' due'+(p.age_days!=null?' · '+p.age_days+' d':'')+'</div>':''):'<span class="sub2">—</span>')+'</td></tr>'; }).join('')+
-      '</tbody></table></div>':'<div class="empty">No claim yet.'+(C.write?' Start one with + New claim, or record past claims with + Past claim (totals).':'')+'</div>')+
-    '<p class="n">Monthly items claim the rate × done ÷ required (attendance, cutting cycles, units serviced, days under FM); lump sums a % and the other items the quantity done. The gross claim goes first; the client then agrees the LADs (late work requests: CCM rate × '+esc(d.terms.lad_pct)+'% ÷ days in the month the WR was submitted × days late'+(d.terms.lad_from==='priority'?' after the priority days':' after one month from submission, as in Claims 11 and 12')+') and certifies. The certificate becomes contract claim FM-nn under Certified claims &amp; payments, for TAFIS, payments and aging. OCCMs (bill B1) are claimed through their work orders.</p>';
+    '<div id="clList"></div>'+
+    '<p class="n">Monthly items claim the rate × done ÷ required (attendance, cutting cycles, units serviced, days under FM); lump sums a % and the other items the quantity done. The gross claim goes first; the client then agrees the LADs (late work requests: CCM rate × '+esc(d.terms.lad_pct)+'% ÷ days in the month the WR was submitted × days late'+(d.terms.lad_from==='priority'?' after the priority days':' after one month from submission, as in Claims 11 and 12')+') and certifies. The certified amount is then followed on the same claim: TAFIS upload, payments, retention. OCCMs (bill B1) go on an OCCM / work order claim, made from their certified work orders.</p>';
+  var draw=function(){
+    var L=R.filter(function(x){ return (!cf.g||(cf.g==='open'?x.group!=='paid':x.group===cf.g))&&(!cf.k||x.kind===cf.k); });
+    $('clN').textContent=L.length+' of '+R.length;
+    $('clList').innerHTML=L.length?'<div class="tbl"><table class="mini"><thead><tr><th>Claim</th><th>Month</th><th>Stage</th><th class="r">Gross</th><th class="r">LADs</th><th class="r">Certified</th><th class="r">Net of retention</th><th class="r">Paid</th><th class="r">To be paid</th><th class="r">Days</th></tr></thead><tbody>'+
+      L.map(function(x){ var c=x.src, fm=x.kind==='FM';
+        return '<tr data-cl="'+x.key+'"><td class="no" style="min-width:104px"><span style="white-space:nowrap">'+esc(x.no)+'</span><div class="sub2">'+(fm?(c.history?'totals only':'rev '+c.rev)+((c.bills||[]).length?' · '+esc(c.bills.join(', ')):'')
+            :c.source==='import'?'imported':c.wo_count?c.wo_count+(c.wo_count===1?' work order':' work orders'):'other items')+'</div></td><td class="nw">'+esc(fmMon(x.period))+'</td><td>'+clChip(x)+
+          (x.tafis_on&&x.stage!=='Paid'?'<div class="sub2">TAFIS '+esc(fmtDate(x.tafis_on))+'</div>':x.submitted_on&&x.stage!=='Paid'?'<div class="sub2">sent '+esc(fmtDate(x.submitted_on))+'</div>':'')+(fm&&c.status!=='Certified'?fmcTrack(c):'')+'</td>'+
+          '<td class="r num">'+money(x.gross)+'</td><td class="r num">'+(!fm?'<span class="sub2">—</span>':money(x.lad)+(c.lad_agreed!=null||c.status==='Certified'?'':'<div class="sub2">computed</div>'))+'</td>'+
+          '<td class="r num">'+(x.certified!=null?money(x.certified):'<span class="sub2">—</span>')+'</td><td class="r num">'+(x.net!=null&&x.stage!=='Draft'?money(x.net):'<span class="sub2">—</span>')+'</td>'+
+          '<td class="r num">'+(x.paid?money(x.paid):'<span class="sub2">—</span>')+'</td><td class="r num"><b>'+(x.outstanding>0?money(x.outstanding):'')+'</b></td><td class="r'+(x.age>60?' neg':'')+'">'+(x.outstanding>0&&x.age!=null?x.age:'')+'</td></tr>'; }).join('')+
+      '</tbody></table></div>':'<div class="empty">'+(R.length?'No claim matches.':'No claim yet.'+(C.write?' Start with + Monthly claim, or record earlier ones with + Past claim (totals).':''))+'</div>'; };
+  draw();
+  $('clG').onchange=function(){ cf.g=this.value; draw(); }; $('clK').onchange=function(){ cf.k=this.value; draw(); };
+  el.onclick=function(e){ var k=e.target.closest('[data-go]'); if(k&&el.contains(k)){ cf.g=k.dataset.go; $('clG').value=cf.g; draw(); return; }
+    var tr=e.target.closest('tr[data-cl]'); if(!tr) return; var id=+tr.dataset.cl.slice(1); if(tr.dataset.cl[0]==='f'){ FMC.v=''; fmcOpen(id); } else tcClaimDlg(id); };
   if($('fcNew')) $('fcNew').onclick=function(){ fmcNew(false); };
   if($('fcHist')) $('fcHist').onclick=function(){ fmcNew(true); };
+  if($('clNew')) $('clNew').onclick=tcClaimNew;
+  if($('clDr')) $('clDr').onclick=function(){ tcClaimDlg(draft.id); };
+  $('clLet').onclick=tcLetterDlg;
   if($('fcSet')) $('fcSet').onclick=function(e){ e.preventDefault(); FM.tab='setup'; fmPage(); };
-  $('fcX').onclick=function(){ if(!xlsxReady()) return; xlsxFrom([{ name:'FM claims', cols:[8,10,8,12,14,14,14,14,14,14,12,14,14,14],
-    aoa:[['Claim no.','Month','Bills','Rev','Status','First submitted','Last submitted','Days in stage','Returns','Last return reason','On hold','Docs missing','Work rate (B$)','Deduction (B$)','Gross (B$)','LADs computed (B$)','LADs agreed (B$)','Certified (B$)','Cert. ref','Contract claim','Payment status','Outstanding (B$)']]
+  $('fcX').onclick=function(){ if(!xlsxReady()) return; var nn=function(v){ return v==null?'':+v; };
+    xlsxFrom([{ name:'Claims', cols:[16,18,10,18,12,12,14,14,14,14,14,14,14,8], aoa:[['Claim','Kind','Month','Stage','Submitted','TAFIS','Gross (B$)','LADs (B$)','Certified (B$)','Net of retention (B$)','Paid (B$)','To be paid (B$)','Retention held (B$)','Days']]
+        .concat(R.map(function(x){ return [x.no,x.kind==='FM'?'Monthly (BQ)':'OCCM / work orders',x.period,x.stage,x.submitted_on||'',x.tafis_on||'',x.gross,nn(x.lad),nn(x.certified),x.stage==='Draft'?'':nn(x.net),x.paid,x.outstanding,x.held,x.outstanding>0?nn(x.age):'']; })) },
+      { name:'Monthly claim steps', cols:[8,10,8,12,14,14,14,14,14,14,12,14,14,14],
+      aoa:[['Claim no.','Month','Bills','Rev','Status','First submitted','Last submitted','Days in stage','Returns','Last return reason','On hold','Docs missing','Work rate (B$)','Deduction (B$)','Gross (B$)','LADs computed (B$)','LADs agreed (B$)','Certified (B$)','Cert. ref','Contract claim']]
       .concat(K.map(function(c){ return [c.claim_no,c.period,(c.bills||[]).join(', '),c.history?'totals':c.rev,c.status,c.first_sub_on||'',c.submitted_on||'',c.status==='Certified'?'':c.stage_days,c.returned_n||0,c.return_reason||'',c.hold_reason||'',c.docs?c.docs.missing:'',
-        +c.tot.work_rate,+c.tot.deduction,+c.tot.gross,+c.tot.lad,c.lad_agreed!=null?+c.lad_agreed:'',c.certified!=null?+c.certified:'',c.cert_ref||'',
-        c.pay?c.pay.claim_no:'',c.pay?c.pay.status:'',c.pay?+c.pay.outstanding:'']; })) }], FM.no+' FM claims '+today()+'.xlsx'); };
-  el.querySelectorAll('tr[data-fc]').forEach(function(tr){ tr.onclick=function(){ fmcOpen(+tr.dataset.fc); }; });
+        +c.tot.work_rate,+c.tot.deduction,+c.tot.gross,+c.tot.lad,c.lad_agreed!=null?+c.lad_agreed:'',c.certified!=null?+c.certified:'',c.cert_ref||'',c.pay?c.pay.claim_no:'']; })) },
+      { name:'OCCM and WO lines', cols:[16,10,16,16,60,13], aoa:[['Claim no.','Kind','WO','Client WO no.','Description','Amount (B$)']].concat([].concat.apply([], R.filter(function(x){ return x.kind==='WO'; }).map(function(x){ return x.src.lines.map(function(l){ return [x.no,l.kind,l.wo_no||'',l.client_wo_no||'',l.description||'',+l.amount]; }); }))) }],
+      FM.no+' FM claims '+today()+'.xlsx'); };
 }
 /* new monthly claim / past claim as totals */
 function fmcNew(hist){
@@ -8816,7 +8894,7 @@ function fmcNew(hist){
       (hist?'':'<div class="f full"><label>Bills in this claim <span class="hint">MOE claims are often per bill set, e.g. C1, C2, C7 or C5 alone</span></label><div>'+
         (d.bq.bills||[]).map(function(b){ return '<label class="nw" style="margin-right:10px"><input type="checkbox" data-nb="'+esc(b.bill)+'" checked> '+esc(b.bill)+'</label>'; }).join('')+'</div></div>')+
       '<div class="f full"><label for="fnU">Link to the claim workbook / folder (Dropbox, Drive)</label><input id="fnU"></div></div>'+
-      (hist?'<div class="n">Claims made outside the app keep their totals only (Summary of Claim) but move through the same steps (returned, resubmitted, certified). A certified one goes on the contract claims as FM-nn, so payments and aging carry on.</div>'
+      (hist?'<div class="n">Claims made outside the app keep their totals only (Summary of Claim) but move through the same steps (returned, resubmitted, certified). Payments of a certified one are recorded on the claim itself.</div>'
         :'<div class="n">The month can be a past one (e.g. a January C5 claim sent in October). Each item starts from its last claimed month (in / out, vacant, lump-sum %); monthly items at 100%; items already claimed for that month on another claim start left out. Then enter what was not done.</div>'),
     '<button class="btn" id="fnX">Cancel</button><button class="btn pri" id="fnGo">'+(hist?'Record past claim':'Start claim')+'</button>');
   $('fnX').onclick=closeModal;
@@ -8827,7 +8905,7 @@ function fmcNew(hist){
     if(hist) body.history={gross:g('fnG'), deduction:g('fnD'), lad:g('fnL'), certified:g('fnC'), submitted_on:g('fnS'), certified_on:g('fnCd'), cert_ref:g('fnR'),
       bills:g('fnB'), status:g('fnC')?'':g('fnSt'), first_sub_on:g('fnF'), returned_n:g('fnRn'), returned_on:g('fnRd'), return_reason:g('fnRr')};
     busy(b,true);
-    api('fmClaimSave',body).then(function(r){ toast('Claim No. '+r.claim_no+(hist?' recorded':' started')); closeModal(); fmcLoad().then(function(){ if(S.view==='fm'&&FM.tab==='claims') fmcDraw($('fmBody')); }); if(!hist) fmcOpen(r.id); })
+    api('fmClaimSave',body).then(function(r){ toast('Claim No. '+r.claim_no+(hist?' recorded':' started')); closeModal(); clRefresh(); if(!hist) fmcOpen(r.id); })
       .catch(function(e){ busy(b,false); toast(e.message,true); }); };
 }
 /* FM BQ import, bill summary, items in / out, LAD % and invoice details */
@@ -8928,11 +9006,13 @@ function fmcShow(){
   var tb='<div class="tbl"><table class="mini"><thead><tr><th>Bill</th><th class="r">Total work rate</th><th class="r">Deduction</th><th class="r">Gross</th><th class="r">LADs</th><th class="r">Work done</th></tr></thead><tbody>'+
     (t.bills||[]).map(function(b){ return '<tr><td><b>'+esc(b.bill)+'</b>'+(bn[b.bill]?' <span class="sub2">'+esc(bn[b.bill].slice(0,50))+'</span>':'')+'</td><td class="r num">'+money(b.work_rate)+'</td><td class="r num">'+money(b.deduction)+'</td><td class="r num">'+money(b.gross)+'</td><td class="r num">'+money(b.lad)+'</td><td class="r num">'+money(b.work_done)+'</td></tr>'; }).join('')+
     '<tr><td><b>Total</b></td><td class="r num"><b>'+money(t.work_rate)+'</b></td><td class="r num"><b>'+money(t.deduction)+'</b></td><td class="r num"><b>'+money(t.gross)+'</b></td><td class="r num"><b>'+money(t.lad)+'</b></td><td class="r num"><b>'+money(t.work_done)+'</b></td></tr></tbody></table></div>';
-  var st='<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'+fmcChip(c.status)+' <span class="sub2">'+[c.submitted_on?'sent '+fmtDate(c.submitted_on):'',c.lad_agreed!=null?'LADs agreed B$ '+money(c.lad_agreed):'',
-      c.certified!=null?'certified B$ '+money(c.certified)+(c.cert_ref?' ('+c.cert_ref+')':''):'',c.pay?c.pay.claim_no+' '+c.pay.status+(c.pay.outstanding>0?', B$ '+money(c.pay.outstanding)+' due':''):'',
+  if(!FMC.v||(FMC.v==='pay'&&!c.claim_id)) FMC.v=c.claim_id?'pay':c.history?'docs':'lines';
+  var pst=c.pay&&c.pay.status!=='Submitted'?c.pay.status:c.status;
+  var st=clTrack('FM', pst)+'<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'+fmcChip(c.status)+' <span class="sub2">'+[c.submitted_on?'sent '+fmtDate(c.submitted_on):'',c.lad_agreed!=null?'LADs agreed B$ '+money(c.lad_agreed):'',
+      c.certified!=null?'certified B$ '+money(c.certified)+(c.cert_ref?' ('+c.cert_ref+')':''):'',c.pay?c.pay.claim_no+(c.pay.status!=='Submitted'?' '+c.pay.status.replace('Uploaded','uploaded').replace('Pa','pa'):'')+(c.pay.outstanding>0?', B$ '+money(c.pay.outstanding)+' due':''):'',
       c.first_sub_on?'first sent '+fmtDate(c.first_sub_on)+(c.wait_days!=null&&c.status!=='Certified'?' ('+c.wait_days+' d)':''):'',
       c.status!=='Certified'&&c.stage_days!=null?c.stage_days+' d in this stage':'', c.returned_n?c.returned_n+' return'+(c.returned_n>1?'s':''):''].filter(Boolean).map(esc).join(' · ')+'</span><span style="flex:1"></span>'+
-    nx.map(function(s,i){ return '<button class="btn sm'+(i===0?' pri':'')+'" data-step="'+esc(s)+'">'+esc(FMC_STEP[s])+'</button>'; }).join('')+
+    nx.map(function(s,i){ return '<button class="btn sm'+(i===0&&c.status!=='Certified'?' pri':'')+'" data-step="'+esc(s)+'">'+esc(FMC_STEP[s])+'</button>'; }).join('')+
     (C.write?'<button class="btn sm" id="fcHold">'+(c.hold_reason?'Clear hold':'Put on hold')+'</button>':'')+'</div>'+
     (c.status==='Returned'&&c.return_reason?'<div class="note w"><b>Returned '+esc(fmtDate(c.returned_on))+':</b> '+esc(c.return_reason)+'</div>':'')+
     (c.hold_reason?'<div class="note w"><b>On hold since '+esc(fmtDate(c.hold_on))+':</b> '+esc(c.hold_reason)+'</div>':'')+
@@ -8942,7 +9022,7 @@ function fmcShow(){
       (ed?' <button class="btn sm" id="fcAddM">+ Add a month</button>':'')+'</div><div id="fcPanel"></div>'+
       ((c.dups||[]).length?'<div class="note w"><b>Already claimed:</b> '+c.dups.length+' item-months of this claim are on another claim ('+c.dups.slice(0,5).map(function(x){ return esc(x.label)+' '+esc(fmMon(x.period))+' in No. '+x.claim_no; }).join('; ')+(c.dups.length>5?'…':'')+'). Untick them before submitting.</div>':'');
   if(c.history&&(FMC.v==='lines'||FMC.v==='lads')) FMC.v='docs';
-  var dk=c.docs||{}, tabs='<div class="tabs" id="fcV" style="margin:0">'+(c.history?'':'<a href="#" data-v="lines"'+(FMC.v==='lines'?' class="on"':'')+'>Lines</a><a href="#" data-v="lads"'+(FMC.v==='lads'?' class="on"':'')+'>LADs ('+c.lads.length+')</a>')+
+  var dk=c.docs||{}, tabs='<div class="tabs" id="fcV" style="margin:0">'+(c.claim_id?'<a href="#" data-v="pay"'+(FMC.v==='pay'?' class="on"':'')+'>Payment</a>':'')+(c.history?'':'<a href="#" data-v="lines"'+(FMC.v==='lines'?' class="on"':'')+'>Lines</a><a href="#" data-v="lads"'+(FMC.v==='lads'?' class="on"':'')+'>LADs ('+c.lads.length+')</a>')+
     '<a href="#" data-v="docs"'+(FMC.v==='docs'?' class="on"':'')+'>Documents'+(dk.n?' ('+dk.got+'/'+dk.n+')':'')+'</a><a href="#" data-v="hist"'+(FMC.v==='hist'?' class="on"':'')+'>History ('+(c.events||[]).length+')</a></div>';
   var body=st+tb+mb+(c.history?'<div class="bar">'+tabs+'<span style="flex:1"></span><span class="n" style="margin:0">Totals only.'+(c.file_url?' <a href="'+esc(safeUrl(c.file_url))+'" target="_blank" rel="noopener">Claim file</a>':'')+'</span></div><div id="fcBody"></div>':
     '<div class="bar">'+tabs+'<span style="flex:1"></span>'+
@@ -8956,7 +9036,7 @@ function fmcShow(){
   $('impModal').querySelector('.box').classList.add('xwide');
   $('fcClose').onclick=function(){ if(Object.keys(FMC.chg).length&&!confirm('Close without saving the changed lines?')) return; closeModal(); };
   if($('fcV')) $('fcV').onclick=function(e){ var a=e.target.closest('[data-v]'); if(!a) return; e.preventDefault(); FMC.v=a.dataset.v; fmcShow(); };
-  if(FMC.v==='docs') fmcDocs(); else if(FMC.v==='hist') fmcHist(); else if(!c.history){ if(FMC.v==='lads') fmcLads(); else fmcLines(ed); }
+  if(FMC.v==='pay') fmcPay(); else if(FMC.v==='docs') fmcDocs(); else if(FMC.v==='hist') fmcHist(); else if(!c.history){ if(FMC.v==='lads') fmcLads(); else fmcLines(ed); }
   if($('fcHold')) $('fcHold').onclick=fmcHold;
   $('impBody').querySelectorAll('[data-step]').forEach(function(b){ b.onclick=function(){ fmcStep(b.dataset.step); }; });
   $('impBody').querySelectorAll('[data-pr]').forEach(function(b){ b.onclick=function(){ fmcPrint(b.dataset.pr); }; });
@@ -8972,8 +9052,19 @@ function fmcShow(){
     if(!L.length){ toast('No line changed.'); return; } busy(b,true,'Saving…');
     api('fmClaimSave',{id:c.id, lines:L}).then(function(){ toast(L.length+' lines saved'); FMC.chg={}; fmcReload(); }).catch(function(e){ busy(b,false); toast(e.message,true); }); };
   if($('fcDel')) $('fcDel').onclick=function(){ if(!confirm('Delete Claim No. '+c.claim_no+'? This cannot be undone.')) return; var b=this; busy(b,true);
-    api('fmClaimDelete',{id:c.id}).then(function(){ toast('Claim No. '+c.claim_no+' deleted'); closeModal(); fmcLoad().then(function(){ if(S.view==='fm'&&FM.tab==='claims') fmcDraw($('fmBody')); }); })
+    api('fmClaimDelete',{id:c.id}).then(function(){ toast('Claim No. '+c.claim_no+' deleted'); closeModal(); clRefresh(); })
       .catch(function(e){ busy(b,false); toast(e.message,true); }); };
+}
+/* v5.14.0: TAFIS, payments and retention of a certified monthly claim, on the claim itself (its contract claim FM-nn holds them) */
+function fmcPay(){
+  var c=FMC.c, id=c.claim_id, host=$('fcBody'); PJ.no=FM.no;
+  host.innerHTML='<div class="empty"><span class="spin"></span></div>';
+  tcLoad(false,true).then(function(d){ if($('fcBody')!==host||FMC.c!==c) return; var k=d.claims.filter(function(x){ return x.id===id; })[0];
+    if(!k){ host.innerHTML='<div class="note w">The payment record '+esc((c.pay||{}).claim_no||'')+' was not found. Press Refresh.</div>'; return; }
+    host.innerHTML=tcPayKpi(k)+tcPayList(k,d.can)+tcPayNext(k,d);
+    tcPayWire(k, function(b,p,msg){ busy(b,true); return api('tcClaim',Object.assign({id:id},p)).then(function(r){ toast(msg||'Claim No. '+c.claim_no+': '+r.status); fmcReload(); notifLoad(); })
+      .catch(function(e){ busy(b,false); fail(e); }); }, host); })
+    .catch(function(e){ host.innerHTML='<div class="note w">'+esc(e.message)+'</div>'; });
 }
 /* v5.5.0: evidence checklist - what JPPE needs before it receives the claim (per claim and per bill), ticked as received with the date and a link */
 function fmcDocs(){
@@ -9030,7 +9121,7 @@ function fmcHold(){
   $('fhOk').onclick=function(){ var b=this; busy(b,true);
     api('fmHold',{id:c.id, reason:$('fhR').value.trim(), date:$('fhD').value}).then(function(){ toast('Claim No. '+c.claim_no+' on hold'); fmcReload(); notifLoad(); }).catch(function(e){ busy(b,false); toast(e.message,true); }); };
 }
-function fmcReload(){ var id=FMC.c.id; fmcLoad().then(function(){ if(S.view==='fm'&&FM.tab==='claims') fmcDraw($('fmBody')); });
+function fmcReload(){ var id=FMC.c.id; clRefresh();
   return api('fmClaim',{id:id}).then(function(c){ FMC.c=c; FMC.chg={}; fmcShow(); }); }
 /* lines by month, bill and building; Monthly: done / required (or vacant), Lump sum: % this month, Instalment: number this month, Quantity: quantity; amount typed over the calculation */
 function fmcLines(ed){
@@ -9184,13 +9275,14 @@ function fmcStep(to){
       (to==='Submitted'&&c.status==='Returned'&&!(c.docs&&c.docs.missing)?'<div class="f full"><label for="fsT">What was corrected <span class="hint">optional</span></label><input id="fsT"></div>':'')+'</div>'+
       '<div class="n">'+({'Submitted':(c.status==='Returned'?'Resubmission of revision '+c.rev+'. ':'')+'Gross claim B$ '+money(t.gross)+' goes to the client. Lines are locked until it comes back.'+(c.docs&&!c.docs.n?' No document checklist on this claim yet (Documents tab).':''),
         'OIC verified':'The OIC has checked the quantities and attendance. The claim stays with the client.',
-        'Returned':'The claim comes back to ARZA as revision '+(c.rev+1)+' (lines can be changed), and the return is counted. A certified claim is taken off the contract claims (only while nothing is paid).',
+        'Returned':'The claim comes back to ARZA as revision '+(c.rev+1)+' (lines can be changed), and the return is counted. A certified claim loses its certificate and payment record (only while nothing is paid).',
         'LADs agreed':'Computed LADs: B$ '+money(t.lad)+'. Enter the figure the client agreed.',
-        'Certified':'Gross B$ '+money(t.gross)+' less LADs '+(c.lad_agreed!=null?'agreed B$ '+money(c.lad_agreed):'B$ '+money(t.lad))+'. The certified amount goes on the contract claims as FM-'+String(c.claim_no).padStart(2,'0')+' (TAFIS, payments, aging).',
-        'Draft':'Opens revision '+(c.rev+1)+'. A certified claim is taken off the contract claims (only while nothing is paid).'})[to]+'</div>',
+        'Certified':'Gross B$ '+money(t.gross)+' less LADs '+(c.lad_agreed!=null?'agreed B$ '+money(c.lad_agreed):'B$ '+money(t.lad))+'. TAFIS, payments and retention are then recorded on this claim (reference FM-'+String(c.claim_no).padStart(2,'0')+').',
+        'Draft':'Opens revision '+(c.rev+1)+'. A certified claim loses its certificate and payment record (only while nothing is paid).'})[to]+'</div>',
     '<button class="btn" id="fsBk">Back</button><button class="btn pri" id="fsOk">'+esc(FMC_STEP[to])+'</button>');
   $('fsBk').onclick=fmcShow;
   $('fsOk').onclick=function(){ var b=this; busy(b,true);
+    if(to==='Certified') FMC.v='pay'; else if(FMC.v==='pay') FMC.v='';
     api('fmClaimStatus',{id:c.id, to:to, date:$('fsD')?$('fsD').value:'', amount:$('fsA')?$('fsA').value.trim():'', ref:$('fsR')?$('fsR').value.trim():'', note:$('fsT')?$('fsT').value.trim():''})
       .then(function(r){ toast('Claim No. '+c.claim_no+': '+r.status); TC.d=null; fmcReload(); notifLoad(); }).catch(function(e){ busy(b,false); toast(e.message,true); }); };
 }
@@ -9553,8 +9645,9 @@ function tcChip(s){ var c={'Received':'st-Prospect','Inspected':'st-Pricing','Qu
     'Claimed':'st-Won','Uploaded to TAFIS':'st-Won','Paid':'st-Cancelled','On hold':'st-Pricing','Cancelled':'st-Lost','Draft':'st-Prospect','Submitted':'st-Pending','Part paid':'st-Submitted'}[s]||'st-none';
   return '<span class="chip '+c+'">'+esc(s||'')+'</span>'; }
 function tcB(x){ return x==null||x===''?'—':'B$ '+money(x); }
-function tcLoad(force){ var no=PJ.no; if(!force&&TC.d&&TC.no===no) return Promise.resolve(TC.d);
-  return api('tc',{arza_no:no}).then(function(d){ TC.d=d; TC.no=no; return d; }); }
+/* v5.14.0: lite = without the schedule of rates (thousands of lines): FM › Claims and the summary card do not need it */
+function tcLoad(force, lite){ var no=PJ.no; lite=!!lite||(S.view==='fm'&&FM.tab==='claims'); if(!force&&TC.d&&TC.no===no&&(lite||!TC.d.lite)) return Promise.resolve(TC.d);
+  return api('tc',lite?{arza_no:no, lite:true}:{arza_no:no}).then(function(d){ TC.d=d; TC.no=no; return d; }); }
 function tcTabs(){ var M=TC.d?TC.d.can.money:!!(PJ.p&&PJ.p.can_money);
   return '<div class="tabs" id="tcTabs">'+TC_TABS.filter(function(t){ return !t[2]||M; }).map(function(t){ return '<a href="#" data-tct="'+t[0]+'"'+(TC.tab===t[0]?' class="on"':'')+'>'+esc(t[1])+'</a>'; }).join('')+'</div>'; }
 function tcOpen(no, tab){ if(S.view==='fm'&&no===FM.no){ FM.tab=FM_FROM[tab||'overview']||'contract'; fmPage(); return; } pjGo(no, tab||'overview'); }
@@ -9572,7 +9665,7 @@ function tcDraw(){
 /* overview card on the Overview tab */
 function tcSummaryCard(host){
   if(!host) return;
-  tcLoad().then(function(d){ var T=TermC.totals(d.wos, d.claims), A=TermC.aging(d.claims, d.today), M=d.can.money, el=TermC.termElapsed(d.project.start, d.project.end, d.today);
+  tcLoad(false,true).then(function(d){ var T=TermC.totals(d.wos, d.claims), A=TermC.aging(d.claims, d.today), M=d.can.money, el=TermC.termElapsed(d.project.start, d.project.end, d.today);
     host.innerHTML='<h3>Work orders'+(M?' & collections':'')+'</h3>'+kpiRow([['Open WOs',T.open,'received to in progress','wo'],['Overdue vs SLA',T.late,'completion date passed','wo'],['To certify',T.tocert,'completed, no sign-off yet','wo']]
         .concat(M?[['To claim',T.toclaim,tcB(T.toclaimValue)+' certified','wo'],['Outstanding',tcB(A.total),A.n+' claims unpaid','claims'],['Retention held',tcB(A.retention),'released after the term / DLP','claims']]:[]))+
       '<div class="n" style="margin-top:6px">'+(el!=null?'Term elapsed: '+Math.round(el*100)+'%. ':'')+(M&&d.terms.ceiling?'Claimed to date '+tcB(T.value)+' of the ceiling '+tcB(d.terms.ceiling)+' ('+Math.round(T.value/d.terms.ceiling*100)+'%). ':'')+
@@ -9757,15 +9850,7 @@ function tcClaimTab(el){
   $('clS').onchange=function(){ cf.st=this.value; draw(); };
   $('clList').onclick=function(e){ var tr=e.target.closest('tr[data-cl]'); if(tr) tcClaimDlg(+tr.dataset.cl); };
   if($('clDr')) $('clDr').onclick=function(){ tcClaimDlg(draft.id); };
-  if($('clNew')) $('clNew').onclick=function(){
-    var m=d.today.slice(0,7);
-    pmodal('New monthly claim — '+PJ.no,'<div class="form"><div class="f"><label for="ncM">Claim month</label><input id="ncM" type="month" value="'+m+'" max="'+m+'"></div><div class="f"><label for="ncN">Claim no. <span class="hint">blank = '+esc(PJ.no)+'-C'+String(d.claims.length+1).padStart(2,'0')+'</span></label><input id="ncN"></div></div>'+
-      '<div class="n">The draft takes every certified, unclaimed work order certified up to the end of that month ('+T.toclaim+' now, '+tcB(T.toclaimValue)+') and the recurring items of that month. You can remove or add lines before submitting.</div>',
-      '<button class="btn" id="ncX">Cancel</button><button class="btn pri" id="ncGo">Draft the claim</button>');
-    $('ncX').onclick=closeModal;
-    $('ncGo').onclick=function(){ var b=this; busy(b,true); api('tcClaim',{arza_no:PJ.no, action:'create', period:$('ncM').value, claim_no:$('ncN').value.trim()})
-      .then(function(c){ toast(c.claim_no+' drafted: '+tcB(c.gross)); TC.d=null; return tcLoad(true).then(function(){ tcDraw(); tcClaimDlg(c.id); }); }).catch(function(e){ busy(b,false); fail(e); }); };
-  };
+  if($('clNew')) $('clNew').onclick=tcClaimNew;
   $('clLet').onclick=function(){ tcLetterDlg(); };
   $('clX').onclick=function(){ if(!xlsxReady()) return;
     xlsxFrom([{ name:'Claims', cols:[16,9,16,12,12,6,13,12,13,13,13,7], aoa:[['Claim no.','Month','Status','Submitted','TAFIS','WOs','Gross (B$)','Retention (B$)','Net (B$)','Paid (B$)','Outstanding (B$)','Days']]
@@ -9773,43 +9858,69 @@ function tcClaimTab(el){
       { name:'Claim lines', cols:[16,10,16,16,60,13], aoa:[['Claim no.','Kind','WO','Client WO no.','Description','Amount (B$)']].concat([].concat.apply([], d.claims.map(function(c){ return c.lines.map(function(l){ return [c.claim_no,l.kind,l.wo_no||'',l.client_wo_no||'',l.description||'',+l.amount]; }); }))) }],
       PJ.no+' claims '+today()+'.xlsx'); };
 }
-function tcClaimDlg(id){
-  var d=TC.d, C=d.can, c=d.claims.filter(function(x){ return x.id===id; })[0]; if(!c) return;
-  var dr=c.status==='Draft', ed=C.claim&&dr, avail=d.wos.filter(function(w){ return w.status==='Certified'&&!w.claim_id; });
-  var held=Math.round(((+c.retention||0)-(+c.released||0))*100)/100;
-  var body='<div class="kpis">'+[['Gross',tcB(c.gross)],['Retention',tcB(c.retention)+(c.retention_set?' (set by hand)':'')],['Net',tcB(c.net)],['Paid',tcB(c.paid)],['Outstanding',tcB(c.outstanding)],['Retention held',tcB(held)]].map(function(k){ return '<div class="kpi"><div class="l">'+k[0]+'</div><div class="v" style="font-size:16px">'+k[1]+'</div></div>'; }).join('')+'</div>'+
-    '<div class="n">'+tcChip(c.status)+' Month '+esc(c.period)+(c.submitted_on?' · submitted '+esc(fmtDate(c.submitted_on)):'')+(c.tafis_on?' · TAFIS '+esc(fmtDate(c.tafis_on)):'')+(c.age_days!=null?' · '+c.age_days+' days':'')+(c.paid_on?' · paid '+esc(fmtDate(c.paid_on)):'')+'</div>'+
-    '<div class="tbl"><table class="mini"><thead><tr>'+(ed?'<th></th>':'')+'<th>Kind</th><th>WO / item</th><th>Description</th><th class="r">Amount (B$)</th></tr></thead><tbody>'+c.lines.map(function(l){ return '<tr>'+(ed?'<td><input type="checkbox" class="clRm" value="'+l.id+'" style="width:auto" title="remove"></td>':'')+
-      '<td>'+esc(l.kind)+'</td><td>'+esc(l.wo_no||l.period||'')+(l.client_wo_no?'<div class="sub2">'+esc(l.client_wo_no)+'</div>':'')+'</td><td>'+esc(l.description||'')+'</td><td class="r num">'+money(l.amount)+'</td></tr>'; }).join('')+'</tbody></table></div>'+
-    (ed?'<div class="fl" style="gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn sm" id="clRmGo">Remove ticked lines</button>'+
-        (avail.length?'<select id="clAw" style="width:auto"><option value="">+ certified WO…</option>'+avail.map(function(w){ return '<option value="'+w.id+'">'+esc(w.wo_no+' '+(w.client_wo_no||'')+' · '+money(w.money&&w.money.value))+'</option>'; }).join('')+'</select>':'')+
-        '<input id="clOd" placeholder="other line: description" style="flex:1 1 160px;min-width:0"><input id="clOa" placeholder="B$" inputmode="decimal" style="width:90px"><button class="btn sm" id="clOGo">Add line</button></div>':'')+
-    ((c.payments||[]).length?'<h3 style="margin-top:12px">Payments</h3><ul class="plain">'+c.payments.map(function(p){ return '<li>'+esc(fmtDate(p.paid_on))+' — <b>'+esc(p.kind)+'</b> '+tcB(p.amount)+(p.ref?' · '+esc(p.ref):'')+' <span class="sub2">'+esc(p.by||'')+'</span>'+(C.claim?' <a href="#" data-unpay="'+p.id+'" class="sub2">remove</a>':'')+'</li>'; }).join('')+'</ul>':'')+
-    (C.claim?'<div class="card" style="margin-top:10px"><h3>Next step</h3>'+
+/* new claim from the certified work orders (and recurring items) */
+function tcClaimNew(){
+    var d=TC.d, T=TermC.totals(d.wos, d.claims), fm=clOnTab(), m=d.today.slice(0,7);
+    pmodal((fm?'New OCCM / work order claim — ':'New monthly claim — ')+PJ.no,'<div class="form"><div class="f"><label for="ncM">Claim month</label><input id="ncM" type="month" value="'+m+'" max="'+m+'"></div><div class="f"><label for="ncN">Claim no. <span class="hint">blank = '+esc(PJ.no)+'-C'+String(d.claims.length+1).padStart(2,'0')+'</span></label><input id="ncN"></div></div>'+
+      '<div class="n">The draft takes every certified, unclaimed work order certified up to the end of that month ('+T.toclaim+' now, '+tcB(T.toclaimValue)+') and the recurring items of that month. You can remove or add lines before submitting.</div>',
+      '<button class="btn" id="ncX">Cancel</button><button class="btn pri" id="ncGo">Draft the claim</button>');
+    $('ncX').onclick=closeModal;
+    $('ncGo').onclick=function(){ var b=this; busy(b,true); api('tcClaim',{arza_no:PJ.no, action:'create', period:$('ncM').value, claim_no:$('ncN').value.trim()})
+      .then(function(c){ toast(c.claim_no+' drafted: '+tcB(c.gross)); TC.d=null; return tcLoad(true).then(function(){ tcClDraw(); tcClaimDlg(c.id); }); }).catch(function(e){ busy(b,false); fail(e); }); };
+  }
+/* redraw the claims list behind the dialog: FM › Claims or the Works term-contract page */
+function tcClDraw(){ if(clOnTab()) clRedraw(); else tcDraw(); }
+/* the payment side of a contract claim, shared by the work order claim and the certified monthly claim: figures, payments, next step */
+function tcHeld(c){ return Math.round(((+c.retention||0)-(+c.released||0))*100)/100; }
+function tcPayKpi(c){ var held=tcHeld(c);
+  return '<div class="kpis">'+[['Gross',tcB(c.gross)],['Retention',tcB(c.retention)+(c.retention_set?' (set by hand)':'')],['Net',tcB(c.net)],['Paid',tcB(c.paid)],['Outstanding',tcB(c.outstanding)],['Retention held',tcB(held)]].map(function(k){ return '<div class="kpi"><div class="l">'+k[0]+'</div><div class="v" style="font-size:16px">'+k[1]+'</div></div>'; }).join('')+'</div>';
+}
+function tcPayList(c, C){
+  return ((c.payments||[]).length?'<h3 style="margin-top:12px">Payments</h3><ul class="plain">'+c.payments.map(function(p){ return '<li>'+esc(fmtDate(p.paid_on))+' — <b>'+esc(p.kind)+'</b> '+tcB(p.amount)+(p.ref?' · '+esc(p.ref):'')+' <span class="sub2">'+esc(p.by||'')+'</span>'+(C.claim?' <a href="#" data-unpay="'+p.id+'" class="sub2">remove</a>':'')+'</li>'; }).join('')+'</ul>':'');
+}
+function tcPayNext(c, d){
+  var C=d.can, dr=c.status==='Draft', held=tcHeld(c);
+  return (C.claim?'<div class="card" style="margin-top:10px"><h3>Next step</h3>'+
       (dr?'<div class="fl" style="gap:6px;flex-wrap:wrap"><input id="caN" value="'+esc(c.claim_no)+'" placeholder="claim no." style="width:170px"><input id="caD" type="date" value="'+today()+'" max="'+today()+'" style="width:auto"><button class="btn pri" id="caSub">Submit to the client</button><button class="btn" id="caDel">Delete draft</button></div>':
        '<div class="fl" style="gap:6px;flex-wrap:wrap"><input id="caD" type="date" value="'+today()+'" max="'+today()+'" style="width:auto">'+
          (!c.tafis_on?'<button class="btn pri" id="caTaf">Uploaded to TAFIS</button>':'')+(+c.outstanding>0?'<input id="caA" inputmode="decimal" placeholder="amount B$" value="'+esc(c.outstanding)+'" style="width:110px"><input id="caR" placeholder="payment ref" style="width:120px"><button class="btn pri" id="caPay">Record payment</button>':'')+
          (held>0?'<button class="btn" id="caRel">Retention released…</button>':'')+(c.tafis_on&&!(c.payments||[]).length?'<button class="btn" id="caTafC">Clear TAFIS date</button>':'')+
-         (!(c.payments||[]).length&&!d.claims.some(function(x){ return x.status==='Draft'; })?'<button class="btn" id="caUns">Back to draft</button>':'')+'</div>')+
+         (c.source!=='fm'&&!(c.payments||[]).length&&!d.claims.some(function(x){ return x.status==='Draft'; })?'<button class="btn" id="caUns">Back to draft</button>':'')+'</div>')+
       (c.status!=='Paid'?'<div class="n" style="margin-top:6px">Retention '+(c.retention_set?'set by hand':'by the contract %'+(d.terms.retention_pct!=null?' ('+(+d.terms.retention_pct)+'%'+(d.terms.retention_limit_pct!=null?', limit '+(+d.terms.retention_limit_pct)+'%':'')+')':' (not set — Edit details › Retention %)'))+
         '. <a href="#" id="caRet">'+(c.retention_set?'Use the contract %':'Set the retention by hand')+'</a></div>':'')+'</div>':'');
-  pmodal('Claim '+c.claim_no+' — '+PJ.no, body, '<button class="btn" id="caX">Close</button>');
-  $('caX').onclick=closeModal;
-  var go=function(b,p,msg){ busy(b,true); return api('tcClaim',Object.assign({id:id},p)).then(function(r){ toast(msg||(r.claim_no?r.claim_no+': '+r.status:'Done')); TC.d=null; return tcLoad(true).then(function(){ tcDraw(); if(!r.deleted) tcClaimDlg(id); else closeModal(); notifLoad(); }); })
-    .catch(function(e){ busy(b,false); fail(e); }); };
-  var dv=function(){ return $('caD')?$('caD').value:''; };
-  if($('clRmGo')) $('clRmGo').onclick=function(){ var ids=[].map.call(document.querySelectorAll('.clRm:checked'),function(x){ return x.value; }); if(!ids.length){ toast('Tick the lines to remove',true); return; } go(this,{action:'lines', remove:ids}); };
-  if($('clAw')) $('clAw').onchange=function(){ if(this.value) go(this,{action:'lines', add_wo:[this.value]}); };
-  if($('clOGo')) $('clOGo').onclick=function(){ go(this,{action:'lines', add:[{description:$('clOd').value.trim(), amount:$('clOa').value.trim()}]}); };
-  if($('caSub')) $('caSub').onclick=function(){ if(confirm('Submit '+$('caN').value+' for '+tcB(c.net)+' net? The work orders become Claimed.')) go(this,{action:'submit', claim_no:$('caN').value.trim(), date:dv()}); };
-  if($('caDel')) $('caDel').onclick=function(){ if(confirm('Delete the draft? Its work orders go back to Certified, not claimed.')) go(this,{action:'delete'},'Draft deleted'); };
+}
+function tcPayWire(c, go, host){
+  var held=tcHeld(c), dv=function(){ return $('caD')?$('caD').value:''; };
   if($('caTaf')) $('caTaf').onclick=function(){ go(this,{action:'tafis', date:dv()}); };
   if($('caTafC')) $('caTafC').onclick=function(){ go(this,{action:'tafis', clear:true}); };
   if($('caPay')) $('caPay').onclick=function(){ go(this,{action:'pay', date:dv(), amount:$('caA').value.trim(), ref:$('caR').value.trim()}); };
   if($('caRel')) $('caRel').onclick=function(){ var a=prompt('Retention released on '+c.claim_no+' (B$, up to '+money(held)+'):', held); if(a) go(this,{action:'release', date:dv(), amount:a}); };
   if($('caUns')) $('caUns').onclick=function(){ if(confirm('Set '+c.claim_no+' back to draft?')) go(this,{action:'unsubmit'}); };
   if($('caRet')) $('caRet').onclick=function(e){ e.preventDefault(); if(c.retention_set) go(this,{action:'adjust', auto:true}); else { var a=prompt('Retention on '+c.claim_no+' (B$):', c.retention); if(a!=null&&a!=='') go(this,{action:'adjust', retention:a}); } };
-  $('impBody').onclick=function(e){ var a=e.target.closest('[data-unpay]'); if(!a) return; e.preventDefault(); if(confirm('Remove this payment record?')) go(a,{action:'unpay', payment_id:a.dataset.unpay},'Payment removed'); };
+  host.onclick=function(e){ var a=e.target.closest('[data-unpay]'); if(!a) return; e.preventDefault(); if(confirm('Remove this payment record?')) go(a,{action:'unpay', payment_id:a.dataset.unpay},'Payment removed'); };
+}
+function tcClaimDlg(id){
+  var d=TC.d, C=d.can, c=d.claims.filter(function(x){ return x.id===id; })[0]; if(!c) return;
+  var dr=c.status==='Draft', ed=C.claim&&dr, avail=d.wos.filter(function(w){ return w.status==='Certified'&&!w.claim_id; });
+  var body=(clOnTab()?clTrack('WO',c.status):'')+tcPayKpi(c)+
+    '<div class="n">'+tcChip(c.status)+' Month '+esc(c.period)+(c.submitted_on?' · submitted '+esc(fmtDate(c.submitted_on)):'')+(c.tafis_on?' · TAFIS '+esc(fmtDate(c.tafis_on)):'')+(c.age_days!=null?' · '+c.age_days+' days':'')+(c.paid_on?' · paid '+esc(fmtDate(c.paid_on)):'')+'</div>'+
+    '<div class="tbl"><table class="mini"><thead><tr>'+(ed?'<th></th>':'')+'<th>Kind</th><th>WO / item</th><th>Description</th><th class="r">Amount (B$)</th></tr></thead><tbody>'+c.lines.map(function(l){ return '<tr>'+(ed?'<td><input type="checkbox" class="clRm" value="'+l.id+'" style="width:auto" title="remove"></td>':'')+
+      '<td>'+esc(l.kind)+'</td><td>'+esc(l.wo_no||l.period||'')+(l.client_wo_no?'<div class="sub2">'+esc(l.client_wo_no)+'</div>':'')+'</td><td>'+esc(l.description||'')+'</td><td class="r num">'+money(l.amount)+'</td></tr>'; }).join('')+'</tbody></table></div>'+
+    (ed?'<div class="fl" style="gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn sm" id="clRmGo">Remove ticked lines</button>'+
+        (avail.length?'<select id="clAw" style="width:auto"><option value="">+ certified WO…</option>'+avail.map(function(w){ return '<option value="'+w.id+'">'+esc(w.wo_no+' '+(w.client_wo_no||'')+' · '+money(w.money&&w.money.value))+'</option>'; }).join('')+'</select>':'')+
+        '<input id="clOd" placeholder="other line: description" style="flex:1 1 160px;min-width:0"><input id="clOa" placeholder="B$" inputmode="decimal" style="width:90px"><button class="btn sm" id="clOGo">Add line</button></div>':'')+
+    tcPayList(c,C)+tcPayNext(c,d);
+  pmodal('Claim '+c.claim_no+' — '+PJ.no, body, '<button class="btn" id="caX">Close</button>');
+  $('caX').onclick=closeModal;
+  var go=function(b,p,msg){ busy(b,true); return api('tcClaim',Object.assign({id:id},p)).then(function(r){ toast(msg||(r.claim_no?r.claim_no+': '+r.status:'Done')); TC.d=null; return tcLoad(true).then(function(){ tcClDraw(); if(!r.deleted) tcClaimDlg(id); else closeModal(); notifLoad(); }); })
+    .catch(function(e){ busy(b,false); fail(e); }); };
+  tcPayWire(c, go, $('impBody'));
+  var dv=function(){ return $('caD')?$('caD').value:''; };
+  if($('clRmGo')) $('clRmGo').onclick=function(){ var ids=[].map.call(document.querySelectorAll('.clRm:checked'),function(x){ return x.value; }); if(!ids.length){ toast('Tick the lines to remove',true); return; } go(this,{action:'lines', remove:ids}); };
+  if($('clAw')) $('clAw').onchange=function(){ if(this.value) go(this,{action:'lines', add_wo:[this.value]}); };
+  if($('clOGo')) $('clOGo').onclick=function(){ go(this,{action:'lines', add:[{description:$('clOd').value.trim(), amount:$('clOa').value.trim()}]}); };
+  if($('caSub')) $('caSub').onclick=function(){ if(confirm('Submit '+$('caN').value+' for '+tcB(c.net)+' net? The work orders become Claimed.')) go(this,{action:'submit', claim_no:$('caN').value.trim(), date:dv()}); };
+  if($('caDel')) $('caDel').onclick=function(){ if(confirm('Delete the draft? Its work orders go back to Certified, not claimed.')) go(this,{action:'delete'},'Draft deleted'); };
 }
 /* the payment-request letter (PDF on the letterhead) - the letter Gemz prepares by hand */
 function tcLetterDlg(){

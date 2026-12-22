@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.13.0
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.14.0
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -2986,7 +2986,8 @@ begin
     'sla', coalesce((select jsonb_agg(jsonb_build_object('priority', s.priority, 'response_hours', s.response_hours, 'complete_days', s.complete_days, 'note', s.note) order by s.sort, s.priority)
         from sla_rules s where s.arza_no = v_no), '[]'),
     'wos', coalesce((select jsonb_agg(crm_woj(w, mon) order by w.seq desc) from work_orders w where w.arza_no = v_no), '[]'),
-    'sor', case when mon then coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'item_id', s.item_id, 'section', s.section, 'page', s.page, 'description', case when length(s.description) > 240 then '… ' || right(s.description, 238) else s.description end, 'unit', s.unit,
+    'lite', coalesce((p ->> 'lite')::boolean, false),   -- v5.14.0: lite = without the SOR items (FM > Claims, summary card)
+    'sor', case when mon and not coalesce((p ->> 'lite')::boolean, false) then coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'item_id', s.item_id, 'section', s.section, 'page', s.page, 'description', case when length(s.description) > 240 then '… ' || right(s.description, 238) else s.description end, 'unit', s.unit,
         'rate', s.rate, 'remarks', s.remarks) order by s.id) from sor_items s where s.arza_no = v_no), '[]') else '[]'::jsonb end,
     'sor_n', (select count(*) from sor_items where arza_no = v_no),
     'recurring', case when mon then coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'code', r.code, 'description', r.description, 'amount', r.amount,
