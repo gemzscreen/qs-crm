@@ -2,6 +2,12 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.16.1 — 22 Dec 2026
+
+- ASOR › Load: the page now takes only the full masterlist. A priced BQ, internal pricing or FM OCCM workbook is refused before it is read, so it cannot replace the library.
+- The message says where the file belongs, with buttons to Past tenders (to keep a priced tender) and the Estimate Engine (to price one). Any other file without the Suppliers and ARZA SOR tabs is refused too.
+- No database or Code.gs change.
+
 ## v5.16.0 — 22 Dec 2026
 
 - BM Translator (separate app): the database now holds a shared list of team words and counts the AI translations. It uses the same sign-in as QS CRM; nothing changes on the QS CRM screens.

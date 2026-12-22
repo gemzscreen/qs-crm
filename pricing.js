@@ -73,7 +73,7 @@
     document.querySelectorAll('#tabs .tg').forEach(function (d) { d.classList.toggle('on', d.dataset.g === g); });
     document.querySelectorAll('#tabs [data-tg]').forEach(function (b) { b.classList.toggle('on', b.dataset.tg === g); });
   }
-  function setTab(t) { S.tab = t; markTab(); draw(); }
+  function setTab(t) { if (t !== 'past') S.pastOpen = false; S.tab = t; markTab(); draw(); }
   function draw() {
     var m = { res: drawRes, bu: drawBu, out: drawOut, lp: drawLp, past: drawPast, top: drawTop, quo: drawQuotes, cap: drawCapture, sup: drawSup, sor: drawSor, log: drawLog, imp: drawImport }[S.tab] || drawRes;
     m();
@@ -736,7 +736,7 @@
     if ((S.pt || S.pq) && bqv && !S.pbq) rpc('crm_prbq', { tender: S.pt, q: S.pq }).then(function (d) { S.pbq = d; drawPast(); }).catch(function (e) { toast(errMsg(e), true); });
     var items = S.pitems || [], sum = function (k) { return T.reduce(function (a, t) { return a + Number(t[k] || 0); }, 0); };
     var R = function (t) { return t.result || {}; };
-    $('main').innerHTML = (writer() ? '<details class="card2"' + (T.length ? '' : ' open') + '><summary><b>Load past tender workbooks</b></summary><ol class="s">' +
+    $('main').innerHTML = (writer() ? '<details class="card2"' + (T.length && !S.pastOpen ? '' : ' open') + '><summary><b>Load past tender workbooks</b></summary><ol class="s">' +
         '<li>Take the priced workbooks from the tender folders in Dropbox (the ones with the "Rate Analysis" sheet and the bill sheets B1, B2 …; internal pricing: the "… Priced" sheet; FM OCCM files: the FMOCCM sheet).</li>' +
         '<li>If one was made by a script, open it in Excel and save it once, so the formula results are stored.</li>' +
         '<li>Pick one or several here (Ctrl / Shift to select more), check the tender names and the counts, then Load. Loading a tender again replaces it; winning rates already entered are kept.</li></ol>' +
@@ -895,6 +895,15 @@
   }
 
   /* ---------- load masterlist v4 (QS / admin) ---------- */
+  function importRefused(file, kind) {   // v5.16.1: only the masterlist loads here; say where the file belongs
+    $('imOut').innerHTML = '<div class="note bad"><b>' + (kind === 'priced' ? 'This is a priced workbook, not the masterlist.' : 'This is not the masterlist.') + '</b><br>' + esc(file) +
+        ' was not read and nothing has changed. This page only takes the full masterlist (it has the tabs Suppliers and ARZA SOR), because a load here replaces the library.</div>' +
+      (kind === 'priced' ? '<ul class="s"><li><b>To keep it as a past tender:</b> open Past tenders › Load past tender workbooks, and pick it there.</li>' +
+          '<li><b>To price a tender:</b> open the tender in the Estimate Engine › Load blank BQ, and pick the client\'s BQ. The tender must be in QS CRM Tenders first.</li></ul>' +
+          '<div class="bar"><button class="btn pri" id="imPast" type="button">Open Past tenders</button><a class="btn" href="estimate.html">Open Estimate Engine</a></div>'
+        : '<ul class="s"><li><b>Supplier prices:</b> load them on the Capture tab.</li><li><b>Priced tenders:</b> load them on the Past tenders tab.</li></ul>');
+    if ($('imPast')) $('imPast').onclick = function () { S.pastOpen = true; setTab('past'); };
+  }
   function drawImport() {
     if (!writer()) { setTab('res'); return; }
     var n = (S.lib.resources || []).length;
@@ -907,6 +916,8 @@
       var f = this.files[0]; if (!f) return;
       $('imOut').innerHTML = '<p class="s">Reading ' + esc(f.name) + '…</p>';
       needXlsx().then(function () { return f.arrayBuffer(); }).then(function (buf) {
+        var bad = window.PricingRead.wrongFile(window.XLSX.read(buf, { type: 'array', bookSheets: true }).SheetNames);
+        if (bad) { importRefused(f.name, bad); return; }
         var wb = window.XLSX.read(buf, { type: 'array', cellDates: false, cellFormula: true, sheetStubs: true }), r = window.PricingRead.read(window.PricingRead.sheetsOf(window.XLSX, wb));
         var m = window.PricingRead.readModel(window.PricingRead.workbookCells(window.XLSX, wb), r.warnings);
         r.tabs.bu = m.bu; r.tabs.outputs = m.outputs; r.tabs.lp_params = m.lp_params; r.tabs.lp_items = m.lp_items; r.tabs.settings = m.settings;

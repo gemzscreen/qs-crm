@@ -55,6 +55,18 @@ eq(r2.warnings.includes('No "Suppliers" tab in the file'), true, 'other tabs opt
 eq(P.read({ resources: sheets.Resources.slice(0, 7) }).tabs.resources.length, 2, 'tab names in any case');
 eq(P.read({ Resources: [['x'], ['y']] }).errors, ['Resources: header row with "Code" not found'], 'no header row');
 
+// v5.16.1: only the masterlist passes the Load page
+eq(P.wrongFile(Object.keys(sheets)), '', 'masterlist accepted');
+eq(P.wrongFile(['Dashboard', 'resources', ' Suppliers ', 'arza sor', 'Build-ups', 'Quotes', 'Summary', 'Prelims', 'Past BQ lines']), '', 'masterlist: any case; its own Summary and Prelims tabs do not count against it');
+eq(P.wrongFile(['Tender Info', 'Summary', 'B1', 'Prelims', 'Rate Analysis', 'Resources', 'Quotes']), 'priced', 'priced BQ (Rate Analysis layout)');
+eq(P.wrongFile(['Summary', 'A', 'B', 'Rates', 'Prelims', 'Resources', 'Production']), 'priced', 'priced BQ (standard v3, lettered bills)');
+eq(P.wrongFile(['Final Summary', 'BQ', 'Rate Analysis']), 'priced', 'priced BQ (first layout)');
+eq(P.wrongFile(['For JPPE', 'FMOCCM_00', 'Quotes']), 'priced', 'FM OCCM proposal');
+eq(P.wrongFile(['Internal Pricing Info', 'Page 5 Priced', 'Build-ups']), 'priced', 'internal pricing');
+eq(P.wrongFile(['Prices', 'Held - not loaded']), 'other', 'price capture sheet');
+eq(P.wrongFile(['Resources']), 'other', 'a Resources tab alone is not the masterlist');
+eq(P.wrongFile([]), 'other', 'no tabs');
+
 eq(P.age('2026-12-01', '2026-12-16'), '', 'fresh');
 eq(P.age('2026-06-01', '2026-12-16'), 'amber', '198 days amber');
 eq(P.age('2025-12-01', '2026-12-16'), 'red', '380 days red');
