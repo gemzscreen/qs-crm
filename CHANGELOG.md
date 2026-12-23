@@ -2,6 +2,16 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.18.0 — 23 Dec 2026
+
+- Estimate Engine: ASOR now remembers the rate you pick for a BQ description. The next time the same wording, numbers and unit come up, it is offered first as "Picked before", at today’s price. Accept earlier picks takes them in one go, only for exactly the same wording. Typed figures are not remembered, because they do not follow ASOR prices.
+- Estimate Engine: Check before sending lists what to look at before a price goes out: rates below cost, units that differ, rates more than 30% away from our past tenders, old prices, expired quotes and prices from one supplier only, biggest value first. The same list shows in Send to tendered BQ; red lines need a tick before you can send.
+- ASOR › Build-ups: three figures side by side: net cost (our floor), our usual rate, and the comparable SSOR rate. A winning rate takes the place of the SSOR once tender results are entered.
+- Tenders › Bid result: a list for every bidder with price, rank and distance from the lowest. It starts empty.
+- ASOR › Resources: Merge a duplicate moves its quotes and build-up lines into the item that stays and can be undone.
+- Fixed: the Refresh list and Promote matched past tenders by code only. Many past workbooks used the same code for another item, so the ranking was wrong. The wording must now agree too.
+- Database: run by the Database workflow after the merge. No Code.gs change.
+
 ## v5.17.0 — 22 Dec 2026
 
 - Estimate Engine: Accept matches now takes a suggestion only when its unit is the same as the BQ line. The SSOR rule does the same.

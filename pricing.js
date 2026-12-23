@@ -150,13 +150,14 @@
         extra.map(function (k) { return '<div><span>' + esc(k) + '</span>' + linkOrText(data[k]) + '</div>'; }).join('') + '</div>';
       if (writer()) html += adoptForm(r, d.quotes);
       html += '<h3>Quotes (' + d.quotes.length + ')</h3>' + quoteTable(d.quotes, false) +
-        (writer() ? '<button class="btn" id="addQ">+ Quote for ' + esc(r.code) + '</button> <button class="btn" id="editRes">Edit description / unit</button>' : '') +
+        (writer() ? '<button class="btn" id="addQ">+ Quote for ' + esc(r.code) + '</button> <button class="btn" id="editRes">Edit description / unit</button> <button class="btn" id="mergeRes">Merge a duplicate…</button>' : '') +
         '<h3>Price log</h3>' + logTable(d.log);
       dialog(html, function () {
         if ($('adBtn')) $('adBtn').onclick = function () { adopt(r.code); };
         if ($('adQuote')) $('adQuote').onchange = function () { var q = d.quotes.filter(function (x) { return x.id === this.value; }, this)[0];
           if (q) { $('adPrice').value = q.price; $('adSrc').value = q.id + ' ' + q.supplier; $('adDate').value = q.quote_date || today(); } };
         if ($('addQ')) $('addQ').onclick = function () { quoteForm({ code: r.code, unit: r.unit, item: r.name }); };
+        if ($('mergeRes')) $('mergeRes').onclick = function () { mergeForm(r); };
         if ($('editRes')) $('editRes').onclick = function () { editResource(r); };
         bindQuoteRows(d.quotes);
       });
@@ -191,6 +192,25 @@
           .then(function (r) { toast(r.code + ' added'); closeDialog(); return load().then(function () { openItem(r.code); }); }).catch(function (e) { toast(errMsg(e), true); });
       };
     });
+  }
+  /* v5.18.0: merge a duplicate resource into this one, with undo */
+  function mergeForm(r) {
+    rpc('crm_prmerge', {}).then(function (d) {
+      var M = d.merges || [];
+      dialog('<h2>Merge a duplicate into ' + esc(r.code) + '</h2><p>' + esc(r.name) + ' stays, at B$ ' + money(r.price) + ' / ' + esc(r.unit) + '. The other code is removed: its quotes, build-up lines and estimate lines move here.</p>' +
+        '<div class="grid"><div><label for="mgCode">Duplicate code</label><input id="mgCode" placeholder="e.g. M607"></div><div class="full"><label for="mgWhy">Why they are the same item</label><input id="mgWhy" placeholder="e.g. same model, size and pack"></div></div>' +
+        '<div class="note" id="mgInfo">Only merge the same item: same size, grade and pack.</div><button class="btn pri" id="mgGo">Merge</button>' +
+        (M.length ? '<h3>Merges so far</h3><div class="tbl"><table data-c="k=Removed;t=Item;v=;m=Into:|When"><thead><tr><th>Removed</th><th>Item</th><th>Into</th><th>Why</th><th>When</th><th></th></tr></thead><tbody>' + M.map(function (x) {
+          return '<tr><td data-l="Removed"><b>' + esc(x.gone) + '</b></td><td data-l="Item">' + esc(x.name) + '</td><td data-l="Into">' + esc(x.keep) + '</td><td data-l="Why">' + esc(x.why) + '</td><td data-l="When">' + esc(x.at) + ' · ' + esc(x.by) + '</td><td data-l="">' + (x.undone ? '<span class="s">undone</span>' : '<button class="btn" data-undo="' + esc(x.id) + '">Undo</button>') + '</td></tr>'; }).join('') + '</tbody></table></div>' : ''), function () {
+        $('mgCode').oninput = function () { var c = this.value.trim().toUpperCase(), o = (S.lib.resources || []).filter(function (x) { return x.code === c; })[0];
+          $('mgInfo').textContent = !c ? 'Only merge the same item: same size, grade and pack.' : o ? o.code + ': ' + o.name + ', B$ ' + money(o.price) + ' / ' + o.unit : 'No resource ' + c; };
+        $('mgGo').onclick = function () { mergeRun({ keep: r.code, gone: $('mgCode').value, why: $('mgWhy').value }, r.code); };
+        document.querySelectorAll('#dlgBody [data-undo]').forEach(function (b) { b.onclick = function () { mergeRun({ undo: b.dataset.undo }, r.code); }; });
+      });
+    }).catch(function (e) { toast(errMsg(e), true); });
+  }
+  function mergeRun(p, code) {
+    rpc('crm_prmerge', p).then(function (x) { afterCalc(p.undo ? x.gone + ' is separate again' : x.gone + ' merged into ' + x.keep + ', ' + x.quotes + ' quote(s) moved', x.calc, function () { openItem(p.undo ? x.keep : code); }); }).catch(function (e) { toast(errMsg(e), true); });
   }
   function editResource(r) {
     dialog('<h2>' + esc(r.code) + ': description and unit</h2><div class="grid"><div class="full"><label for="erName">Description</label><input id="erName" value="' + esc(r.name) + '"></div>' +
@@ -455,6 +475,14 @@
   }
   function afterCalc(msg, c, then) { toast(msg + calcNote(c), !!(c && c.errors)); S.bus = null; S.sor = null; closeDialog(); return load().then(then || function () {}); }
   function markup() { var st = (S.bus && S.bus.settings) || { oh: 0.05, pr: 0.05 }; return 'Overhead ' + pct(st.oh) + '% · profit ' + pct(st.pr) + '%'; }
+  /* v5.18.0: the outside figure beside our cost and rate: the winning rate of past tenders when there is one, else the SSOR comparable */
+  function fig(code) { return ((S.bus && S.bus.figs) || {})[code] || {}; }
+  function figCell(b) {
+    var f = fig(b.code), low = function (v) { return b.used != null && Number(v) < Number(b.used) ? '<div class="s bad">below our cost</div>' : ''; };
+    if (f.win != null) return money(f.win) + '<div class="s">winning, ' + esc(f.win_n) + ' line(s)</div>' + low(f.win);
+    if (f.ssor != null) return money(f.ssor) + '<div class="s">SSOR' + (f.match && !/^(exact|close|good|full)/i.test(f.match) ? ', ' + esc(f.match.toLowerCase()) + ' match' : '') + '</div>' + low(f.ssor);
+    return '<span class="s">—</span>';
+  }
   function drawBu() {
     needBus(function () {
       var all = S.bus.bu || [], w = words(S.bq), trades = uniq(all.map(function (b) { return b.trade; }));
@@ -478,14 +506,14 @@
         (writer() ? '<button class="pill" id="bMk" type="button">' + esc(markup()) + ' ✎</button><button class="btn" id="bNew">+ Build-up</button>' +
           (moved ? '<button class="btn" id="bAck">All moved rates checked</button>' : '') + '<button class="btn" id="bRe">Recalculate</button>'
           : '<span class="pill">' + esc(markup()) + '</span>') + '</div>' +
-        '<div class="tbl"><table data-c="k=Code;t=Description;v=All-in B$;m=Unit|Trade|Check"><thead><tr><th>Code</th><th>Trade</th><th>Description</th><th>Unit</th><th class="r">Lines</th><th class="r">Direct cost used B$</th><th class="r">All-in B$</th><th>Check</th></tr></thead><tbody>' +
+        '<div class="tbl"><table data-c="k=Code;t=Description;v=Usual rate B$;m=Unit|Net cost (floor) B$:|SSOR / winning B$:|Check"><thead><tr><th>Code</th><th>Trade</th><th>Description</th><th>Unit</th><th class="r">Lines</th><th class="r">Net cost (floor) B$</th><th class="r">Usual rate B$</th><th class="r">SSOR / winning B$</th><th>Check</th></tr></thead><tbody>' +
         list.slice(0, 500).map(function (b) {
           return '<tr class="click" data-bu="' + esc(b.code) + '"><td data-l="Code"><b>' + esc(b.code) + '</b></td><td data-l="Trade">' + esc(b.trade) + '</td>' +
             '<td data-l="Description">' + esc(b.description) + (b.source ? '<div class="s">' + esc(b.source) + '</div>' : '') + '</td><td data-l="Unit">' + esc(b.unit) + '</td>' +
-            '<td class="r" data-l="Lines">' + esc(b.lines) + '</td><td class="r" data-l="Direct cost used B$">' + money(b.used) + (Number(b.subcon) > 0 ? '<div class="s">sub-contract quote</div>' : '') + '</td>' +
-            '<td class="r" data-l="All-in B$"><b>' + money(b.rate) + '</b></td><td data-l="Check">' + buFlags(b) + '</td></tr>';
+            '<td class="r" data-l="Lines">' + esc(b.lines) + '</td><td class="r" data-l="Net cost (floor) B$">' + money(b.used) + (Number(b.subcon) > 0 ? '<div class="s">sub-contract quote</div>' : '') + '</td>' +
+            '<td class="r" data-l="Usual rate B$"><b>' + money(b.rate) + '</b></td><td class="r" data-l="SSOR / winning B$">' + figCell(b) + '</td><td data-l="Check">' + buFlags(b) + '</td></tr>';
         }).join('') + '</tbody></table></div>' +
-        '<p class="s">' + Math.min(list.length, 500) + ' of ' + list.length + ' build-ups. All-in = direct cost used + overhead + profit (library mark-up unless the build-up has its own).' +
+        '<p class="s">' + Math.min(list.length, 500) + ' of ' + list.length + ' build-ups. Net cost is our floor. Usual rate = net cost + overhead + profit (library mark-up unless the build-up has its own). SSOR = the comparable MOE rate; the winning rate takes its place once tender results are entered.' +
         (c ? ' Last recalculated ' + esc(c.at) + (c.why ? ' (' + esc(c.why) + ')' : '') + '.' : '') + '</p>';
       $('bQ').oninput = function () { S.bq = this.value; clearTimeout(redrawT); redrawT = setTimeout(function () { var p = $('bQ').selectionStart; drawBu(); $('bQ').focus(); try { $('bQ').setSelectionRange(p, p); } catch (e) {} }, 180); };
       $('bT').onchange = function () { S.bt = this.value; drawBu(); };
@@ -513,12 +541,15 @@
   }
   function openBu(code) {
     rpc('crm_prbu', { code: code }).then(function (d) {
-      var b = d.bu, st = d.settings || {}, oh = b.oh == null ? st.oh : b.oh, pr = b.pr == null ? st.pr : b.pr;
+      var F = d.fig || {}, b = d.bu, st = d.settings || {}, oh = b.oh == null ? st.oh : b.oh, pr = b.pr == null ? st.pr : b.pr;
       var html = '<h2>' + esc(b.code) + ' · ' + esc(b.description) + '</h2>' +
         (b.err ? '<div class="note bad">' + esc(b.err) + '</div>' : '') +
         (b.moved_from != null ? '<div class="note w">Rate moved ' + esc(movePct(b)) + ': B$ ' + money(b.moved_from) + ' when last checked, now B$ ' + money(b.rate) + (b.moved_at ? ' (since ' + esc(b.moved_at) + ')' : '') + '.' +
           (writer() ? ' <button class="btn" id="buAck">Checked: keep the new rate</button>' : '') + '</div>' : '') +
-        '<div class="kv"><div><span>All-in rate</span><b>B$ ' + money(b.rate) + ' / ' + esc(b.unit) + '</b></div><div><span>Trade</span>' + esc(b.trade || '—') + '</div>' +
+        '<div class="kv figs"><div><span>Net cost (our floor)</span><b>B$ ' + money(b.used) + '</b></div><div><span>Usual tender rate</span><b>B$ ' + money(b.rate) + ' / ' + esc(b.unit) + '</b></div><div><span>SSOR comparable</span>' +
+          (F.ssor != null ? '<b>B$ ' + money(F.ssor) + '</b> <span class="s">' + esc([F.ssor_ref, F.match ? F.match.toLowerCase() + ' match' : '', F.flag ? F.flag.toLowerCase() : ''].filter(Boolean).join(', ')) + '</span>' : '<span class="s">none</span>') + '</div><div><span>Winning rate</span>' +
+          (F.win != null ? '<b>B$ ' + money(F.win) + '</b> <span class="s">' + esc(F.win_n) + ' line(s)</span>' : '<span class="s">no result yet</span>') + '</div></div>' +
+        '<div class="kv"><div><span>Trade</span>' + esc(b.trade || '—') + '</div>' +
         '<div><span>Source</span>' + esc(b.source || '—') + '</div><div><span>Mark-up</span>OH ' + pct(oh) + '%' + (b.oh == null ? ' (library)' : ' (own)') + ' · profit ' + pct(pr) + '%' + (b.pr == null ? ' (library)' : ' (own)') + '</div>' +
         '<div><span>Last change</span>' + esc(b.updated_by || '—') + ' · ' + esc(b.updated_at) + '</div>' +
         (d.used_in.length ? '<div><span>Used in</span>' + d.used_in.map(function (c) { return '<a href="#" data-go="' + esc(c) + '">' + esc(c) + '</a>'; }).join(', ') + '</div>' : '') + '</div>' +
@@ -853,7 +884,7 @@
     if (!S.top) { $('main').innerHTML = '<p class="s">Loading…</p>'; Promise.all([rpc('crm_prtop', { n: 50 }), rpc('crm_prcheck', {})]).then(function (d) { S.top = d[0]; S.chk = d[1]; drawTop(); }).catch(function (e) { toast(errMsg(e), true); }); return; }
     var rows = (S.top.rows || []).filter(function (r) { return !S.tdue || r.refresh; }), due = (S.top.rows || []).filter(function (r) { return r.refresh; }).length;
     $('main').innerHTML = checkCard(S.chk || {}) + '<h3>Top ' + esc(S.top.n) + ' refresh list</h3><p class="s">Resources ranked by what they cost across the ' + esc(S.top.tenders) + ' past tender(s) with build-ups (net amount for the bill quantity). ' +
-        'Refresh these monthly: get quotes for the ones marked <b>Refresh</b> (price over 6 months old, no date, Conf. C or no valid quote).</p>' +
+        'Refresh these monthly: get quotes for the ones marked <b>Refresh</b> (price over 6 months old, no date, Conf. C or no valid quote).' + (Number(S.top.other_items) ? ' B$ ' + money(S.top.other_items) + ' of past lines is left out: those workbooks used the same code for another item.' : '') + '</p>' +
       '<div class="tiles">' + tile((S.top.rows || []).length, 'resources on the list', '') + tile(due, 'due for refresh', due ? 'amb' : '') + tile('B$ ' + money(S.top.total), 'value in past build-ups', '') + '</div>' +
       '<div class="bar"><label class="chk"><input type="checkbox" id="tDue"' + (S.tdue ? ' checked' : '') + '> Only those due for refresh</label><button class="btn" id="tXl" type="button">Download Excel</button></div>' +
       (rows.length ? '<div class="tbl"><table data-c="k=Code;t=Resource;v=Library price B$;m=Unit|Conf.|Price date|Refresh"><thead><tr><th class="r">#</th><th>Code</th><th>Resource</th><th>Unit</th><th class="r">Library price B$</th><th>Conf.</th><th>Price date</th><th>Best valid quote</th>' +
@@ -895,7 +926,7 @@
       '<div><label for="prTrade">Trade</label><input id="prTrade" list="prTrades"></div></div><datalist id="prTrades">' +
       uniq(((S.bus && S.bus.bu) || []).map(function (b) { return b.trade; })).map(function (t) { return '<option value="' + esc(t) + '">'; }).join('') + '</datalist>' +
       (a.promoted_to ? '<label class="chk"><input type="checkbox" id="prRep"> Replace ' + esc(a.promoted_to) + ' if it still exists</label>' : '') +
-      '<p class="s">Quantities are copied as fixed numbers. Lines whose code is in the library take today\'s library price; other lines keep the past price as a fixed price. Edit the build-up afterwards to link Outputs keys.</p>' +
+      '<p class="s">Quantities are copied as fixed numbers. Lines whose code and wording are in the library take today\'s library price; other lines keep the past price as a fixed price. Edit the build-up afterwards to link Outputs keys.</p>' +
       '<button class="btn pri" id="prGo">Promote</button></div>';
     dialog(html, function () {
       if ($('prGo')) $('prGo').onclick = function () {

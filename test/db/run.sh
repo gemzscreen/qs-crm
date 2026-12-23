@@ -1,5 +1,5 @@
 #!/bin/bash
-# Local database test: fresh database -> Supabase stub -> schema.sql twice (must be re-runnable) -> t_proc.sql -> t_roles.sql (v4.0) -> t_projects.sql (v4.1) -> t_term.sql (v4.2) -> t_prog.sql (v4.3) -> t_qty.sql (v4.4) -> t_po.sql (v4.4.1) -> t_val.sql (v4.5.0) -> t_cost.sql (v4.5.1) -> t_fm.sql (v4.6.0) ... -> t_pricing.sql (v5.0.0) -> t_buildups.sql (v5.1.0) -> t_tender_analysis.sql (v5.2.0) -> t_estimate.sql (v5.3.0) ... -> t_audit.sql (v5.10.0) -> t_capture.sql (v5.11.0) -> t_bm.sql (v5.16.0)
+# Local database test: fresh database -> Supabase stub -> schema.sql twice (must be re-runnable) -> t_proc.sql -> t_roles.sql (v4.0) -> t_projects.sql (v4.1) -> t_term.sql (v4.2) -> t_prog.sql (v4.3) -> t_qty.sql (v4.4) -> t_po.sql (v4.4.1) -> t_val.sql (v4.5.0) -> t_cost.sql (v4.5.1) -> t_fm.sql (v4.6.0) ... -> t_pricing.sql (v5.0.0) -> t_buildups.sql (v5.1.0) -> t_tender_analysis.sql (v5.2.0) -> t_estimate.sql (v5.3.0) ... -> t_audit.sql (v5.10.0) -> t_capture.sql (v5.11.0) -> t_bm.sql (v5.16.0) -> t_learn.sql (v5.18.0)
 #   PGHOST=/tmp/pg PGPORT=5433 PGUSER=postgres bash test/db/run.sh
 set -eo pipefail
 cd "$(dirname "$0")/../.."
@@ -62,6 +62,8 @@ psql -q -v ON_ERROR_STOP=1 -d $DB -f test/db/t_capture.sql 2>&1 >/dev/null | sed
 echo "test/db/t_capture.sql: $(grep -c "^select pg_temp\.\(ok\|err\)" test/db/t_capture.sql) checks passed"
 psql -q -v ON_ERROR_STOP=1 -d $DB -f test/db/t_bm.sql 2>&1 >/dev/null | sed "s/^psql:[^ ]* NOTICE:  //"
 echo "test/db/t_bm.sql: $(grep -c "^select pg_temp\.\(ok\|err\)" test/db/t_bm.sql) checks passed"
+psql -q -v ON_ERROR_STOP=1 -d $DB -f test/db/t_learn.sql 2>&1 >/dev/null | sed "s/^psql:[^ ]* NOTICE:  //"
+echo "test/db/t_learn.sql: $(grep -c "^select pg_temp\.\(ok\|err\)" test/db/t_learn.sql) checks passed"
 # v5.1.0: the file must re-run on a database that is in use (every role present, Pricing viewers included, rate library loaded)
 psql -q -v ON_ERROR_STOP=1 --single-transaction -d $DB -f supabase/schema.sql 2>&1 | { grep -v "NOTICE:.*skipping" || true; }
 echo "schema.sql re-applied on the used database OK"
