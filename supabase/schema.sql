@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.18.0
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.18.1
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -9179,13 +9179,15 @@ begin
 end $$;
 drop function if exists public.crm_estlj(public.est_lines, public.est);
 /* v5.17.0: does a priced basis fit the BQ line? '' = yes; 'unit differs' = the price is per another unit; 'material only' = a material price
-   (no labour, no fixing) on a BQ line. Lines that ask for supply only are fine. */
+   (no labour, no fixing) on a BQ line. Lines that ask for supply only are fine.
+   v5.18.1: 'past job total' = a build-up labelled PAST JOB, FIXED SIZE or COMPLETE SET at the start of its description: only the QS can pick it, never a bulk accept */
 create or replace function public.crm_estfit(l public.est_lines, p_kind text, p_ref text) returns text language sql stable security definer set search_path = public as $$
   with b as (
     select case p_kind when 'bu' then (select x.unit from pricing.bu x where x.code = p_ref) when 'res' then (select x.unit from pricing.resources x where x.code = p_ref)
       when 'past' then (select x.unit from pricing.past x where x.id::text = p_ref)
       when 'ssor' then (select x.unit from sor_items x where x.item_id = p_ref and x.rate is not null order by x.imported_at desc limit 1) end unit)
   select case when crm_estunit(b.unit) <> '' and crm_estunit(l.unit) <> '' and crm_estunit(b.unit) <> crm_estunit(l.unit) then 'unit differs'
+    when p_kind = 'bu' and exists (select 1 from pricing.bu x where x.code = p_ref and x.description ~ '^(PAST JOB|FIXED SIZE|COMPLETE SET)') then 'past job total'
     when p_kind = 'res' and l.heading || ' ' || l.description !~* '\m(supply|deliver|delivery|purchase) only\M'
       and exists (select 1 from pricing.resources r where r.code = p_ref and r.grp !~* '^(lab|plant|service|sub)' and not exists (select 1 from pricing.lp_items i where i.code = r.code))
       then 'material only' else '' end from b
@@ -9457,7 +9459,7 @@ begin
     if crm_estfit(l, k, l.hint -> k ->> 'ref') <> '' then skipped := skipped + 1; continue; end if;
     update est_lines set ckind = k, cref = l.hint -> k ->> 'ref' where id = l.id; n := n + 1;
   end loop;
-  perform crm_log('tender', t.arza_no, 'Estimate: ' || n || ' lines priced from the suggested ' || k || ' (score ' || ms || '+)' || case when skipped > 0 then ', ' || skipped || ' left (unit differs or material only)' else '' end);
+  perform crm_log('tender', t.arza_no, 'Estimate: ' || n || ' lines priced from the suggested ' || k || ' (score ' || ms || '+)' || case when skipped > 0 then ', ' || skipped || ' left (unit differs, material only or past job total)' else '' end);
   return crm_out(jsonb_build_object('applied', n, 'skipped', skipped));
 end $$;
 

@@ -2,6 +2,11 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.18.1 — 23 Dec 2026
+
+- Estimate Engine: a rate labelled PAST JOB, FIXED SIZE or COMPLETE SET is never accepted in bulk. You can still pick it yourself; the line then shows "past job total".
+- Database: run by the Database workflow after the merge. No Code.gs change.
+
 ## v5.18.0 — 23 Dec 2026
 
 - Estimate Engine: ASOR now remembers the rate you pick for a BQ description. The next time the same wording, numbers and unit come up, it is offered first as "Picked before", at today’s price. Accept earlier picks takes them in one go, only for exactly the same wording. Typed figures are not remembered, because they do not follow ASOR prices.
