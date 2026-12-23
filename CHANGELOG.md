@@ -2,6 +2,12 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.19.1 — 23 Dec 2026
+
+- ASOR and Estimate Engine: the sign-in page now says ARZA SCHEDULE OF RATES (ASOR) instead of QS CRM.
+- ASOR and Estimate Engine: a footer shows the date and time, always Brunei time.
+- No database or Code.gs change.
+
 ## v5.19.0 — 23 Dec 2026
 
 - ASOR and Estimate Engine: Forgot password? on the sign-in page sends a reset link to your email. Before, only the QS CRM sign-in page had it.

@@ -88,3 +88,8 @@ header.top{background:var(--bar);color:#fff;padding:0 18px;height:58px;display:f
 /* v5.19.0: Forgot password? on the sign-in card */
 .lgf{background:none;border:0;padding:6px 0;font:inherit;font-size:13.5px;color:var(--info);text-decoration:underline;cursor:pointer}
 .lgf:disabled{opacity:.5;cursor:default}
+/* v5.19.1: the name of ASOR on the sign-in page (also on phones), and the footer; sticky top:100vh keeps it at the bottom of a short page */
+@media (max-width:980px){.top.out .brand{white-space:normal;flex:0 1 auto;min-width:0}.top.out .brand i{display:block;flex:none}.top.out .brand span{display:block;font-size:12.5px;line-height:1.25}}
+body{min-height:100vh}
+.pfoot{position:sticky;top:100vh;display:flex;justify-content:space-between;gap:12px;padding:12px 20px;font-size:12px;color:var(--ink2);background:var(--card);border-top:1px solid var(--line)}
+@media print{.pfoot{display:none}}
