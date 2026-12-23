@@ -2,6 +2,13 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.19.0 — 23 Dec 2026
+
+- ASOR and Estimate Engine: Forgot password? on the sign-in page sends a reset link to your email. Before, only the QS CRM sign-in page had it.
+- Change password is now in the account menu (your name, top right) on every page: QS CRM, ASOR and Estimate Engine. It is one password for all of them.
+- Fixed: a Pricing viewer who opened a reset link was sent to ASOR before the new password could be set. An expired reset link now says so.
+- No database or Code.gs change.
+
 ## v5.18.1 — 23 Dec 2026
 
 - Estimate Engine: a rate labelled PAST JOB, FIXED SIZE or COMPLETE SET is never accepted in bulk. You can still pick it yourself; the line then shows "past job total".
