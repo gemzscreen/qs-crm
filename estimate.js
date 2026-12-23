@@ -283,7 +283,7 @@
   function accept(p, what) {
     act('crm_estaccept', p, function (r) {
       return p.ssor ? 'SSOR rule: ' + r.applied + ' line(s) at SSOR' + (r.below_cost ? ', ' + r.below_cost + ' kept (SSOR below our cost)' : '') + (r.skipped ? ', ' + r.skipped + ' left (unit differs)' : '')
-        : r.applied + ' line(s) priced from ' + (p.kind === 'learn' ? 'your ' : 'the suggested ') + what + (r.skipped ? ', ' + r.skipped + ' left for you (unit differs or material only)' : '');
+        : r.applied + ' line(s) priced from ' + (p.kind === 'learn' ? 'your ' : 'the suggested ') + what + (r.skipped ? ', ' + r.skipped + ' left for you (unit differs, material only or past job total)' : '');
     });
   }
 

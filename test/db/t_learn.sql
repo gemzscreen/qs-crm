@@ -122,3 +122,14 @@ update pricing.resources set price = 4 where code = 'M9803';
 select pg_temp.as_user(2);
 select public.crm_prpromote(jsonb_build_object('id', :pid, 'code', 'ZZ-977', 'trade', 'Test'));
 select pg_temp.ok((public.crm_prbu('{"code":"ZZ-977"}') -> 'bu' ->> 'used')::numeric = 1007, 'promote: the other item keeps its past price (999), the same item takes today''s (2 x 4)');
+
+-- v5.18.1: a build-up labelled as a past job total is flagged and left out of the bulk accept
+reset role;
+insert into public.tenders (arza_no, title) values ('T978', 'Past job guard') on conflict do nothing;
+select pg_temp.as_user(2);
+select public.crm_prbusave('{"code":"ZZ-978","new":true,"trade":"Test","unit":"lump sum","description":"PAST JOB TOTAL (T2), sized for that job only: Zzrepaint zzwhole zzbuilding zzexternal zzsurfaces","lines":[{"qty_expr":"1","fixed_price":500,"description":"x"}]}');
+select public.crm_estload('{"arza_no":"T978","file":"x","items":[{"item_id":"B1.1.A","bill":"B1","description":"Zzrepaint zzwhole zzbuilding zzexternal zzsurfaces past job total T2 sized","unit":"LS","qty":1}]}');
+select public.crm_estaccept('{"arza_no":"T978","kind":"bu","min_score":0.3}') as r \gset
+select pg_temp.ok((:'r'::jsonb ->> 'applied')::int = 0 and (:'r'::jsonb ->> 'skipped')::int = 1, 'past job total: left out of the bulk accept');
+select public.crm_estline(jsonb_build_object('arza_no', 'T978', 'id', (select x -> 'id' from jsonb_array_elements(public.crm_est('{"arza_no":"T978"}') -> 'lines') x limit 1), 'ckind', 'bu', 'cref', 'ZZ-978'));
+select pg_temp.ok((select x -> 'flags' ? 'past job total' and (x ->> 'cost')::numeric = 500 from jsonb_array_elements(public.crm_est('{"arza_no":"T978"}') -> 'lines') x limit 1), 'past job total: the QS can still pick it, and it is flagged');
