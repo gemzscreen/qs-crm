@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.17.0
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.18.0
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -8610,7 +8610,7 @@ begin
         - coalesce(max(value) filter (where key = 'ALD'), 0) - coalesce(max(value) filter (where key = 'SKD'), 0),
         'hpd', max(value) filter (where key = 'HPD'), 'mdh', max(value) filter (where key = 'MDH'),
         'oncost', coalesce(sum(value) filter (where section = 'B'), 0)) from pricing.lp_params),
-    'settings', crm_prset(), 'calc', (select v from pricing.meta where k = 'calc'));
+    'settings', crm_prset(), 'calc', (select v from pricing.meta where k = 'calc'), 'figs', crm_prfigs());   -- v5.18.0: SSOR and winning rate beside our cost and rate
 end $$;
 /* one build-up with its lines (resource details, price age), where it is used and its price log */
 create or replace function public.crm_prbu(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
@@ -8627,7 +8627,7 @@ begin
         'age', case when r.code is not null then crm_prage(r.price_date) end, 'price_date', r.price_date) order by l.line_no)
       from pricing.bu_lines l left join pricing.resources r on r.code = l.res left join pricing.bu y on y.code = l.res where l.code = b.code), '[]'),
     'used_in', coalesce((select jsonb_agg(distinct l.code) from pricing.bu_lines l where l.res = b.code and l.code <> b.code), '[]'),
-    'sor', (select to_jsonb(s) from pricing.sor s where s.code = b.code),
+    'sor', (select to_jsonb(s) from pricing.sor s where s.code = b.code), 'fig', crm_prfigs(b.code) -> b.code,
     'log', coalesce((select jsonb_agg(to_jsonb(l) - 'data' order by l.id desc) from (select * from pricing.log where code = b.code order by id desc limit 50) l), '[]'));
 end $$;
 /* for the QS CRM bell (writers): rates moved > 15% not checked yet, build-ups with errors */
@@ -8811,10 +8811,10 @@ begin
   select * into a from pricing.past where id = crm_prnum(p -> 'id');
   if not found then raise exception 'Past item not found'; end if;
   if jsonb_array_length(a.lines) = 0 then raise exception 'This past item has no resource lines (only a rate): adopt it as a resource price instead'; end if;
-  select coalesce(jsonb_agg(jsonb_build_object('res', case when exists (select 1 from pricing.resources r where r.code = upper(l ->> 'res'))
-        or exists (select 1 from pricing.bu u where u.code = upper(l ->> 'res')) then upper(l ->> 'res') else coalesce(l ->> 'res', '') end,
+  select coalesce(jsonb_agg(jsonb_build_object('res', case when exists (select 1 from pricing.resources r where r.code = upper(l ->> 'res') and crm_prsame(l ->> 'description', r.name))
+        or exists (select 1 from pricing.bu u where u.code = upper(l ->> 'res')) then upper(l ->> 'res') when exists (select 1 from pricing.resources r where r.code = upper(l ->> 'res')) then '' else coalesce(l ->> 'res', '') end,   -- v5.18.0: same code, other item: kept as a fixed price
       'kind', l ->> 'kind', 'description', l ->> 'description', 'qty_expr', coalesce(l ->> 'qty', '0'), 'unit', l ->> 'unit',
-      'fixed_price', case when exists (select 1 from pricing.resources r where r.code = upper(l ->> 'res')) or exists (select 1 from pricing.bu u where u.code = upper(l ->> 'res'))
+      'fixed_price', case when exists (select 1 from pricing.resources r where r.code = upper(l ->> 'res') and crm_prsame(l ->> 'description', r.name)) or exists (select 1 from pricing.bu u where u.code = upper(l ->> 'res'))
         then null else l -> 'price' end,
       'basis', l ->> 'basis') order by o), '[]') into ln
   from jsonb_array_elements(a.lines) with ordinality e(l, o) where crm_prnum(l -> 'qty') is not null;
@@ -8964,17 +8964,25 @@ begin
   return jsonb_build_object('rows', out, 'used', n_used, 'with_recent', n_own);
 end $$;
 
-create or replace function public.crm_prtop(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
-declare me profiles := crm_needs('pricing', 'read'); n int := least(greatest(coalesce(crm_prnum(p -> 'n'), 50)::int, 1), 500); tot numeric; out jsonb;
+/* v5.18.0: a past workbook often numbered its own resources (its M52 is not our M52): a past line is the library resource of the same code only when the
+   wording agrees too (40% of the shorter wording). A line without any wording is taken by its code */
+create or replace function public.crm_prsame(p_past text, p_lib text) returns boolean language plpgsql immutable set search_path = public as $$
+declare a text[] := crm_estwords(p_past); b text[] := crm_estwords(p_lib);
 begin
-  with u as (
-    select upper(l ->> 'res') code, a.tender, l ->> 'description' d,
+  return coalesce((select count(*) from unnest(a) x where x = any (b))::numeric / nullif(least(cardinality(a), cardinality(b)), 0) >= 0.4, true);
+end $$;
+revoke all on function public.crm_prsame(text, text) from public, anon, authenticated;
+create or replace function public.crm_prtop(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare me profiles := crm_needs('pricing', 'read'); n int := least(greatest(coalesce(crm_prnum(p -> 'n'), 50)::int, 1), 500); tot numeric; out jsonb; oth numeric;
+begin
+  with u0 as materialized (
+    select r.code, crm_prsame(l ->> 'description', r.name) same, a.tender, l ->> 'description' d,
       coalesce(crm_prnum(l -> 'bill_amount'), crm_prnum(l -> 'amount') * coalesce(crm_prnum(a.data -> 'bill_qty'), 1)) v
-    from pricing.past a cross join lateral jsonb_array_elements(a.lines) l
-    where coalesce(l ->> 'res', '') <> '' and exists (select 1 from pricing.resources r where r.code = upper(l ->> 'res'))),
+    from pricing.past a cross join lateral jsonb_array_elements(a.lines) l join pricing.resources r on r.code = upper(l ->> 'res')),
+  u as (select * from u0 where same),
   t as (select code, sum(v) value, count(distinct tender) tenders, (array_agg(tender order by pricing.natkey(tender) desc))[1] last_tender,
       mode() within group (order by d) past_name from u group by code having sum(v) > 0)
-  select sum(value), coalesce(jsonb_agg(z order by (z ->> 'rank')::int) filter (where (z ->> 'rank')::int <= n), '[]') into tot, out from (
+  select sum(value), coalesce(jsonb_agg(z order by (z ->> 'rank')::int) filter (where (z ->> 'rank')::int <= n), '[]'), (select sum(v) from u0 where not same) into tot, out, oth from (
     select t.value, jsonb_build_object('rank', row_number() over (order by t.value desc, t.code), 'code', r.code, 'grp', r.grp, 'name', r.name, 'unit', r.unit,
       'price', r.price, 'conf', r.conf, 'price_date', r.price_date, 'age', crm_prage(r.price_date), 'best', b.best,
       'value', round(t.value, 2), 'tenders', t.tenders, 'last_tender', t.last_tender, 'past_name', t.past_name,
@@ -8982,7 +8990,7 @@ begin
     from t join pricing.resources r on r.code = t.code left join crm_prbestall() b on b.code = r.code) q;
   select coalesce(jsonb_agg(x || jsonb_build_object('share', case when tot > 0 then round((x ->> 'value')::numeric / tot * 100, 1) end) order by (x ->> 'rank')::int), '[]')
     into out from jsonb_array_elements(out) x;
-  return jsonb_build_object('n', n, 'total', round(coalesce(tot, 0), 2), 'tenders', (select count(distinct tender) from pricing.past where jsonb_array_length(lines) > 0), 'rows', out);
+  return jsonb_build_object('n', n, 'other_items', round(coalesce(oth, 0), 2), 'total', round(coalesce(tot, 0), 2), 'tenders', (select count(distinct tender) from pricing.past where jsonb_array_length(lines) > 0), 'rows', out);
 end $$;
 
 /* rate library health for the QS CRM dashboard */
@@ -9323,6 +9331,9 @@ begin
         select m.line_id, jsonb_object_agg(m.kind, jsonb_build_object('ref', m.ref, 'score', m.score, 'label', m.label, 'unit', m.unit, 'value', round(m.value, 2))) j
         from crm_estmatch(t.arza_no, null, 1, null, ids) m where m.score >= 0.3 group by m.line_id) h on h.line_id = i.id
     where l.id = i.id;
+    update est_lines l set hint = l.hint || jsonb_build_object('learn', jsonb_build_object('kind', m.kind, 'ref', m.ref, 'score', m.score, 'label', m.label, 'unit', m.unit,
+        'value', round(m.value, 2), 'n', m.tenders, 'last', m.last_tender))   -- v5.18.0: what the QS picked before for the same wording
+      from crm_estlearned(t.arza_no, ids) m where m.line_id = l.id and m.side = 'cost' and m.rn = 1;
   end if;
   select count(*) filter (where hint <> '{}'), count(*), count(*) filter (where id <= coalesce(ids[cardinality(ids)], v_after)) into n, v_all, v_done from est_lines where arza_no = t.arza_no;
   return jsonb_build_object('with_hints', n, 'lines', v_all, 'done', v_done, 'last', ids[cardinality(ids)]);
@@ -9334,7 +9345,11 @@ declare me profiles := crm_needs('tender', 'read'); t tenders := crm_tender(p ->
 begin
   perform crm_needs('pricing', 'read');
   if not exists (select 1 from est_lines where id = v_id and arza_no = t.arza_no) then raise exception 'BQ line not found'; end if;
-  return coalesce((select jsonb_agg(jsonb_build_object('kind', m.kind, 'ref', m.ref, 'score', m.score, 'label', m.label, 'unit', m.unit, 'value', round(m.value, 2), 'extra', m.extra,
+  return case when coalesce(btrim(p ->> 'q'), '') <> '' then '[]'::jsonb else coalesce((select jsonb_agg(jsonb_build_object('kind', 'learn', 'use', m.kind, 'ref', m.ref, 'score', m.score,
+      'label', m.label, 'unit', m.unit, 'value', round(m.value, 2), 'n', m.tenders, 'last', m.last_tender,
+      'conf', case when m.kind in ('bu', 'res', 'past') then crm_estconf(m.kind, m.ref) end) order by m.side, m.rn)
+    from crm_estlearned(t.arza_no, array[v_id]) m where m.rn <= 3), '[]') end   -- v5.18.0
+    || coalesce((select jsonb_agg(jsonb_build_object('kind', m.kind, 'ref', m.ref, 'score', m.score, 'label', m.label, 'unit', m.unit, 'value', round(m.value, 2), 'extra', m.extra,
       'conf', case when m.kind in ('bu', 'res', 'past') then crm_estconf(m.kind, m.ref) end) order by m.kind, m.score desc)
     from crm_estmatch(t.arza_no, v_id, 5, p ->> 'q') m where m.score > 0), '[]');
 end $$;
@@ -9370,6 +9385,7 @@ begin
     update est_lines set skind = sk, sref = case when sk in ('', 'rate') then '' else sr end, srate = case when sk = '' then null else sv end
       where arza_no = t.arza_no and id = any (ids);
   end if;
+  if p ? 'ckind' or p ? 'skind' then perform crm_estlearn(t.arza_no, ids); end if;   -- v5.18.0
   if p ? 'conf' then
     if coalesce(p ->> 'conf', '') not in ('', 'A', 'B', 'C') then raise exception 'Confidence is A, B or C'; end if;
     update est_lines set conf = coalesce(p ->> 'conf', '') where arza_no = t.arza_no and id = any (ids);
@@ -9404,7 +9420,7 @@ end $$;
    p = {arza_no, ssor: true}: the SSOR rule on Conf. C lines (SSOR rate when it is not below our cost) */
 create or replace function public.crm_estaccept(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
 declare me profiles := crm_needs('tender', 'write'); t tenders := crm_tender(p ->> 'arza_no'); k text := coalesce(p ->> 'kind', ''); ms numeric := coalesce(crm_prnum(p -> 'min_score'), 0.6);
-  n int := 0; loss int := 0; skipped int := 0; l est_lines; cost numeric; c text; h jsonb; sv numeric;
+  n int := 0; loss int := 0; skipped int := 0; l est_lines; cost numeric; c text; h jsonb; sv numeric; sr text;
 begin
   perform crm_needs('pricing', 'read'); perform crm_estopen(t);
   if coalesce((p ->> 'ssor')::boolean, false) then
@@ -9423,6 +9439,16 @@ begin
     end loop;
     perform crm_log('tender', t.arza_no, 'Estimate: SSOR rule applied to ' || n || ' Conf. C lines' || case when loss > 0 then ', ' || loss || ' left (SSOR below our cost)' else '' end);
     return crm_out(jsonb_build_object('applied', n, 'below_cost', loss, 'skipped', skipped));
+  end if;
+  if k = 'learn' then   -- v5.18.0: the rates picked before, only for exactly the same wording and unit
+    for l in select * from est_lines where arza_no = t.arza_no and ckind = '' and skind = '' order by sort loop
+      select m.kind, m.ref into c, sr from crm_estlearned(t.arza_no, array[l.id]) m where m.side = 'cost' and m.rn = 1 and m.score = 1;
+      if not found then continue; end if;
+      if crm_estfit(l, c, sr) <> '' then skipped := skipped + 1; continue; end if;
+      update est_lines set ckind = c, cref = sr where id = l.id; n := n + 1;
+    end loop;
+    perform crm_log('tender', t.arza_no, 'Estimate: ' || n || ' lines priced from rates picked before');
+    return crm_out(jsonb_build_object('applied', n, 'skipped', skipped));
   end if;
   if k not in ('bu', 'res', 'past') then raise exception 'Accept build-ups (bu), resources (res) or past build-ups (past)'; end if;
   -- v5.17.0: a suggestion in another unit, or a material price on a supply-and-install line, is left for the QS
@@ -9454,6 +9480,7 @@ begin
   tot := crm_set_sum(t.arza_no, 'Tendered');
   update tenders set our_sum = tot, updated_at = now(), updated_by = me.id where arza_no = t.arza_no;
   update est set sent_at = now(), sent_by = crm_prme() where arza_no = t.arza_no;
+  perform crm_estlearn(t.arza_no, null);   -- v5.18.0: the final picks are remembered for the next tender
   perform crm_log('tender', t.arza_no, 'Estimate sent to the tendered BQ: ' || n || ' lines, B$' || crm_m(tot));
   return crm_out(jsonb_build_object('lines', n, 'our_sum', tot));
 end $$;
@@ -10043,5 +10070,222 @@ begin
            where n.nspname = 'public' and p.proname in ('crm_bmj', 'crm_bmlimit', 'crm_bmlist', 'crm_bmsave', 'crm_bmdel', 'crm_bmuse') loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
     if f.nm not in ('crm_bmj', 'crm_bmlimit') then execute format('grant execute on function %s to authenticated', f.sig); end if;
+  end loop;
+end $$;
+
+-- =====================================================================================================
+-- v5.18.0 — ASOR gets smarter: it remembers the rates the QS picks, shows three figures per rate, warns before an estimate is sent,
+-- keeps every bidder of a tender result, and merges duplicate resources with an undo.
+--   * pricing.picks: one row per tender + BQ wording + unit + side (cost / sell) = the rate the QS picked by hand. Changing the pick in the
+--     same tender replaces it, clearing it removes it. Bulk accepts are only remembered once the estimate is sent. Typed figures are not
+--     remembered: they do not follow the library prices.
+--   * A remembered pick is offered with TODAY's price, and only for the same wording with the same numbers (100 mm is never offered for 150 mm).
+-- =====================================================================================================
+create table if not exists pricing.picks (
+  arza_no text not null, key text not null, unit text not null default '', side text not null check (side in ('cost', 'sell')),
+  words text[] not null default '{}', nums text[] not null default '{}', kind text not null, ref text not null, description text not null default '',
+  at timestamptz not null default now(), by_name text not null default '', primary key (arza_no, key, unit, side)
+);
+create index if not exists pricing_picks_ref on pricing.picks (kind, ref);
+create table if not exists pricing.merges (
+  id bigserial primary key, keep text not null, gone text not null, why text not null default '', snapshot jsonb not null default '{}',
+  at timestamptz not null default now(), by_name text not null default '', undone_at timestamptz, undone_by text not null default ''
+);
+do $$ begin execute 'alter table pricing.picks enable row level security'; execute 'alter table pricing.merges enable row level security'; end $$;
+revoke all on all tables in schema pricing from public, anon, authenticated;
+create table if not exists public.tender_bids (
+  id bigserial primary key, arza_no text not null references public.tenders (arza_no) on update cascade on delete cascade,
+  bidder text not null, amount numeric, note text not null default '', sort int not null default 0
+);
+create index if not exists tender_bids_no on public.tender_bids (arza_no);
+do $$ begin execute 'alter table public.tender_bids enable row level security'; end $$;
+revoke all on public.tender_bids from public, anon, authenticated;
+
+/* the words of a BQ line as the matching uses them (a short description borrows its heading), and the numbers in it */
+create or replace function public.crm_estkey(p_desc text, p_head text) returns text[] language sql immutable set search_path = public as $$
+  select crm_estwords(coalesce(p_desc, '') || case when length(coalesce(p_desc, '')) < 40 then ' ' || coalesce(p_head, '') else '' end)
+$$;
+create or replace function public.crm_estnums(w text[]) returns text[] language sql immutable set search_path = public as $$
+  select coalesce(array_agg(m[1] order by m[1]), '{}') from unnest(w) x, regexp_matches(x, '(\d+(?:\.\d+)?)', 'g') m
+$$;
+/* how alike two wordings are (0 to 1); 0 when their numbers differ or only one of them is a supply-only / removal item */
+create or replace function public.crm_estalike(a text[], an text[], b text[], bn text[]) returns numeric language sql immutable set search_path = public as $$
+  select case when an <> bn or cardinality(a) + cardinality(b) = 0 then 0
+    when exists (select 1 from unnest(array['only', 'remove', 'removal', 'demolish', 'dismantle', 'hack', 'excluding', 'repair', 'replace']) x where (x = any (a)) <> (x = any (b))) then 0
+    else round(2.0 * (select count(*) from unnest(a) x where x = any (b)) / (cardinality(a) + cardinality(b)), 3) end
+$$;
+
+/* remember (or forget) the picks of these estimate lines as they stand now */
+create or replace function public.crm_estlearn(p_no text, p_ids bigint[]) returns void language plpgsql security definer set search_path = public as $$
+begin
+  with l as (select x.*, crm_estkey(x.description, x.heading) w, crm_estunit(x.unit) u from est_lines x where x.arza_no = p_no and (p_ids is null or x.id = any (p_ids)))
+  delete from pricing.picks k using l where k.arza_no = p_no and k.key = array_to_string(l.w, ' ') and k.unit = l.u;
+  with l as (select x.*, crm_estkey(x.description, x.heading) w, crm_estunit(x.unit) u from est_lines x where x.arza_no = p_no and (p_ids is null or x.id = any (p_ids))),
+    s as (select l.w, l.u, 'cost' side, l.ckind kind, l.cref ref, l.description, l.id from l where l.ckind in ('bu', 'res', 'past') and l.cref <> ''
+          union all select l.w, l.u, 'sell', l.skind, l.sref, l.description, l.id from l where l.skind in ('ssor', 'pastbq') and l.sref <> '')
+  insert into pricing.picks (arza_no, key, unit, side, words, nums, kind, ref, description, by_name)
+  select distinct on (array_to_string(w, ' '), u, side) p_no, array_to_string(w, ' '), u, side, w, crm_estnums(w), kind, ref, left(description, 300), crm_prme()
+  from s where cardinality(w) >= 2 order by array_to_string(w, ' '), u, side, id desc
+  on conflict (arza_no, key, unit, side) do update set kind = excluded.kind, ref = excluded.ref, description = excluded.description, at = now(), by_name = excluded.by_name;
+end $$;
+
+/* the remembered picks that fit these lines: same unit, same numbers, wording at least 85% alike, still in the library and priced (today's price) */
+create or replace function public.crm_estlearned(p_no text, p_ids bigint[] default null)
+returns table (line_id bigint, side text, kind text, ref text, score numeric, tenders bigint, last_tender text, label text, unit text, value numeric, rn bigint)
+language sql stable security definer set search_path = public set jit = off as $$
+  with l as materialized (select x.id, x.w, crm_estnums(x.w) nm, x.u from (select e.id, crm_estkey(e.description, e.heading) w, crm_estunit(e.unit) u
+      from est_lines e where e.arza_no = p_no and (p_ids is null or e.id = any (p_ids))) x),
+  m as (select l.id, k.side, k.kind, k.ref, max(a.s) score, count(distinct k.arza_no) n, (array_agg(k.arza_no order by k.at desc))[1] lt, max(k.at) at
+    from l join pricing.picks k on k.unit = l.u and k.nums = l.nm cross join lateral (select crm_estalike(l.w, l.nm, k.words, k.nums) s) a
+    where a.s >= 0.85 group by l.id, k.side, k.kind, k.ref),
+  v as (select m.*, d.label, d.unit, d.value from m cross join lateral (
+      select b.description label, b.unit, b.used value from pricing.bu b where m.kind = 'bu' and b.code = m.ref and b.err = ''
+      union all select r.name, r.unit, r.price from pricing.resources r where m.kind = 'res' and r.code = m.ref
+      union all select a.tender || ' ' || a.item || ': ' || a.description, a.unit, coalesce(a.used, a.direct) from pricing.past a where m.kind = 'past' and a.id::text = m.ref
+      union all select q.tender || ' ' || q.bill || ' ' || q.item || ': ' || q.description, q.unit, q.rate from pricing.past_bq q where m.kind = 'pastbq' and q.id::text = m.ref
+      union all (select s.description, s.unit, s.rate from sor_items s where m.kind = 'ssor' and s.item_id = m.ref and s.rate is not null order by s.imported_at desc limit 1)) d
+    where d.value is not null)
+  select v.id, v.side, v.kind, v.ref, v.score, v.n, v.lt, v.label, v.unit, v.value,
+    row_number() over (partition by v.id, v.side order by v.score desc, v.n desc, v.at desc, v.ref) from v
+$$;
+
+/* three figures per build-up: SSOR comparable (the ARZA SOR sheet's own comparison, with how close the match is) and the winning rate of our past
+   tenders. The winning rate only counts BQ lines that were priced from this build-up and have a winning rate entered; null until results come in */
+create or replace function public.crm_prfigs(p_code text default null) returns jsonb language sql stable security definer set search_path = public set jit = off as $$
+  with w as (select k.ref code, percentile_cont(0.5) within group (order by q.win_rate) win, count(*) n
+    from pricing.past_bq q join pricing.picks k on k.arza_no = q.tender and k.side = 'cost' and k.kind = 'bu' and k.unit = crm_estunit(q.unit)
+      and k.key = array_to_string(crm_estkey(q.description, q.heading), ' ')
+    where q.win_rate > 0 and (p_code is null or k.ref = p_code) group by k.ref)
+  select coalesce(jsonb_object_agg(b.code, jsonb_strip_nulls(jsonb_build_object('ssor', v.ssor, 'ssor_ref', nullif(s.ssor_ref, ''), 'match', nullif(s.data ->> 'Match', ''),
+      'flag', nullif(s.data ->> 'SSOR flag', ''), 'win', round(w.win::numeric, 2), 'win_n', w.n))) filter (where v.ssor is not null or w.win is not null), '{}')
+  from pricing.bu b left join pricing.sor s on s.code = b.code left join w on w.code = b.code
+    cross join lateral (select case when crm_estunit(s.unit) = crm_estunit(b.unit) then nullif(crm_prnum(s.data -> 'SSOR comparable (B$)'), 0) end ssor) v
+  where p_code is null or b.code = p_code
+$$;
+
+/* what to look at before an estimate goes out: lines (below cost, unit differs, material only, far from our past rates, no price) and the prices behind
+   them (old, no supplier quote, one supplier only, quotes expired), biggest value first. Read-only: nothing is changed or blocked here */
+create or replace function public.crm_estcheck(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public set jit = off as $$
+declare me profiles := crm_needs('tender', 'read'); t tenders := crm_tender(p ->> 'arza_no'); e est; ga numeric; ln jsonb; pr jsonb; res jsonb; net numeric; typed jsonb;
+begin
+  perform crm_needs('pricing', 'read');
+  e := crm_estrow(t.arza_no); ga := crm_estga(t.arza_no);
+  with j as materialized (select l.id, l.sort, crm_estlj(l, e, ga) x, crm_estkey(l.description, l.heading) w, crm_estunit(l.unit) u from est_lines l where l.arza_no = t.arza_no),
+    jn as materialized (select j.*, crm_estnums(j.w) nm from j),
+    pa as materialized (select z.*, crm_estnums(z.w) nm from (
+      select a.tender, a.rate, crm_estunit(a.unit) u, crm_estwords(a.description) w from pricing.past a where a.rate > 0 and a.tender <> t.arza_no
+      union all select q.tender, q.rate, crm_estunit(q.unit), crm_estkey(q.description, q.heading) from pricing.past_bq q where q.rate > 0 and q.tender <> t.arza_no) z),
+    far as (select jn.id, round((percentile_cont(0.5) within group (order by pa.rate))::numeric, 2) past, count(*) n, string_agg(distinct pa.tender, ', ') who
+      from jn join pa on pa.u = jn.u and pa.u not in ('', 'ls', 'set') and pa.nm = jn.nm and crm_estalike(jn.w, jn.nm, pa.w, pa.nm) >= 0.7 where jn.x ->> 'rate' is not null group by jn.id),
+    f as (select jn.*, far.past, far.n, far.who, case when far.past > 0 and abs((jn.x ->> 'rate')::numeric / far.past - 1) > 0.3 then round(((jn.x ->> 'rate')::numeric / far.past - 1) * 100) end pc
+      from jn left join far on far.id = jn.id)
+  select coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'item_id', f.x ->> 'item_id', 'description', f.x ->> 'description', 'unit', f.x ->> 'unit', 'rate', f.x -> 'rate',
+      'amount', f.x -> 'amount', 'why', y.why, 'red', y.why && array['below cost', 'unit differs', 'no cost'], 'past', case when f.pc is not null then f.past end, 'past_pct', f.pc, 'past_from', case when f.pc is not null then f.who end,
+      'loss', case when (f.x ->> 'margin')::numeric < 0 then -(f.x ->> 'margin')::numeric end)
+      order by y.why && array['below cost', 'unit differs', 'no cost'] desc, (f.x ->> 'amount')::numeric desc nulls last, f.sort) filter (where cardinality(y.why) > 0), '[]')
+    into ln from f cross join lateral (select array(select jsonb_array_elements_text(f.x -> 'flags')) || case when f.pc is not null then array['far from past'] else '{}' end why) y;
+  select coalesce(jsonb_agg(x), '[]') into res from jsonb_array_elements(crm_estres(jsonb_build_object('arza_no', t.arza_no)) -> 'resources') x;
+  select sum((x ->> 'value')::numeric), jsonb_build_object('n', count(*) filter (where x ->> 'name' like 'Typed net cost: %'), 'value', coalesce(sum((x ->> 'value')::numeric) filter (where x ->> 'name' like 'Typed net cost: %'), 0))
+    into net, typed from jsonb_array_elements(res) x;
+  with q as (select q.code, count(distinct lower(btrim(q.supplier))) n from pricing.quotes q where crm_prwhy(q) in ('', 'expired') and q.quote_date > crm_today() - 365 group by q.code),
+    r as (select x, (x ->> 'value')::numeric v, coalesce(q.n, 0) n from jsonb_array_elements(res) x left join q on q.code = x ->> 'code' where x ->> 'kind' = 'res' and x ->> 'type' <> 'Labour'),
+    w as (select r.*, array_remove(array[
+        case x ->> 'age' when 'red' then 'price over 12 months old' when 'amber' then 'price over 6 months old' when 'nodate' then 'no price date' end,
+        case when n = 0 then 'no supplier quote in 12 months' when n = 1 then 'one supplier only' end,
+        case when n > 0 and jsonb_typeof(x -> 'quote') is distinct from 'object' then 'quotes expired' end], null) why from r)
+  select coalesce(jsonb_agg(jsonb_build_object('code', x ->> 'code', 'name', x ->> 'name', 'unit', x ->> 'unit', 'price', x -> 'price', 'conf', x ->> 'conf', 'price_date', x -> 'price_date',
+      'value', v, 'share', case when net > 0 then round(v / net * 100, 1) end, 'why', why) order by v desc, x ->> 'code'), '[]') into pr from w where cardinality(why) > 0 and v > 0;
+  return jsonb_build_object('lines', ln, 'prices', pr, 'net', round(coalesce(net, 0), 2), 'typed', typed,
+    'red', (select count(*) from jsonb_array_elements(ln) x where (x ->> 'red')::boolean),
+    'prices_value', (select coalesce(sum((x ->> 'value')::numeric), 0) from jsonb_array_elements(pr) x));
+end $$;
+
+/* every bidder of a tender with the rank. p = {arza_no} reads; {arza_no, bids: [{bidder, amount, note}]} replaces the list. Our own sum comes from the tender */
+create or replace function public.crm_tbids(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare me profiles := crm_needs('tender', 'read'); t tenders := crm_tender(p ->> 'arza_no'); n int; x jsonb;
+begin
+  if p ? 'bids' then
+    me := crm_needs('tender', 'write');
+    if jsonb_typeof(p -> 'bids') <> 'array' or jsonb_array_length(p -> 'bids') > 100 then raise exception 'Give the list of bidders (100 at most)'; end if;
+    for x in select * from jsonb_array_elements(p -> 'bids') loop
+      if btrim(coalesce(x ->> 'bidder', '')) = '' then raise exception 'A bidder has no name'; end if;
+      if crm_prnum(x -> 'amount') <= 0 then raise exception 'The price of % must be above 0 (leave it blank when unknown)', x ->> 'bidder'; end if;
+      if x ->> 'bidder' ~* '^\s*arza\M' then raise exception 'ARZA is added by itself from our tender sum'; end if;
+    end loop;
+    if (select count(*) <> count(distinct lower(btrim(b ->> 'bidder'))) from jsonb_array_elements(p -> 'bids') b) then raise exception 'A bidder is listed twice'; end if;
+    delete from tender_bids where arza_no = t.arza_no;
+    insert into tender_bids (arza_no, bidder, amount, note, sort)
+      select t.arza_no, left(btrim(b ->> 'bidder'), 200), crm_prnum(b -> 'amount'), left(btrim(coalesce(b ->> 'note', '')), 300), o::int from jsonb_array_elements(p -> 'bids') with ordinality z(b, o);
+    get diagnostics n = row_count;
+    perform crm_log('result', t.arza_no, n || ' other bidder(s) recorded');
+  end if;
+  return crm_out((with a as (select b.id, b.bidder, b.amount, b.note, false ours from tender_bids b where b.arza_no = t.arza_no
+      union all select null, 'ARZA SDN BHD', t.our_sum, '', true where coalesce(t.our_sum, 0) > 0 and coalesce(t.status, '') <> 'No bid'),
+    r as (select a.*, case when amount is not null then rank() over (order by amount nulls last) end rk, min(amount) over () low from a)
+    select jsonb_build_object('arza_no', t.arza_no, 'bids', coalesce(jsonb_agg(jsonb_build_object('bidder', bidder, 'amount', amount, 'note', note, 'ours', ours, 'rank', rk,
+        'above_low', case when low > 0 then round((amount / low - 1) * 100, 1) end) order by amount nulls last, bidder), '[]'),
+      'others', count(*) filter (where not ours), 'our_rank', max(rk) filter (where ours)) from r));
+end $$;
+
+/* merge a duplicate resource into the one that stays: {keep, gone, why}. Its quotes, build-up lines and open estimate lines move to "keep"; the price of
+   "keep" does not change. {undo: id} puts everything back. {} lists the merges */
+create or replace function public.crm_prmerge(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare me profiles := crm_needs('pricing', 'write'); k pricing.resources; g pricing.resources; m pricing.merges; s jsonb; calc jsonb; v_keep text := upper(btrim(coalesce(p ->> 'keep', ''))); v_gone text := upper(btrim(coalesce(p ->> 'gone', '')));
+begin
+  if p ? 'undo' then
+    select * into m from pricing.merges where id = crm_prnum(p -> 'undo') for update;
+    if not found then raise exception 'Merge not found'; end if;
+    if m.undone_at is not null then raise exception 'This merge was already undone'; end if;
+    if exists (select 1 from pricing.resources where code = m.gone) then raise exception 'Code % is in use again', m.gone; end if;
+    if not exists (select 1 from pricing.resources where code = m.keep) then raise exception 'Resource % is gone', m.keep; end if;
+    s := m.snapshot;
+    insert into pricing.resources select * from jsonb_populate_record(null::pricing.resources, s -> 'resource');
+    update pricing.quotes set code = m.gone, updated_at = now() where code = m.keep and id in (select jsonb_array_elements_text(s -> 'quotes'));
+    update pricing.bu_lines l set res = m.gone from jsonb_array_elements(s -> 'bu_lines') x where l.code = x ->> 'code' and l.line_no = (x ->> 'line_no')::int and l.res = m.keep;
+    update est_lines set cref = m.gone where ckind = 'res' and cref = m.keep and id in (select (x #>> '{}')::bigint from jsonb_array_elements(s -> 'est_lines') x);
+    update pricing.picks k2 set ref = m.gone from jsonb_array_elements(s -> 'picks') x
+      where k2.kind = 'res' and k2.ref = m.keep and k2.arza_no = x ->> 'arza_no' and k2.key = x ->> 'key' and k2.unit = x ->> 'unit' and k2.side = x ->> 'side';
+    update pricing.merges set undone_at = now(), undone_by = crm_prme() where id = m.id;
+    perform crm_prlog(m.gone, s -> 'resource' ->> 'name', s -> 'resource' ->> 'unit', null, crm_prnum(s -> 'resource' -> 'price'), 'merge undone', '', 'separate from ' || m.keep || ' again');
+    if jsonb_array_length(s -> 'bu_lines') > 0 then calc := crm_prcalc(true, 'merge of ' || m.gone || ' undone'); end if;
+    return crm_out(jsonb_build_object('undone', m.id, 'keep', m.keep, 'gone', m.gone, 'calc', calc));
+  end if;
+  if v_keep = '' and v_gone = '' then
+    return jsonb_build_object('merges', coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'keep', x.keep, 'gone', x.gone, 'name', x.snapshot -> 'resource' ->> 'name', 'why', x.why,
+      'quotes', jsonb_array_length(x.snapshot -> 'quotes'), 'at', crm_ftz(x.at), 'by', x.by_name, 'undone', crm_ftz(x.undone_at)) order by x.id desc) from pricing.merges x), '[]'));
+  end if;
+  if v_keep = v_gone then raise exception 'Give two different codes'; end if;
+  select * into k from pricing.resources where code = v_keep; if not found then raise exception 'Resource % not found', v_keep; end if;
+  select * into g from pricing.resources where code = v_gone for update; if not found then raise exception 'Resource % not found', v_gone; end if;
+  if crm_unit(k.unit) <> crm_unit(g.unit) then raise exception '% is per % and % is per %: they cannot be merged', v_keep, k.unit, v_gone, g.unit; end if;
+  if exists (select 1 from pricing.lp_items where code in (v_keep, v_gone)) then raise exception 'Labour and plant rates cannot be merged'; end if;
+  if btrim(coalesce(p ->> 'why', '')) = '' then raise exception 'Say why they are the same item'; end if;
+  s := jsonb_build_object('resource', to_jsonb(g), 'quotes', coalesce((select jsonb_agg(id order by id) from pricing.quotes where code = v_gone), '[]'),
+    'bu_lines', coalesce((select jsonb_agg(jsonb_build_object('code', code, 'line_no', line_no)) from pricing.bu_lines where res = v_gone), '[]'),
+    'est_lines', coalesce((select jsonb_agg(id) from est_lines where ckind = 'res' and cref = v_gone), '[]'),
+    'picks', coalesce((select jsonb_agg(jsonb_build_object('arza_no', arza_no, 'key', key, 'unit', unit, 'side', side)) from pricing.picks where kind = 'res' and ref = v_gone), '[]'));
+  insert into pricing.merges (keep, gone, why, snapshot, by_name) values (v_keep, v_gone, left(btrim(p ->> 'why'), 500), s, crm_prme()) returning * into m;
+  update pricing.quotes set code = v_keep, updated_at = now() where code = v_gone;
+  update pricing.bu_lines set res = v_keep where res = v_gone;
+  update est_lines set cref = v_keep where ckind = 'res' and cref = v_gone;
+  update pricing.picks set ref = v_keep where kind = 'res' and ref = v_gone;
+  delete from pricing.resources where code = v_gone;
+  perform crm_prlog(v_gone, g.name, g.unit, g.price, null, 'merged into ' || v_keep, '', m.why);
+  perform crm_prlog(v_keep, k.name, k.unit, k.price, k.price, v_gone || ' merged in', '', jsonb_array_length(s -> 'quotes') || ' quote(s) moved; price unchanged');
+  if jsonb_array_length(s -> 'bu_lines') > 0 then calc := crm_prcalc(true, v_gone || ' merged into ' || v_keep); end if;
+  return crm_out(jsonb_build_object('id', m.id, 'keep', v_keep, 'gone', v_gone, 'quotes', jsonb_array_length(s -> 'quotes'), 'bu_lines', jsonb_array_length(s -> 'bu_lines'), 'calc', calc));
+end $$;
+
+do $$
+declare f record;
+begin
+  for f in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where n.nspname = 'public' and p.proname in ('crm_estkey', 'crm_estnums', 'crm_estalike', 'crm_estlearn', 'crm_estlearned', 'crm_prfigs') loop
+    execute format('revoke all on function %s from public, anon, authenticated', f.sig);
+  end loop;
+  for f in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where n.nspname = 'public' and p.proname in ('crm_estcheck', 'crm_tbids', 'crm_prmerge') loop
+    execute format('revoke all on function %s from public, anon', f.sig);
+    execute format('grant execute on function %s to authenticated', f.sig);
   end loop;
 end $$;

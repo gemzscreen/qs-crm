@@ -103,6 +103,7 @@
     if (/\[SSOR .*below cost\]/.test(l.note || '')) f.push('<span class="b amb" title="' + esc(l.note) + '">SSOR below cost</span>');
     return f.join(' ');
   }
+  function pickedTxt(x) { return 'You picked this in ' + x.last + (Number(x.n) > 1 ? ' and ' + (x.n - 1) + ' other tender(s)' : '') + (Number(x.score) < 1 ? ', for a similar wording (' + Math.round(x.score * 100) + '%)' : ', for the same wording'); }
   function basisCell(l) {
     var h = '';
     if (l.ckind) h += '<div><span class="k">' + esc(KIND[l.ckind]) + '</span> ' + (l.cref && l.ckind !== 'past' ? '<b>' + esc(l.cref) + '</b> ' : '') + confB(l.conf) +
@@ -112,10 +113,13 @@
       var hs = l.hint || {}, best = ['bu', 'res', 'past'].map(function (k) { return hs[k] ? { k: k, h: hs[k] } : null; }).filter(Boolean)
         .sort(function (a, b) { return b.h.score - a.h.score; }).slice(0, 2);
       if (hs.ssor) best.push({ k: 'ssor', h: hs.ssor });
-      h = best.length ? best.map(function (x) {
+      var lr = hs.learn;   // v5.18.0: what the QS picked before for this wording comes first
+      if (lr) best = best.filter(function (x) { return !(x.k === lr.kind && String(x.h.ref) === String(lr.ref)); });
+      h = (lr ? '<button type="button" class="hint learn" data-hk="' + esc(lr.kind) + '" data-hr="' + esc(lr.ref) + '" data-id="' + l.id + '" title="' + esc(pickedTxt(lr) + ': ' + lr.label) + '"><em>Picked before</em> ' +
+        esc(lr.kind === 'past' ? '' : lr.ref) + ' B$' + money(lr.value) + ' <em>' + esc(lr.last) + '</em></button>' : '') + (best.length ? best.map(function (x) {
         return '<button type="button" class="hint" data-hk="' + x.k + '" data-hr="' + esc(x.h.ref) + '" data-id="' + l.id + '" title="Use this ' + esc(KIND[x.k]) + ' (match ' + Math.round(x.h.score * 100) + '%)">' +
           '<em>' + esc(x.k === 'bu' ? 'SOR' : x.k === 'res' ? 'Res' : x.k === 'past' ? 'Past' : 'SSOR') + '</em> ' + esc(x.k === 'past' ? '' : x.h.ref) + ' B$' + money(x.h.value) + ' <em>' + Math.round(x.h.score * 100) + '%</em></button>';
-      }).join('') : '<span class="s">no match — click the line</span>';
+      }).join('') : lr ? '' : '<span class="s">no match — click the line</span>');
     }
     return h;
   }
@@ -151,10 +155,11 @@
       (d.ssor_rule ? ' SSOR rule: Conf. C lines take the matched SSOR rate unless it is below our cost.' : '') + '</span></div></div>';
     if (w) html += '<div class="acts" style="margin-bottom:12px"><button class="btn" id="bLoad" type="button">Reload blank BQ…</button>' +
       '<button class="btn" id="bHint" type="button" title="Match every line again with the library and the SSOR as they are now. Nothing is priced by it">Find suggestions</button>' +
+      '<button class="btn" id="bAccLn" type="button" title="Unpriced lines with exactly the same wording and unit as a line you priced before take the same basis, at today\'s price">Accept earlier picks</button>' +
       '<button class="btn" id="bAccBu" type="button" title="Unpriced lines take their best ARZA SOR build-up when the match is 60% or more and the unit is the same">Accept build-up matches</button>' +
       '<button class="btn" id="bAccRes" type="button" title="Unpriced lines take their best library resource when the match is 60% or more and the unit is the same. Material prices have no labour, so they are only taken for lines that say supply only">Accept resource matches</button>' +
       (d.ssor_rule ? '<button class="btn" id="bSsor" type="button" title="Conf. C lines take the matched SSOR rate (60%+ match), never below our cost">Apply SSOR rule</button>' : '') +
-      '<span style="flex:1"></span><button class="btn" id="bXl" type="button">Priced BQ (Excel)</button><button class="btn pri" id="bSend" type="button">Send to tendered BQ…</button></div>';
+      '<span style="flex:1"></span><button class="btn" id="bChk" type="button" title="Lines and prices to look at before this estimate goes out">Check before sending</button><button class="btn" id="bXl" type="button">Priced BQ (Excel)</button><button class="btn pri" id="bSend" type="button">Send to tendered BQ…</button></div>';
     if (!w) html += '<div class="acts" style="margin-bottom:12px"><button class="btn" id="bXl" type="button">Priced BQ (Excel)</button></div>';
     html += '</div>';
     html += '<div class="seg" style="margin-bottom:10px">' + [['lines', 'BQ lines'], ['bills', 'Bills & mark-up'], ['prelims', 'Prelims']].map(function (o) {
@@ -245,6 +250,8 @@
     $('fB').onchange = function () { S.bill = this.value; drawEst(); };
     $('fV').onchange = function () { S.view = this.value; drawEst(); };
     if ($('bSet')) $('bSet').onclick = saveSet;
+    if ($('bAccLn')) $('bAccLn').onclick = function () { accept({ kind: 'learn' }, 'earlier picks'); };
+    if ($('bChk')) $('bChk').onclick = checkDlg;
     if ($('bAccBu')) $('bAccBu').onclick = function () { accept({ kind: 'bu' }, 'build-up'); };
     if ($('bAccRes')) $('bAccRes').onclick = function () { accept({ kind: 'res' }, 'resource'); };
     if ($('bHint')) $('bHint').onclick = function () { var b = this; busy(true);
@@ -276,20 +283,29 @@
   function accept(p, what) {
     act('crm_estaccept', p, function (r) {
       return p.ssor ? 'SSOR rule: ' + r.applied + ' line(s) at SSOR' + (r.below_cost ? ', ' + r.below_cost + ' kept (SSOR below our cost)' : '') + (r.skipped ? ', ' + r.skipped + ' left (unit differs)' : '')
-        : r.applied + ' line(s) priced from the suggested ' + what + (r.skipped ? ', ' + r.skipped + ' left for you (unit differs or material only)' : '');
+        : r.applied + ' line(s) priced from ' + (p.kind === 'learn' ? 'your ' : 'the suggested ') + what + (r.skipped ? ', ' + r.skipped + ' left for you (unit differs or material only)' : '');
     });
   }
 
   /* ---------- one line: all suggestions, typed cost / rate, own mark-up ---------- */
   function openDlg(html) { $('dlgBody').innerHTML = html; $('dlg').hidden = false; document.body.classList.add('noscroll'); }
   function closeDlg() { $('dlg').hidden = true; $('dlgBody').innerHTML = ''; document.body.classList.remove('noscroll'); }
+  /* v5.18.0: our floor, our usual rate and the SSOR for one line */
+  function threeFigs(l) {
+    if (l.cost == null) return '';
+    var c = Number(l.cost_x != null ? l.cost_x : l.cost), ours = Math.round(c * (1 + (Number(l.ga) || 0)) * (1 + (Number(l.oh) || 0)) * (1 + (Number(l.pr) || 0)) * 100) / 100;
+    var h = (l.hint || {}).ssor, same = h && unitKey(h.unit) === unitKey(l.unit);
+    return '<div class="kv figs"><div><span>Net cost (our floor)</span><b>B$' + money(c) + '</b></div><div><span>Our usual rate (cost + mark-up)</span><b>B$' + money(ours) + '</b></div>' +
+      '<div><span>SSOR (closest match)</span>' + (same ? '<b>B$' + money(h.value) + '</b> <span class="s">' + esc(h.ref) + ', ' + Math.round(h.score * 100) + '% match' + (Number(h.value) < c ? ', below our cost' : '') + '</span>' : '<span class="s">none in the same unit</span>') + '</div></div>';
+  }
+  function unitKey(u) { var k = String(u || '').toLowerCase().replace(/[^a-z0-9]/g, ''); return { sqm: 'm2', cum: 'm3', lm: 'm', rm: 'm', no: 'nr', nos: 'nr', pcs: 'nr', each: 'nr', ea: 'nr', unit: 'nr', units: 'nr' }[k] || k; }
   function pick(id) {
     var l = lines().filter(function (x) { return x.id === id; })[0]; if (!l) return;
     var w = writer();
     openDlg('<h2>' + esc(l.item_id) + '</h2><p>' + (l.heading ? '<span class="s">' + esc(l.heading) + '</span><br>' : '') + esc(l.description) + '</p>' +
       '<div class="kv"><div><span>Qty / unit</span>' + qtyf(l.qty) + ' ' + esc(l.unit) + '</div><div><span>Now</span>' + (l.rate != null ? 'B$' + money(l.rate) + ' (amount B$' + money(l.amount) + ')' : 'not priced') + '</div>' +
       '<div><span>Cost basis</span>' + (l.ckind ? esc(KIND[l.ckind]) + ' ' + esc(l.cref) + ' ' + confB(l.conf) + ' — cost B$' + money(l.cost) : '—') + '</div>' +
-      '<div><span>Selling rate</span>' + (l.skind ? esc(KIND[l.skind]) + ' ' + esc(l.sref) + ' B$' + money(l.srate) : '— (cost + mark-up)') + '</div></div>' +
+      '<div><span>Selling rate</span>' + (l.skind ? esc(KIND[l.skind]) + ' ' + esc(l.sref) + ' B$' + money(l.srate) : '— (cost + mark-up)') + '</div></div>' + threeFigs(l) +
       (w ? '<div class="card2"><div class="set">' +
         '<div><label for="dNet">Net cost B$</label><input id="dNet" class="p" type="number" step="0.01" min="0" value="' + esc(l.ckind === 'net' ? l.cnet : '') + '"></div><button class="btn" id="dNetGo" type="button">Use net cost</button>' +
         '<div><label for="dRate">Rate B$</label><input id="dRate" class="p" type="number" step="0.01" min="0" value="' + esc(l.skind === 'rate' ? l.srate : '') + '"></div><button class="btn" id="dRateGo" type="button">Use rate</button></div>' +
@@ -318,15 +334,15 @@
     function sugg(q) {
       $('dSug').textContent = 'Loading…';
       rpc('crm_estsuggest', { arza_no: S.d.tender.arza_no, id: id, q: q || '' }).then(function (r) {
-        var groups = [['bu', 'ARZA SOR build-ups (cost)'], ['res', 'Library resources (cost)'], ['past', 'Past tender build-ups (cost, Conf. C)'], ['ssor', 'MOE SSOR (selling rate)'], ['pastbq', 'Past tendered rates (selling rate)']];
+        var groups = [['learn', 'Picked before'], ['bu', 'ARZA SOR build-ups (cost)'], ['res', 'Library resources (cost)'], ['past', 'Past tender build-ups (cost, Conf. C)'], ['ssor', 'MOE SSOR (selling rate)'], ['pastbq', 'Past tendered rates (selling rate)']];
         $('dSug').innerHTML = !r.length ? 'No match. Try other words, or type a net cost or rate above.' : groups.map(function (g) {
           var xs = r.filter(function (x) { return x.kind === g[0]; }); if (!xs.length) return '';
           return '<h3>' + g[1] + '</h3><div class="tbl"><table><thead><tr><th class="r">Match</th><th>Ref</th><th>Description</th><th>Unit</th><th class="r">B$</th><th>Conf.</th><th></th></tr></thead><tbody>' +
             xs.map(function (x) {
-              return '<tr><td class="r" data-l="Match"><span class="sc">' + Math.round(x.score * 100) + '%</span></td><td data-l="Ref"><b>' + esc(g[0] === 'past' || g[0] === 'pastbq' ? x.extra : x.ref) + '</b></td>' +
-                '<td data-l="Description">' + esc(x.label) + '</td><td data-l="Unit">' + esc(x.unit) + (x.unit && l.unit && String(x.unit).toLowerCase() !== String(l.unit).toLowerCase() ? ' <span class="b amb" title="Unit differs from the BQ line">unit</span>' : '') +
+              return '<tr><td class="r" data-l="Match"><span class="sc">' + Math.round(x.score * 100) + '%</span></td><td data-l="Ref"><b>' + esc(g[0] === 'past' || g[0] === 'pastbq' ? x.extra : x.use === 'past' || x.use === 'pastbq' ? x.last : x.ref) + '</b></td>' +
+                '<td data-l="Description">' + esc(x.label) + (g[0] === 'learn' ? '<div class="s">' + esc(KIND[x.use] + '. ' + pickedTxt(x)) + '</div>' : '') + '</td><td data-l="Unit">' + esc(x.unit) + (x.unit && l.unit && String(x.unit).toLowerCase() !== String(l.unit).toLowerCase() ? ' <span class="b amb" title="Unit differs from the BQ line">unit</span>' : '') +
                 '</td><td class="r" data-l="B$">' + money(x.value) + '</td><td data-l="Conf.">' + confB(x.conf) + '</td><td data-l="">' +
-                (w ? '<button class="btn" type="button" data-uk="' + g[0] + '" data-ur="' + esc(x.ref) + '">Use</button>' : '') + '</td></tr>';
+                (w ? '<button class="btn" type="button" data-uk="' + esc(x.use || g[0]) + '" data-ur="' + esc(x.ref) + '">Use</button>' : '') + '</td></tr>';
             }).join('') + '</tbody></table></div>';
         }).join('');
         document.querySelectorAll('#dSug [data-uk]').forEach(function (b) { b.onclick = function () { use(id, b.dataset.uk, b.dataset.ur); }; });
@@ -651,6 +667,28 @@
     }).catch(function (e) { toast(errMsg(e), true); });
   }
 
+  /* ---------- v5.18.0: what to look at before the estimate goes out ---------- */
+  function checkHtml(r) {
+    var L = r.lines || [], P = r.prices || [], t = r.typed || {}, share = function (v) { return Number(r.net) > 0 ? ' (' + Math.round(v / r.net * 100) + '% of net cost)' : ''; };
+    if (!L.length && !P.length && !Number(t.n)) return '<div class="note ok">Nothing to check: no line or price raised a warning.</div>';
+    var badge = function (w) { return '<span class="b ' + (/^(below cost|unit differs|no cost)$/.test(w) ? 'red' : 'amb') + '">' + esc(w) + '</span>'; };
+    return (Number(r.red) ? '<div class="note bad"><b>' + r.red + ' line(s) must be looked at:</b> below cost, in another unit or without a cost.</div>' : '') +
+      (Number(t.n) ? '<div class="note w">' + t.n + ' line(s) use a typed net cost, B$' + money(t.value) + share(Number(t.value)) + '. They do not follow ASOR prices, and the price checks below cannot see inside them.</div>' : '') +
+      (L.length ? '<h3>Lines (' + L.length + ')</h3><div class="tbl chk"><table data-c="k=Item;t=Description;v=Rate B$;m=Check"><thead><tr><th>Item</th><th>Description</th><th class="r">Rate B$</th><th class="r">Amount B$</th><th>Check</th></tr></thead><tbody>' + L.slice(0, 40).map(function (x) {
+        return '<tr class="click" data-chk="' + x.id + '"><td data-l="Item"><b>' + esc(x.item_id) + '</b></td><td data-l="Description">' + esc(x.description) + '</td><td class="r" data-l="Rate B$">' + money(x.rate) + '</td><td class="r" data-l="Amount B$">' + money(x.amount) + '</td><td data-l="Check">' + x.why.map(badge).join(' ') +
+          (x.loss ? '<div class="s">loss B$' + money(x.loss) + '</div>' : '') + (x.past != null ? '<div class="s">' + (x.past_pct > 0 ? x.past_pct + '% above' : -x.past_pct + '% below') + ' our B$' + money(x.past) + ' in ' + esc(x.past_from) + '</div>' : '') + '</td></tr>'; }).join('') +
+        '</tbody></table></div>' + (L.length > 40 ? '<p class="s">The 40 biggest of ' + L.length + ' are shown.</p>' : '') : '') +
+      (P.length ? '<h3>Prices behind the estimate (' + P.length + ')</h3><p class="s">B$' + money(r.prices_value) + share(Number(r.prices_value)) + ' rests on these prices, biggest first. Labour is left out.</p><div class="tbl chk"><table data-c="k=Code;t=Resource;v=Value here B$;m=Check"><thead><tr><th>Code</th><th>Resource</th><th class="r">Price B$</th><th class="r">Value here B$</th><th>Check</th></tr></thead><tbody>' + P.slice(0, 15).map(function (x) {
+        return '<tr><td data-l="Code"><b>' + esc(x.code) + '</b></td><td data-l="Resource">' + esc(x.name) + '</td><td class="r" data-l="Price B$">' + money(x.price) + '<div class="s">per ' + esc(x.unit) + '</div></td><td class="r" data-l="Value here B$">' + money(x.value) + (x.share != null ? '<div class="s">' + esc(x.share) + '%</div>' : '') + '</td><td data-l="Check">' + x.why.map(badge).join(' ') + '</td></tr>'; }).join('') +
+        '</tbody></table></div>' + (P.length > 15 ? '<p class="s">The 15 biggest of ' + P.length + ' are shown.</p>' : '') : '');
+  }
+  function bindCheck() { document.querySelectorAll('#dlgBody tr[data-chk]').forEach(function (tr) { tr.onclick = function () { pick(Number(tr.dataset.chk)); }; }); }
+  function checkDlg() {
+    openDlg('<h2>Check before sending — ' + esc(S.d.tender.arza_no) + '</h2><div id="chkBox" class="s">Checking…</div>');
+    rpc('crm_estcheck', { arza_no: S.d.tender.arza_no }).then(function (r) { if (!$('chkBox')) return; $('chkBox').className = ''; $('chkBox').innerHTML = checkHtml(r); bindCheck(); })
+      .catch(function (e) { if ($('chkBox')) $('chkBox').textContent = errMsg(e); });
+  }
+
   /* ---------- send to the tendered BQ ---------- */
   function sendDlg() {
     var d = S.d, un = lines().filter(function (l) { return l.rate == null; }).length;
@@ -660,8 +698,14 @@
       (d.tender.our_sum != null ? ' (now B$' + money(d.tender.our_sum) + ')' : '') + '. You can send again until the tender is submitted.</p>' +
       (un ? '<div class="note w">' + un + ' line(s) are not priced.<label class="chk"><input type="checkbox" id="sAllow"> Send anyway (unpriced lines go in with no rate)</label></div>' : '') +
       (below ? '<div class="note bad">' + below + ' line(s) are priced below our cost.</div>' : '') +
-      '<div class="acts"><button class="btn" id="sCancel" type="button">Cancel</button><button class="btn pri" id="sGo" type="button">Send</button></div>');
+      '<div id="chkBox" class="s">Checking the rates and prices…</div>' +
+      '<div class="acts"><button class="btn" id="sCancel" type="button">Cancel</button><button class="btn pri" id="sGo" type="button" disabled>Send</button></div>');
     $('sCancel').onclick = closeDlg;
+    rpc('crm_estcheck', { arza_no: d.tender.arza_no }).then(function (r) {
+      if (!$('chkBox') || !$('sGo')) return;
+      $('chkBox').className = ''; $('chkBox').innerHTML = checkHtml(r) + (Number(r.red) ? '<label class="chk"><input type="checkbox" id="sRed"> I have looked at the ' + r.red + ' red line(s)</label>' : ''); bindCheck();
+      $('sGo').disabled = !!Number(r.red); if ($('sRed')) $('sRed').onchange = function () { $('sGo').disabled = !this.checked; };
+    }).catch(function (e) { if ($('chkBox')) $('chkBox').textContent = 'The check did not run: ' + errMsg(e); if ($('sGo')) $('sGo').disabled = false; });
     $('sGo').onclick = function () {
       act('crm_estsend', { allow_unpriced: !!($('sAllow') && $('sAllow').checked) }, function (r) { return r.lines + ' lines sent, our sum B$' + money(r.our_sum); }, true);
     };
