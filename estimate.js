@@ -99,7 +99,7 @@
   }
   function confB(c) { return c ? '<span class="c c' + esc(c) + '" title="Confidence of the cost basis">' + esc(c) + '</span>' : ''; }
   function flagB(l) {
-    var f = (l.flags || []).filter(function (x) { return x !== 'unpriced'; }).map(function (x) { return '<span class="b ' + (x === 'below cost' || x === 'no cost' || x === 'unit differs' ? 'red' : 'amb') + '">' + esc(x) + '</span>'; });
+    var f = (l.flags || []).filter(function (x) { return x !== 'unpriced'; }).map(function (x) { return '<span class="b ' + (x === 'below cost' || x === 'no cost' || x === 'unit differs' || x === 'build-up error' ? 'red' : 'amb') + '">' + esc(x) + '</span>'; });
     if (/\[SSOR .*below cost\]/.test(l.note || '')) f.push('<span class="b amb" title="' + esc(l.note) + '">SSOR below cost</span>');
     return f.join(' ');
   }
@@ -670,9 +670,10 @@
   /* ---------- v5.18.0: what to look at before the estimate goes out ---------- */
   function checkHtml(r) {
     var L = r.lines || [], P = r.prices || [], t = r.typed || {}, share = function (v) { return Number(r.net) > 0 ? ' (' + Math.round(v / r.net * 100) + '% of net cost)' : ''; };
-    if (!L.length && !P.length && !Number(t.n)) return '<div class="note ok">Nothing to check: no line or price raised a warning.</div>';
-    var badge = function (w) { return '<span class="b ' + (/^(below cost|unit differs|no cost)$/.test(w) ? 'red' : 'amb') + '">' + esc(w) + '</span>'; };
-    return (Number(r.red) ? '<div class="note bad"><b>' + r.red + ' line(s) must be looked at:</b> below cost, in another unit or without a cost.</div>' : '') +
+    if (!L.length && !P.length && !Number(t.n) && !(r.block || []).length) return '<div class="note ok">Nothing to check: no line or price raised a warning.</div>';
+    var badge = function (w) { return '<span class="b ' + (/^(below cost|unit differs|no cost|build-up error|no qty)$/.test(w) ? 'red' : 'amb') + '">' + esc(w) + '</span>'; };
+    return (Number(r.red) ? '<div class="note bad"><b>' + r.red + ' line(s) must be looked at:</b> below cost, in another unit, without a cost or quantity, or from a build-up with an error.</div>' : '') +
+      ((r.block || []).length ? '<div class="note bad"><b>Before this can go out:</b> ' + r.block.map(esc).join('; ') + '.</div>' : '') +
       (Number(t.n) ? '<div class="note w">' + t.n + ' line(s) use a typed net cost, B$' + money(t.value) + share(Number(t.value)) + '. They do not follow ASOR prices, and the price checks below cannot see inside them.</div>' : '') +
       (L.length ? '<h3>Lines (' + L.length + ')</h3><div class="tbl chk"><table data-c="k=Item;t=Description;v=Rate B$;m=Check"><thead><tr><th>Item</th><th>Description</th><th class="r">Rate B$</th><th class="r">Amount B$</th><th>Check</th></tr></thead><tbody>' + L.slice(0, 40).map(function (x) {
         return '<tr class="click" data-chk="' + x.id + '"><td data-l="Item"><b>' + esc(x.item_id) + '</b></td><td data-l="Description">' + esc(x.description) + '</td><td class="r" data-l="Rate B$">' + money(x.rate) + '</td><td class="r" data-l="Amount B$">' + money(x.amount) + '</td><td data-l="Check">' + x.why.map(badge).join(' ') +
@@ -703,11 +704,13 @@
     $('sCancel').onclick = closeDlg;
     rpc('crm_estcheck', { arza_no: d.tender.arza_no }).then(function (r) {
       if (!$('chkBox') || !$('sGo')) return;
-      $('chkBox').className = ''; $('chkBox').innerHTML = checkHtml(r) + (Number(r.red) ? '<label class="chk"><input type="checkbox" id="sRed"> I have looked at the ' + r.red + ' red line(s)</label>' : ''); bindCheck();
-      $('sGo').disabled = !!Number(r.red); if ($('sRed')) $('sRed').onchange = function () { $('sGo').disabled = !this.checked; };
+      $('chkBox').className = ''; $('chkBox').innerHTML = checkHtml(r) + (Number(r.red) ? '<label class="chk"><input type="checkbox" id="sRed"> I have looked at the ' + r.red + ' red line(s)</label>' : '') +
+        ((r.block || []).length ? '<div><label for="sWhy">Reason to send it as it is (kept in the log)</label><input id="sWhy" maxlength="500" placeholder="e.g. rate-only items, no quantity asked"></div>' : ''); bindCheck();
+      var ready = function () { $('sGo').disabled = !!($('sRed') && !$('sRed').checked) || !!($('sWhy') && !$('sWhy').value.trim()); };
+      if ($('sRed')) $('sRed').onchange = ready; if ($('sWhy')) $('sWhy').oninput = ready; ready();
     }).catch(function (e) { if ($('chkBox')) $('chkBox').textContent = 'The check did not run: ' + errMsg(e); if ($('sGo')) $('sGo').disabled = false; });
     $('sGo').onclick = function () {
-      act('crm_estsend', { allow_unpriced: !!($('sAllow') && $('sAllow').checked) }, function (r) { return r.lines + ' lines sent, our sum B$' + money(r.our_sum); }, true);
+      act('crm_estsend', { allow_unpriced: !!($('sAllow') && $('sAllow').checked), reason: $('sWhy') ? $('sWhy').value.trim() : '' }, function (r) { return r.lines + ' lines sent, our sum B$' + money(r.our_sum); }, true);
     };
   }
 

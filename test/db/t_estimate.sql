@@ -121,7 +121,7 @@ select pg_temp.err('select public.crm_est(''{"arza_no":"T970"}''::jsonb)', 'perm
 select pg_temp.as_user(2);
 
 -- send to the tendered BQ
-select public.crm_estsend('{"arza_no":"T970"}') as r \gset
+select public.crm_estsend('{"arza_no":"T970","reason":"rate only line"}') as r \gset
 select pg_temp.ok((:'r'::jsonb ->> 'lines')::int = 5 and (select count(*) from public.bq_items where arza_no = 'T970' and bq_set = 'Tendered') = 5
   and (select our_sum from public.tenders where arza_no = 'T970') = (public.crm_est('{"arza_no":"T970"}') ->> 'total')::numeric
   and (select rate from public.bq_items where arza_no = 'T970' and bq_set = 'Tendered' and item_id = 'B1.1.B') = 9, 'sent: 5 tendered BQ lines, tender sum = estimate total');
@@ -144,7 +144,7 @@ select pg_temp.as_user(2);
 -- unpriced lines block the send unless allowed
 select public.crm_estline(jsonb_build_object('arza_no', 'T970', 'id', pg_temp.lid('B2.1.A'), 'skind', ''));
 select pg_temp.err('select public.crm_estsend(''{"arza_no":"T970"}''::jsonb)', 'not priced', 'unpriced lines block the send');
-select pg_temp.ok((public.crm_estsend('{"arza_no":"T970","allow_unpriced":true}') ->> 'lines')::int = 5, 'send with unpriced lines when allowed');
+select pg_temp.ok((public.crm_estsend('{"arza_no":"T970","allow_unpriced":true,"reason":"rate only line"}') ->> 'lines')::int = 5, 'send with unpriced lines when allowed');
 -- the tender picker: tenders that can be estimated (and any with an estimate), with who is signed in
 select pg_temp.ok((select count(*) from jsonb_array_elements(public.crm_est() -> 'tenders') x where x ->> 'arza_no' = 'T970' and (x ->> 'est')::boolean) = 1
   and public.crm_est() -> 'me' ->> 'role' = 'qs' and not exists (select 1 from jsonb_array_elements(public.crm_est() -> 'tenders') x where x ->> 'status' = 'Won'),
