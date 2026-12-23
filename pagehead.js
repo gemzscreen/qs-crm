@@ -46,6 +46,7 @@
   }
   function avatar(m) { return m.avatar && /^data:image\//.test(m.avatar) ? '<span class="av pic"><img src="' + esc(m.avatar) + '" alt=""></span>' : '<span class="av">' + esc(initials(m)) + '</span>'; }
   function me(m) {
+    $('top').classList.toggle('out', !m); $('brandNm').textContent = m ? 'QS CRM' : 'ARZA SCHEDULE OF RATES (ASOR)';   // v5.19.1: the sign-in page carries the name of ASOR
     document.querySelectorAll('[data-in]').forEach(function (e) { e.hidden = !m; });
     if (!m) { closeAll(); return; }
     $('nav').innerHTML = navHtml(m);
@@ -146,5 +147,12 @@
     });
   }
   window.PageHead = { auth: auth, me: me, dispName: dispName, roleName: roleName };
+  /* v5.19.1: date and time in the footer, always Brunei time */
+  function clock() {
+    var d = new Date(), z = 'Asia/Brunei';
+    $('fclock').textContent = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: z }) + ' · ' +
+      d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: z }) + ' (Brunei)';
+  }
+  document.addEventListener('DOMContentLoaded', function () { clock(); setInterval(clock, 10000); });
   build(); themeButton(); version();
 })();
