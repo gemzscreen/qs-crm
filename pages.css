@@ -85,3 +85,6 @@ header.top{background:var(--bar);color:#fff;padding:0 18px;height:58px;display:f
   .tbl table.cmp:not(.lp) tr.open td:not(.c-t):not(.c-v)::before{display:block;content:attr(data-l);flex:0 0 108px;font-size:11.5px}
   .tbl table.cmp:not(.lp) tr.open td .s{display:block}
 }
+/* v5.19.0: Forgot password? on the sign-in card */
+.lgf{background:none;border:0;padding:6px 0;font:inherit;font-size:13.5px;color:var(--info);text-decoration:underline;cursor:pointer}
+.lgf:disabled{opacity:.5;cursor:default}

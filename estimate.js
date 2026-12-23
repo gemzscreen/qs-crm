@@ -720,6 +720,6 @@
   $('bqFile').onchange = fileChosen;
   window.addEventListener('hashchange', function () { closeDlg(); S.q = ''; S.bill = ''; S.view = ''; load(); });
   try {
-    client().auth.getSession().then(function (r) { if (r.data && r.data.session) load(); else showLogin(''); });
+    PageHead.auth(client).then(function (msg) { return client().auth.getSession().then(function (r) { if (r.data && r.data.session) load(); else showLogin(msg); }); });
   } catch (e) { showLogin(errMsg(e)); }
 })();

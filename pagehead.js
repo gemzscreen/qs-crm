@@ -2,6 +2,7 @@
  * QS CRM v5.12.0 — shared header of the own pages (pricing.html = Arza Schedule of Rates, estimate.html = Estimate Engine).
  * v5.12.0: the same top bar as QS CRM: every menu (by permission), the bell, the theme button and the account menu. The menus open
  * index.html#view=<page>; keep NAV in step with the menu in index.html.
+ * v5.19.0: PageHead.auth(client) adds Forgot password? to the sign-in card, Change password to the account menu and the reset-link dialog.
  * PageHead.me(me) after sign-in, PageHead.me(null) after sign-out. The version is read from the VERSION file of the site.
  */
 (function () {
@@ -62,7 +63,7 @@
       '<a class="ibtn" id="btnBell" href="index.html#view=bell" aria-label="Notifications" title="Notifications (opens in QS CRM)" data-in hidden>' + svg('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/>') + '</a>' +
       '<button class="ibtn" id="btnTheme" type="button"></button>' +
       '<div class="me" data-in hidden><button class="mebtn" id="hello" type="button" aria-haspopup="true" aria-expanded="false" title="My account"></button><div class="ddm right"><div class="mehead" id="meHead"></div>' +
-      '<a href="index.html#view=profile" id="lnkProf">My profile</a><a href="index.html#view=whatsnew" id="lnkVer">What’s new<code id="ver"></code></a><button id="btnOut" type="button">Sign out</button></div></div>');
+      '<a href="index.html#view=profile" id="lnkProf">My profile</a><button id="btnPw" type="button">Change password</button><a href="index.html#view=whatsnew" id="lnkVer">What’s new<code id="ver"></code></a><button id="btnOut" type="button">Sign out</button></div></div>');
     $('btnMenu').onclick = function (e) { e.stopPropagation(); closeAll(); menu(!$('top').classList.contains('mnav')); };
     $('top').addEventListener('click', function (e) {
       var b = e.target.closest('.ddb,.mebtn'); if (!b) return; e.stopPropagation();
@@ -93,6 +94,57 @@
     theme();
     if (window.matchMedia) { var mq = matchMedia('(prefers-color-scheme: dark)'); if (mq.addEventListener) mq.addEventListener('change', function () { if (mode() === 'auto') theme('auto'); }); }
   }
-  window.PageHead = { me: me, dispName: dispName, roleName: roleName };
+  /* v5.19.0: forgot / change password. Both ASOR pages have #lgForm, #lgEmail, #lgMsg (sign-in card), #dlg, #dlgBody (dialog) and #toast.
+     The reset link always comes back to pricing.html, because estimate.html reads its address hash as a tender number. */
+  var HASH = location.hash, RESET = /[#&]type=recovery(&|$)/.test(HASH) || HASH === '#newpw', BADLINK = /[#&]error_code=/.test(HASH);
+  function loginMsg(t, cls) { $('lgMsg').textContent = t; $('lgMsg').className = 'note' + (cls ? ' ' + cls : ''); }
+  function pwErr(e) {
+    var c = (e && e.code) || '', m = String((e && e.message) || e);
+    if (c === 'same_password') return 'That is already your password. Choose a different one.';
+    if (c === 'reauthentication_needed') return 'You signed in more than a day ago. Sign out, sign in again (or use Forgot password? there), then change it.';
+    if (c === 'over_email_send_rate_limit' || c === 'over_request_rate_limit') return 'Too many reset emails were asked for. Wait an hour, then try again.';
+    if (c === 'email_address_not_authorized') return 'The system cannot send email to this address yet. Ask the admin to help you with the password.';
+    return /fetch|network/i.test(m) ? 'Cannot reach the server. Check the internet connection, then try again.' : m;
+  }
+  function pwDialog(client, title) {
+    $('dlgBody').innerHTML = '<form id="pwForm"><h2>' + esc(title) + '</h2><p class="s">The same password is used for QS CRM and ASOR.</p>' +
+      '<label for="pwA">New password (at least 8 characters)</label><input id="pwA" type="password" autocomplete="new-password" minlength="8" required>' +
+      '<label for="pwB" style="margin-top:10px">Repeat new password</label><input id="pwB" type="password" autocomplete="new-password" required>' +
+      '<p><button class="btn pri" id="pwGo" type="submit">Save password</button></p><div id="pwMsg" class="note" role="alert"></div></form>';
+    $('dlg').hidden = false; document.body.classList.add('noscroll'); $('pwA').focus();
+    var say = function (t) { if ($('pwMsg')) { $('pwMsg').textContent = t; $('pwMsg').className = 'note' + (t ? ' bad' : ''); } };
+    $('pwForm').onsubmit = function (e) {
+      e.preventDefault(); var a = $('pwA').value;
+      if (a.length < 8) return say('Use at least 8 characters.');
+      if (a !== $('pwB').value) return say('The two passwords differ.');
+      say(''); $('pwGo').disabled = true;
+      client().auth.updateUser({ password: a }).then(function (r) {
+        if (r.error) throw r.error;
+        $('dlgX').click(); var t = $('toast'); t.textContent = 'Password changed'; t.className = 'toast show'; setTimeout(function () { t.className = 'toast'; }, 3500);
+      }).catch(function (x) { say(pwErr(x)); if ($('pwGo')) $('pwGo').disabled = false; });
+    };
+  }
+  function forgot(client) {
+    var em = $('lgEmail').value.trim();
+    if (!/^[^@\s]+@[^@\s]+$/.test(em)) { loginMsg('Type your email above first, then click Forgot password?', 'bad'); $('lgEmail').focus(); return; }
+    var b = $('lgForgot'); b.disabled = true; loginMsg('Sending…');
+    client().auth.resetPasswordForEmail(em, { redirectTo: new URL('pricing.html', location.href).href }).then(function (r) {
+      if (r.error) throw r.error; loginMsg('If ' + em + ' has an account, a reset link is on its way. Open it on this device. Check the spam folder too.', 'ok');
+    }).catch(function (x) { loginMsg(pwErr(x), 'bad'); }).then(function () { b.disabled = false; });
+  }
+  /* call once at the start; the page looks for a session after it and shows the sign-in card with the message it resolves to */
+  function auth(client) {
+    $('lgForm').insertAdjacentHTML('beforeend', '<p style="margin-bottom:0"><button class="lgf" id="lgForgot" type="button">Forgot password?</button></p>');
+    $('lgForgot').onclick = function () { forgot(client); };
+    $('btnPw').onclick = function () { closeAll(); pwDialog(client, 'Change password'); };
+    if (!RESET && !BADLINK) return Promise.resolve('');
+    return client().auth.getSession().then(function (r) {
+      history.replaceState(null, '', location.pathname + location.search);
+      if (!(r.data && r.data.session)) return 'This reset link has expired or was already used. Type your email and click Forgot password? for a new one.';
+      if (RESET) pwDialog(client, 'Set a new password');
+      return '';
+    });
+  }
+  window.PageHead = { auth: auth, me: me, dispName: dispName, roleName: roleName };
   build(); themeButton(); version();
 })();

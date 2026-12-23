@@ -1016,7 +1016,7 @@
     $('main').addEventListener('click', function (e) { var tr = e.target.closest && e.target.closest('tr[data-code]'); if (tr) openItem(tr.dataset.code); });
     document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[href="#"]'); if (a) e.preventDefault(); }, true);
     try {
-      client().auth.getSession().then(function (r) { if (r.data && r.data.session) load(); else showLogin(''); });
+      PageHead.auth(client).then(function (msg) { return client().auth.getSession().then(function (r) { if (r.data && r.data.session) load(); else showLogin(msg); }); });
     } catch (e) { showLogin(errMsg(e)); }
   });
 })();
