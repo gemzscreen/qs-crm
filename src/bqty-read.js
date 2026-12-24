@@ -212,7 +212,7 @@
     return { items: items, bills: bills, totals: T, unmatched: unmatched };
   }
 
-  var api = { readBQTY: readBQTY, match: match, compare: compare, refKind: refKind };
+  var api = { readBQTY: readBQTY, match: match, compare: compare, refKind: refKind, unitKey: unitKey };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.BQTY = api;
 })(this);

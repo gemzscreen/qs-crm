@@ -2,6 +2,14 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.27.0 — Dec 25, 2026
+
+- Takeoff file: As-built and the project Quantities tab read a CSV or Excel list from CostX, PlanSwift, Bluebeam or another program. The app guesses the columns, you check them, and it remembers them
+- Every takeoff name is put on a BQ item: by its reference, as in an earlier import, or typed by you. Similar items are only suggested. Names can be left out
+- Units are cleaned (m², sq m, ea), feet and yards become metres, and quantities that are not plain numbers are listed instead of guessed
+- The result is a measure set as before, so the comparison with the BQ, the reports and the valuations use it the same way. Use it on a tender to check the client’s quantities against your takeoff
+- On screens up to 1360 px wide the menu bar no longer runs past the edge for long names
+
 ## v5.26.0 — Dec 25, 2026
 
 - Reports has a Bid analysis tab: our rank and gap on every tender with a result or recorded bidders, win rate, average rank, and how far below the next price our winning bids were
