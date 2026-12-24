@@ -1,0 +1,26 @@
+// v5.25.0 — unit tests for src/tprep.js (tender preparation). Synthetic data. Run: node test/t_tprep.js
+const fs = require('fs'), path = require('path'), T = require('../src/tprep.js');
+let pass = 0, fail = 0; const eq = (a, b, n) => { const x = JSON.stringify(a), y = JSON.stringify(b); if (x === y) { pass++; } else { fail++; console.log('FAIL', n, '\n  got ', x, '\n  want', y); } };
+const all = v => Object.fromEntries(T.GO.map(g => [g[0], { v }])), S = o => T.suggest(Object.assign(all('ok'), o));
+eq([T.suggest({}).to, T.suggest({}).open], ['', 9], 'nothing answered: no suggestion'); eq(S({}).to, 'Go', 'all OK'); eq(S({ cash: { v: 'na' } }).to, 'Go', 'does not apply is no obstacle');
+eq([S({ site: { v: 'concern' } }).to, S({ site: { v: 'concern' } }).concerns], ['Go with conditions', ['Site and programme']], 'a concern'); eq(S({ site: { v: 'no' } }).to, 'Go with conditions', 'one No outside the musts'); eq(S({ site: { v: 'no' }, cash: { v: 'no' } }).to, 'No-go', 'two No');
+eq(T.suggest({ licence: { v: 'no' } }).to, 'No-go', 'a No on a must is enough, whatever is still open'); eq(T.suggest({ site: { v: 'concern' } }).to, '', 'still open: wait');
+eq(T.progress({}), { done: 0, na: 0, of: 15, open: 15 }, 'checklist empty'); eq(T.progress({ rates: { s: 'done' }, bond: { s: 'na' }, spec: { s: '' } }), { done: 1, na: 1, of: 14, open: 13 }, 'done and left out');
+eq(T.facts({ tender: {}, bq: { lines: 0 } }).map(x => x.ok), [false, false], 'no sum, no BQ'); eq(T.facts({ tender: { our_sum: '100.00' }, bq: { lines: 3, sum: 100, blank: 0 } }).map(x => x.ok), [true, true, true], 'all agree');
+eq(T.facts({ tender: { our_sum: 100 }, bq: { lines: 3, sum: 1350.5, blank: 1 } }).map(x => x.text).slice(1), ['1 BQ line has a quantity but no price', 'The BQ and the tender sum differ by B$ 1,250.50'], 'differences in words');
+eq(T.record({ won: 1, decided: 3, gap: 0.0824 }), '1 win in 3 decided tenders; on lost bids we were 8.2% above the winner on average', 'record'); eq(T.record({ won: 0, decided: 0 }), 'no decided tender yet', 'no record'); eq(T.record({ won: 2, decided: 2, gap: null }), '2 wins in 2 decided tenders', 'never lost');
+const today = '2026-12-10', R = [
+  { arza_no: 'T1', title: 'One', closing: '2026-12-24 14:00', site_visit: '2026-12-11', clarif: '2026-12-13', open: 15, next_action: '' }, { arza_no: 'T2', title: 'Two', closing: '2026-12-12 09:00', decision: 'Go', open: 3, next_action: 'Call the supplier', next_date: '2026-12-08' },
+  { arza_no: 'T3', title: 'Three', closing: '2027-01-30 09:00', open: 15 }, { arza_no: 'T4', title: 'Four', closing: '2026-12-20', decision: 'No-go', open: 15, site_visit: '2026-12-10' }, { arza_no: 'T5', title: 'Five', closing: '2026-12-09', open: 15 }];
+eq(T.dates(R, today, 14).map(x => [x.no, x.kind, x.days, x.time]), [['T2', 'next', -2, ''], ['T4', 'visit', 0, ''], ['T1', 'visit', 1, ''], ['T2', 'closing', 2, '09:00'], ['T1', 'clarif', 3, ''], ['T4', 'closing', 10, ''], ['T1', 'closing', 14, '14:00']], 'dates in order; a late next action stays, a past closing does not');
+eq(T.alerts(R, today).map(a => [a.no, a.warn, a.text]), [['T1', true, 'T1: site visit tomorrow'], ['T1', false, 'T1: last day for queries is in 3 days'], ['T1', false, 'T1: no Go/No-Go decision, closes in 14 days'],
+  ['T2', true, 'T2: 3 checklist items are open, closes in 2 days'], ['T2', true, 'T2: Call the supplier was due 2 days ago'], ['T4', false, 'T4: decided No-go, but the tender is still open']], 'reminders');
+eq(T.alerts([{ arza_no: 'T9', closing: '2026-12-12', decision: 'Go', open: 0 }], today), [], 'everything done: quiet'); eq(T.alerts(null, today), [], 'no rows');
+const I = T.ics({ arza_no: 'T1', title: 'Works, phase 1; ' + 'long name '.repeat(9), closing: '2026-12-24 14:00', site_visit: '2026-12-31', submit_how: 'Tender box', next_action: '', next_date: '2026-12-11' }, Date.parse('2026-12-10T00:00:00Z')), L = I.split('\r\n');
+eq([L.filter(x => x === 'BEGIN:VEVENT').length, L.filter(x => x === 'BEGIN:VALARM').length], [2, 4], 'calendar: two dates, 4 alarms'); eq(L.includes('DTSTART:20261224T060000Z'), true, '2 pm Brunei = 06:00 UTC'); eq(L.includes('DTSTART;VALUE=DATE:20261231') && L.includes('DTEND;VALUE=DATE:20270101'), true, 'all-day date over the year end');
+eq(I.includes('Works\\, phase 1\\;'), true, 'commas and semicolons escaped'); eq(L.every(x => Buffer.byteLength(x) <= 75), true, 'lines folded at 75 bytes'); eq(T.ics({ arza_no: 'T1' }, 0), '', 'no dates: no file');
+const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'schema.sql'), 'utf8'), keys = re => re.exec(sql)[1].match(/'(\w+)'/g).map(x => x.slice(1, -1));
+eq(keys(/crm_tnopen[\s\S]*?unnest\(array\[([^\]]+)\]/), T.SUB.map(x => x[0]), 'checklist keys are the same in the database'); eq(keys(/if k not in \(([^)]+)\) then raise exception 'Unknown question/), T.GO.map(x => x[0]), 'question keys are the same in the database');
+const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'), src = fs.readFileSync(path.join(__dirname, '..', 'src', 'tprep.js'), 'utf8').trim();
+eq(html.indexOf('<script>\n' + src + '\n</script>') >= 0, true, 'index.html embeds src/tprep.js unchanged');
+console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
