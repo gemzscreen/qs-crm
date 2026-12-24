@@ -6062,7 +6062,7 @@ $$;
 create or replace function public.crm_fmclaim_tot(p_id bigint) returns jsonb language sql stable security definer set search_path = public as $$
   with c as (select * from fm_claims where id = p_id),
   t as (select coalesce(ft.lad_pct, 15) pct, coalesce(ft.lad_from, 'month') lf from c left join fm_terms ft on ft.arza_no = c.arza_no),
-  ln as (select i.bill, (crm_fmline(i, l)).* from c join fm_claim_lines l on l.claim_id = c.id join fm_items i on i.id = l.item_id),
+  ln as (select i.bill, v.* from c join fm_claim_lines l on l.claim_id = c.id join fm_items i on i.id = l.item_id cross join lateral crm_fmline(i, l) v),   -- v5.22.0: once per line, not three times
   ld as (select coalesce(i.bill, 'C7') bill, (crm_fmlad(d, c.period, t.pct, coalesce(d.ccm_rate, i.rate), t.lf)).amount
            from c cross join t join fm_lads d on d.claim_id = c.id left join fm_items i on i.id = d.item_id),
   b as (select bill, sum(work_rate) wr, sum(work_rate) - sum(claim) ded, sum(claim) gross from ln group by bill),
@@ -6696,7 +6696,16 @@ language sql stable security definer set search_path = public as $$
     case i.basis when 'Monthly' then case when i.rate > 0 then round(v.claim / i.rate, 4) else 0 end
       when 'Instalment' then case when l.vacant then 0 else coalesce(l.qty, 1) end else case when l.vacant then 0 else coalesce(l.qty, 0) end end,
     v.claim, v.work_rate - v.claim, l.req, l.act, l.vacant, false
-  from fm_claims k join fm_claim_lines l on l.claim_id = k.id join fm_items i on i.id = l.item_id cross join lateral crm_fmline(i, l) v
+  from fm_claims k join fm_claim_lines l on l.claim_id = k.id join fm_items i on i.id = l.item_id
+    -- the same rules as crm_fmline, written out for whole contracts (test/db/t_fm_5year.sql compares the two); instalments depend on other claims and go through crm_fmline
+    cross join (select coalesce((select t.round_bills from fm_terms t where t.arza_no = p_no), '{C1}') rb) t
+    cross join lateral (
+      select case when i.basis = 'Monthly' then i.rate when l.vacant then 0 when l.amt is not null then l.amt when i.basis = 'Lump sum' then round(i.amount * coalesce(l.qty, 0), 2) else round(i.rate * coalesce(l.qty, 0), 2) end work_rate,
+        case when l.vacant then 0 when l.amt is not null then l.amt
+          when i.basis = 'Monthly' then round(i.rate * case when l.req is null then 1 when l.req <= 0 then 0 when i.bill = any (t.rb) then round(least(greatest(coalesce(l.act, l.req), 0) / l.req, 1), 4)
+            else least(greatest(coalesce(l.act, l.req), 0) / l.req, 1) end, 2)
+          when i.basis = 'Lump sum' then round(i.amount * coalesce(l.qty, 0), 2) else round(i.rate * coalesce(l.qty, 0), 2) end claim where i.basis <> 'Instalment'
+      union all select x.work_rate, x.claim from crm_fmline(i, l) x where i.basis = 'Instalment') v
   where k.arza_no = p_no and not k.history and l.inc and (p_items is null or l.item_id = any (p_items)) and (p_from is null or l.period >= p_from) and (p_to is null or l.period <= p_to)
   union all
   select k.id, k.claim_no, k.status, i.id, h.period, case when i.basis = 'Instalment' then 1 else crm_fmhistq(i, h.amt) end, h.amt, case when i.basis = 'Monthly' then i.rate - h.amt else 0 end, null, null, false, true
@@ -6934,9 +6943,10 @@ begin
     'cells', coalesce((select jsonb_agg(jsonb_build_array(g.item_id, to_char(g.period, 'YYYY-MM'), g.amt, g.claim_no) order by g.claim_no) from crm_fmitemlog(v_no) g), '[]'),
     'out', coalesce((select jsonb_agg(jsonb_build_array(i.id, crm_fd(o.from_on), crm_fd(o.to_on))) from fm_out o join fm_items i on i.arza_no = v_no and crm_fmoutmatch(i, o) where o.arza_no = v_no), '[]'),
     'claims', coalesce((select jsonb_agg(jsonb_build_object('id', k.id, 'claim_no', k.claim_no, 'period', to_char(k.period, 'YYYY-MM'), 'status', k.status, 'history', k.history, 'bills', k.bills_text,
-        'gross', (z.t ->> 'gross')::numeric, 'lad', coalesce(k.lad_agreed, (z.t ->> 'lad')::numeric), 'certified', k.certified, 'items', case when k.history then (select sum(h.amt) from fm_hist_lines h where h.claim_id = k.id) else (z.t ->> 'gross')::numeric end,
+        'gross', case when k.history then coalesce(k.h_gross, 0) else coalesce(z.g, 0) end, 'lad', z.lad, 'certified', k.certified, 'items', case when k.history then (select sum(h.amt) from fm_hist_lines h where h.claim_id = k.id) else coalesce(z.g, 0) end,
         'retention', pay.retention, 'pay', pay.status) order by k.claim_no)
-      from fm_claims k cross join lateral (select crm_fmclaim_tot(k.id) t offset 0) z left join claims pay on pay.id = k.claim_id where k.arza_no = v_no), '[]'),
+      from fm_claims k left join (select g.claim_id, sum(g.amt) g from crm_fmitemlog(v_no) g where not g.hist group by 1) y on y.claim_id = k.id
+        cross join lateral (select y.g, coalesce(k.lad_agreed, case when k.history then k.h_lad when exists (select 1 from fm_lads d where d.claim_id = k.id) then (crm_fmclaim_tot(k.id) ->> 'lad')::numeric end, 0) lad offset 0) z left join claims pay on pay.id = k.claim_id where k.arza_no = v_no), '[]'),
     'wo', coalesce((select jsonb_agg(jsonb_build_object('claim_no', k.claim_no, 'period', to_char(k.period, 'YYYY-MM'), 'status', k.status, 'gross', k.gross, 'retention', k.retention) order by k.period, k.claim_no) from claims k where k.arza_no = v_no and coalesce(k.source, '') <> 'fm'), '[]'),
     'can', jsonb_build_object('write', crm_project_ok(v_no, 'write') and crm_can(me.role, 'project', 'claim')));
 end $$;

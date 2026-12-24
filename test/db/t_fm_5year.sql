@@ -79,3 +79,16 @@ select pg_temp.err(format('select public.crm_fm5(%L)', jsonb_build_object('arza_
 select pg_temp.as_user(2);
 select pg_temp.ok((public.crm_fmhist(jsonb_build_object('arza_no', :'fy', 'clear', true)) ->> 'cleared')::int = 6 and (select sum(h_gross) from public.fm_claims where arza_no = :'fy') = 620, 'cleared; the claims and their totals stay');
 select pg_temp.ok((select count(*) from public.activity_log where arza_no = :'fy' and detail ~ 'FM past claims') >= 3, 'every load and clear is in the history');
+-- the item log writes the rules of crm_fmline out: every mix of basis, vacant, typed amount, days required and done, and quantity gives the same amounts
+select public.crm_fmclaimsave(jsonb_build_object('arza_no', :'fy', 'claim_no', '4', 'period', '2025-03', 'bills', '["A1"]'::jsonb)) ->> 'id' as k4 \gset
+delete from public.fm_claim_lines where claim_id = :'k4'::bigint;
+update public.fm_items set basis = 'Instalment' where id = :b;
+insert into public.fm_items (arza_no, seq, bill, page, letter, ref, description, unit, rate, qty, amount, basis) select :'fy', 90, 'C1', 'C1/9', 'A', 'C1/9 A', 'Training', 'LS', 0, 1, 333.33, 'Lump sum';
+insert into public.fm_claim_lines (claim_id, item_id, period, inc, vacant, req, act, qty, amt)
+  select :'k4'::bigint, i.id, ('2025-03-01'::date + make_interval(months => (row_number() over (partition by i.id))::int))::date, true, vac, d.r, d.a, q, am
+  from public.fm_items i cross join (values (false), (true)) v(vac) cross join (values (null::numeric, null::numeric), (30, 29), (31, 40), (0, 0), (28, null)) d(r, a) cross join (values (null::numeric), (0.333), (2)) x(q) cross join (values (null::numeric), (12.34)) y(am)
+  where i.arza_no = :'fy';
+select count(*) as n, count(*) filter (where g.amt is distinct from v.claim or g.ded is distinct from v.work_rate - v.claim) as bad, count(distinct i.basis) as bases
+  from public.crm_fmitemlog(:'fy') g join public.fm_items i on i.id = g.item_id join public.fm_claim_lines l on l.claim_id = g.claim_id and l.item_id = g.item_id and l.period = g.period cross join lateral public.crm_fmline(i, l) v where not g.hist \gset
+select pg_temp.ok(:n = 300 and :bases = 4 and :bad = 0, 'item log = claim lines on ' || :n || ' mixed lines of all 4 bases');
+select pg_temp.ok((select (x ->> 'gross')::numeric from jsonb_array_elements(public.crm_fm5(jsonb_build_object('arza_no', :'fy')) -> 'claims') x where x ->> 'claim_no' = '4') = (public.crm_fmclaim_tot(:'k4'::bigint) ->> 'gross')::numeric, 'and the total of the claim is the one on the claim');
