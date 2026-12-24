@@ -6681,7 +6681,7 @@ create table if not exists public.fm_out (
   check (to_on is null or to_on >= from_on)
 );
 create index if not exists fm_out_no on public.fm_out (arza_no);
-/* does a BQ item belong to a place? commas = or, + = and: "block d + ground, unit padang" */
+/* does a BQ item belong to a place? commas = or, + = and: "annex + ground, store" */
 create or replace function public.crm_fmoutmatch(i public.fm_items, o public.fm_out) returns boolean language sql immutable as $$
   select (o.bills is null or i.bill = any (o.bills)) and exists (
     select 1 from unnest(string_to_array(lower(o.match), ',')) a where btrim(a) <> '' and not exists (

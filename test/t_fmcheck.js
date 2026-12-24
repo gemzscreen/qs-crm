@@ -6,8 +6,8 @@ const eq = (a, b, m) => { if (JSON.stringify(a) === JSON.stringify(b)) pass++; e
 const has = (L, code, sev, re, m) => { const x = L.filter(f => f.code === code && f.sev === sev && re.test(f.where + ' | ' + f.what)); if (x.length) pass++; else { fail++; console.log('FAIL', m, '\n  got ', JSON.stringify(L, null, 1)); } };
 
 // amounts in words
-eq(F.words('SIX THOUSAND THREE HUNDRED THIRTY-ONE DOLLARS AND THIRTY-FOUR CENTS ONLY'), 6331.34, 'words: dollars and cents');
-eq(F.words('BRUNEI DOLLARS TWENTY-FIVE THOUSAND TWENTY-SIX ONLY'), 25026, 'words: BRUNEI DOLLARS first, no cents');
+eq(F.words('NINE THOUSAND FOUR HUNDRED EIGHTY-TWO DOLLARS AND SEVENTEEN CENTS ONLY'), 9482.17, 'words: dollars and cents');
+eq(F.words('BRUNEI DOLLARS SEVENTY-THREE THOUSAND NINETEEN ONLY'), 73019, 'words: BRUNEI DOLLARS first, no cents');
 eq(F.words('BRUNEI DOLLARS ONE HUNDRED AND FIVE THOUSAND TWO HUNDRED AND TEN AND CENTS FIVE ONLY'), 105210.05, 'words: hundred and five thousand, cents last');
 eq(F.words('FOUR THOUSAND AND 34/100'), 4000.34, 'words: 34/100');
 eq(F.words('ONE MILLION TWO HUNDRED THOUSAND DOLLARS'), 1200000, 'words: million');
@@ -40,7 +40,7 @@ eq([b0.cover.claim_no, b0.cover.total, b0.cover.amount, b0.summary.total.gross, 
 eq(run(), [], 'a correct workbook: nothing found');
 eq(run(null, {}), [], 'a correct workbook on its own (no claim in the CRM): nothing found');
 
-has(run(k => { k.cover.rows[9][4] = 'FIVE THOUSAND EIGHT HUNDRED SIXTY-SIX DOLLARS ONLY'; }), 'wbwords', 'error', /words read B\$5,866.00, and the total is B\$880.00/, 'words of another claim');
+has(run(k => { k.cover.rows[9][4] = 'THREE THOUSAND FIVE HUNDRED TWELVE DOLLARS ONLY'; }), 'wbwords', 'error', /words read B\$3,512.00, and the total is B\$880.00/, 'words of another claim');
 has(run(k => { k.cover.rows[8][5] = 780; }), 'wbcover', 'error', /Total amount this claim" is B\$780.00/, 'amount this claim differs');
 has(run(k => { k.cover.rows[3][6] = 700; }), 'wbcover', 'error', /bills add up to B\$820.00/, 'cover bills do not add up');
 has(run(k => { k.summary.rows[6][4] = 640; k.summary.rows[6][6] = 640; }), 'wbsum', 'error', /totals B\$640.00.*cover asks B\$880.00/, 'cover and Summary of Claim differ');
