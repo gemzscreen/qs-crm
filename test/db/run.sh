@@ -48,6 +48,8 @@ psql -q -v ON_ERROR_STOP=1 -d $DB -f test/db/t_fm_5year.sql 2>&1 >/dev/null | se
 echo "test/db/t_fm_5year.sql: $(grep -c "^select pg_temp\.\(ok\|err\)" test/db/t_fm_5year.sql) checks passed"
 psql -q -v ON_ERROR_STOP=1 -d $DB -f test/db/t_fm_budget.sql 2>&1 >/dev/null | sed "s/^psql:[^ ]* NOTICE:  //"
 echo "test/db/t_fm_budget.sql: $(grep -c "^select pg_temp\.\(ok\|err\)" test/db/t_fm_budget.sql) checks passed"
+psql -q -v ON_ERROR_STOP=1 -d $DB -f test/db/t_pjdash.sql 2>&1 >/dev/null | sed "s/^psql:[^ ]* NOTICE:  //"
+echo "test/db/t_pjdash.sql: $(grep -c "^select pg_temp\.\(ok\|err\)" test/db/t_pjdash.sql) checks passed"
 psql -q -v ON_ERROR_STOP=1 -d $DB -f test/db/t_occm_price.sql 2>&1 >/dev/null | sed "s/^psql:[^ ]* NOTICE:  //"
 echo "test/db/t_occm_price.sql: $(grep -c "^select pg_temp\.\(ok\|err\)" test/db/t_occm_price.sql) checks passed"
 psql -q -v ON_ERROR_STOP=1 -d $DB -f test/db/t_jira.sql 2>&1 >/dev/null | sed "s/^psql:[^ ]* NOTICE:  //"

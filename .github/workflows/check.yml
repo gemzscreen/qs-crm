@@ -49,6 +49,8 @@ jobs:
         run: node test/t_fm5.js
       - name: FM budget tests
         run: node test/t_fmbud.js
+      - name: Unit tests (projects dashboard)
+        run: node test/t_pjdash.js
       - name: Price capture sheet reader (src/capture-read.js)
         run: node test/t_capture.js
       - name: BM Translator AI function (supabase/functions/bm-translate, no network)

@@ -143,10 +143,25 @@
     return { checks: checks, rate: ratio(ok, of) };
   }
 
+  /* v5.24.0: money received = the payments recorded on valuations and claims, plus the value-log collections,
+     except one whose project has a payment recorded within 31 days of it (the same money) */
+  function received(D, E, w) {
+    var P = D.payments || [], same = function (x) { return P.some(function (y) { return y.arza_no === x.arza_no && Math.abs(Date.parse(d10(y.date)) - Date.parse(d10(x.entry_date))) <= 31 * 864e5; }); };
+    var paid = sum(P.filter(function (x) { return inWin(x.date, w); }), function (x) { return num(x.amount); });
+    var log = sum(E.filter(function (x) { return x.kind === 'Claim/collection received' && !(x.arza_no && same(x)); }), function (x) { return num(x.amount_bnd); });
+    return { paid: paid, log: log, total: paid + log };
+  }
+  /* v5.24.0: KPI 5 on live projects with a cost budget: budget earned against actual cost, as it stands today */
+  function costPart(L) {
+    var rows = (L || []).map(function (c) { var e = num(c.earned) || 0, a = num(c.actual) || 0; return { arza_no: c.arza_no, title: c.title, budget: num(c.budget) || 0, earned: e, actual: a, variance: e - a, cpi: e > 0 && a > 0 ? e / a : null }; });
+    var cmp = rows.filter(function (x) { return x.cpi != null; }), e = sum(cmp, function (x) { return x.earned; }), a = sum(cmp, function (x) { return x.actual; });
+    return { rows: rows, n: rows.length, compared: cmp.length, earned: e, actual: a, cpi: ratio(e, a), within10: cmp.filter(function (x) { return Math.abs(x.actual / x.earned - 1) <= 0.1 + 1e-9; }).length };
+  }
+
   function part(D, R, w, P) {
-    var t = tenderPart(D.tenders || [], w), r = rfqPart(R || [], w, P), db = dbPart(D, w), v = valuePart(D.values, w), c = compliance(t, r, v);
-    return { win: w, tenders: t, rfq: r, db: db, value: v, compliance: c,
-      totals: { contractWon: t.wonContract, savings: r.savingMedian + v.ve + v.costSaving, collections: v.collections, hours: v.hours, onTimeRate: t.onTimeRate, winRate: t.winRate } };
+    var t = tenderPart(D.tenders || [], w), r = rfqPart(R || [], w, P), db = dbPart(D, w), v = valuePart(D.values, w), c = compliance(t, r, v), rc = received(D, v.entries, w);
+    return { win: w, tenders: t, rfq: r, db: db, value: v, compliance: c, received: rc,
+      totals: { contractWon: t.wonContract, savings: r.savingMedian + v.ve + v.costSaving, collections: rc.total, hours: v.hours, onTimeRate: t.onTimeRate, winRate: t.winRate } };
   }
 
   // the report: data = crm_perf, rfqs = crm_rfqs().rfqs, opts {month 'YYYY-MM', start, procure}
@@ -159,7 +174,7 @@
       var ym = addMonths(month, -i), x = tenderPart(data.tenders || [], { from: ym + '-01', to: monthEnd(ym) }), y = rfqPart(rfqs || [], { from: ym + '-01', to: monthEnd(ym) }, null);
       trend.push({ month: ym, submitted: x.submitted, won: x.won, decided: x.decided, winRate: x.winRate, onTimeRate: x.onTimeRate, gapLostAvg: x.gapLostAvg, wonContract: x.wonContract, rfqSaving: y.savingMedian });
     }
-    return { month: month, label: W.month.label, start: start, kpis: KPIS, m: part(data, rfqs, W.month, P), c: part(data, rfqs, W.cum, P), trend: trend };
+    return { month: month, label: W.month.label, start: start, kpis: KPIS, costs: costPart(data.costs), m: part(data, rfqs, W.month, P), c: part(data, rfqs, W.cum, P), trend: trend };
   }
 
   // savings of an awarded RFQ, from the scored comparison (Procure.scoreQuotes) and the masterlist budget check
@@ -173,7 +188,7 @@
       ml_budget_bnd: ml.length ? sum(ml, function (l) { return l.budget; }).toFixed(2) : '', ml_quoted_bnd: ml.length ? sum(ml, function (l) { return l.quoted; }).toFixed(2) : '', ml_lines: ml.length || '' };
   }
 
-  var api = { KPIS: KPIS, VALUE_KINDS: VALUE_KINDS, report: report, part: part, tenderPart: tenderPart, rfqPart: rfqPart, dbPart: dbPart, valuePart: valuePart, compliance: compliance,
+  var api = { KPIS: KPIS, VALUE_KINDS: VALUE_KINDS, report: report, part: part, tenderPart: tenderPart, rfqPart: rfqPart, dbPart: dbPart, valuePart: valuePart, compliance: compliance, received: received, costPart: costPart,
     rfqSavings: rfqSavings, months: months, windows: windows, monthEnd: monthEnd, addMonths: addMonths, monthName: monthName, median: median, gap: gap };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Perf = api;

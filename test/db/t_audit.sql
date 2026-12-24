@@ -61,7 +61,7 @@ select pg_temp.err('select public.crm_esthints(''{"arza_no":"T971","n":4}''::jso
 -- the bell in one call: the same answers as the separate calls, by role
 select pg_temp.as_user(2);
 select pg_temp.ok(public.crm_bell('{}') = jsonb_build_object('tc', public.crm_tcalerts('{}'), 'prog', public.crm_progalerts('{}'), 'mp', public.crm_mpalerts('{}'), 'po', public.crm_poalerts('{}'),
-  'val', public.crm_valalerts('{}'), 'cost', public.crm_costalerts('{}'), 'fm', public.crm_fmalerts('{}'), 'pr', public.crm_pralerts('{}'), 'failed', '[]'::jsonb), 'QS: one call = the eight calls');
+  'val', public.crm_valalerts('{}'), 'cost', public.crm_costalerts('{}'), 'fm', public.crm_fmalerts('{}'), 'pj', public.crm_pjalerts('{}'), 'pr', public.crm_pralerts('{}'), 'failed', '[]'::jsonb), 'QS: one call = the nine calls');
 select pg_temp.as_user(3);
 select pg_temp.ok(not (public.crm_bell('{}') ? 'pr') and public.crm_bell('{}') ? 'tc', 'Management: no library alerts, project alerts yes');
 select pg_temp.as_user(7);
