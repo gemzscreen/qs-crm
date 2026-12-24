@@ -6936,7 +6936,7 @@ begin
     'claims', coalesce((select jsonb_agg(jsonb_build_object('id', k.id, 'claim_no', k.claim_no, 'period', to_char(k.period, 'YYYY-MM'), 'status', k.status, 'history', k.history, 'bills', k.bills_text,
         'gross', (z.t ->> 'gross')::numeric, 'lad', coalesce(k.lad_agreed, (z.t ->> 'lad')::numeric), 'certified', k.certified, 'items', case when k.history then (select sum(h.amt) from fm_hist_lines h where h.claim_id = k.id) else (z.t ->> 'gross')::numeric end,
         'retention', pay.retention, 'pay', pay.status) order by k.claim_no)
-      from fm_claims k cross join lateral (select crm_fmclaim_tot(k.id) t) z left join claims pay on pay.id = k.claim_id where k.arza_no = v_no), '[]'),
+      from fm_claims k cross join lateral (select crm_fmclaim_tot(k.id) t offset 0) z left join claims pay on pay.id = k.claim_id where k.arza_no = v_no), '[]'),
     'wo', coalesce((select jsonb_agg(jsonb_build_object('claim_no', k.claim_no, 'period', to_char(k.period, 'YYYY-MM'), 'status', k.status, 'gross', k.gross, 'retention', k.retention) order by k.period, k.claim_no) from claims k where k.arza_no = v_no and coalesce(k.source, '') <> 'fm'), '[]'),
     'can', jsonb_build_object('write', crm_project_ok(v_no, 'write') and crm_can(me.role, 'project', 'claim')));
 end $$;
