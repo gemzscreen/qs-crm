@@ -129,7 +129,7 @@ select pg_temp.err('select public.crm_prack(''{"all":true}''::jsonb)', 'Read-onl
 
 -- adopting a price recalculates; > 15% is flagged
 select pg_temp.as_user(2);
-select public.crm_pradopt('{"code":"M10","price":20,"conf":"A","source":"test quote"}') as a \gset
+select public.crm_pradopt('{"code":"M10","price":20,"conf":"A","source":"test quote","note":"test"}') as a \gset
 select pg_temp.ok(pg_temp.rate('SUB-PG') = 6.98 and pg_temp.rate('WL-001') = 34.94, 'primer 10 -> 20: SUB-PG 5.88 -> 6.98, WL-001 32.17 -> 34.94');
 select pg_temp.ok((:'a'::jsonb -> 'calc' ->> 'moved')::int = 1 and (select moved_from from pricing.bu where code = 'SUB-PG') = 5.88
   and (select moved_from from pricing.bu where code = 'WL-001') is null, 'SUB-PG +18.7% flagged (from 5.88), WL-001 +8.6% not');

@@ -2,6 +2,17 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.20.0 — 23 Dec 2026
+
+- Estimate Engine: a BQ unit written m² or m³ was read as metres, so the right rate was refused and a rate per metre could be accepted. Fixed; lots, ton and lin.m are read too.
+- Estimate Engine: Send to tendered BQ now asks for a written reason when prelims are in no rate, the price is below our cost, a build-up has an error, or a priced line has no quantity. The reason is kept in the log.
+- ASOR: a rejected, superseded, non-compliant, ex-works or package quote can no longer become a price. An expired one needs a note. A price from a quote takes the date of the quote.
+- ASOR: Conf. A now needs 3 different suppliers, and several quotes from one supplier count once. A grade the quotes do not support needs a note.
+- ASOR: a quote in a foreign currency must have its exchange rate (S$ is 1 to 1).
+- ASOR › Build-ups: the SSOR difference and its flag follow today’s rate. A build-up that uses another one with an error now shows it, and counts with the confidence of its parts.
+- ASOR: the price list and the dashboard box load faster.
+- Database: run by the Database workflow after the merge. No Code.gs change.
+
 ## v5.19.1 — 23 Dec 2026
 
 - ASOR and Estimate Engine: the sign-in page now says ARZA SCHEDULE OF RATES (ASOR) instead of QS CRM.

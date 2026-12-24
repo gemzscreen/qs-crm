@@ -168,13 +168,13 @@
     var b = r.best, valid = quotes.filter(function (q) { return q.valid; });
     return '<div class="card2"><h3>Adopt a price</h3><div class="grid">' +
       '<div><label for="adQuote">From a quote</label><select id="adQuote"><option value="">— not from a quote —</option>' +
-        quotes.filter(function (q) { return q.status !== 'Rejected'; }).map(function (q) { return '<option value="' + esc(q.id) + '"' + (b && b.quote_id === q.id ? ' selected' : '') + '>' + esc(q.id + ' ' + q.supplier + ' B$' + money(q.price) + (q.valid ? '' : ' (' + (q.why || 'not valid') + ')')) + '</option>'; }).join('') + '</select></div>' +
+        quotes.filter(function (q) { return q.valid || q.why === 'expired'; }).map(function (q) { return '<option value="' + esc(q.id) + '"' + (b && b.quote_id === q.id ? ' selected' : '') + '>' + esc(q.id + ' ' + q.supplier + ' B$' + money(q.price) + (q.valid ? '' : ' (' + (q.why || 'not valid') + ')')) + '</option>'; }).join('') + '</select></div>' +
       '<div><label for="adPrice">Price B$ / ' + esc(r.unit) + '</label><input id="adPrice" class="p" inputmode="decimal" value="' + esc(b ? b.price : (r.price == null ? '' : r.price)) + '"></div>' +
       '<div><label for="adConf">Confidence</label><select id="adConf">' + ['A', 'B', 'C'].map(function (c) { return '<option' + ((b ? b.conf : 'C') === c ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select></div>' +
       '<div><label for="adDate">Price date</label><input id="adDate" type="date" max="' + today() + '" value="' + esc(today()) + '"></div>' +
       '<div class="full"><label for="adSrc">Source (quote, invoice, site cost or build-up)</label><input id="adSrc" value="' + esc(b ? b.quote_id + ' ' + b.supplier : '') + '"></div>' +
-      '<div class="full"><label for="adNote">Note</label><input id="adNote" placeholder="e.g. median of 3 quotes, delivered to site"></div></div>' +
-      '<p class="s">' + valid.length + ' valid quote(s). Rule: 3+ quotes median (A), 2 the higher (B, ask a third), 1 that quote (B), none = build-up or indexed invoice (C).</p>' +
+      '<div class="full"><label for="adNote">Note</label><input id="adNote" placeholder="needed for an expired quote, or a grade the quotes do not support"></div></div>' +
+      '<p class="s">' + valid.length + ' valid quote(s). Rule: 3+ suppliers median (A), 2 the higher (B, ask a third), 1 that quote (B), no quote (C). A price from a quote takes the date of the quote.</p>' +
       '<button class="btn pri" id="adBtn">Adopt price</button></div>';
   }
   function adopt(code) {
@@ -376,7 +376,7 @@
     dialog('<h2>' + (isNew ? 'New quote' : 'Quote ' + esc(q.id)) + '</h2><div class="grid">' +
       '<div class="full"><label for="qfSup">Supplier</label><select id="qfSup"><option value="">— pick —</option>' + sups.map(function (s) { return '<option value="' + esc(s.id) + '"' + (s.id === q.supplier_id ? ' selected' : '') + '>' + esc(s.id + ' ' + s.name) + '</option>'; }).join('') + '</select></div>' +
       f('qfCode', 'Resource code', q.code) + f('qfItem', 'Item (as written)', q.item, ' class="full"') + f('qfUnit', 'Unit', q.unit) +
-      f('qfCur', 'Currency', q.currency || 'BND') + f('qfPq', 'Unit price (quoted)', q.price_quoted) + f('qfFx', 'FX to B$', q.fx || 1) + f('qfPr', 'Unit price B$ (blank = quoted x FX)', isNew ? '' : q.price) +
+      f('qfCur', 'Currency', q.currency || 'BND') + f('qfPq', 'Unit price (quoted)', q.price_quoted) + f('qfFx', 'FX to B$ (needed unless B$ or S$)', isNew ? '' : q.fx || 1) + f('qfPr', 'Unit price B$ (blank = quoted x FX)', isNew ? '' : q.price) +
       '<div><label for="qfDate">Quote date</label><input id="qfDate" type="date" value="' + esc(q.quote_date || today()) + '"></div>' +
       '<div><label for="qfVal">Valid until</label><input id="qfVal" type="date" value="' + esc(q.valid_until || '') + '"></div>' +
       '<div><label for="qfSt">Status</label><select id="qfSt">' + ['Logged', 'Adopted', 'Rejected', 'Superseded'].map(function (s) { return '<option' + ((q.status || 'Logged') === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></div>' +
@@ -547,7 +547,7 @@
         (b.moved_from != null ? '<div class="note w">Rate moved ' + esc(movePct(b)) + ': B$ ' + money(b.moved_from) + ' when last checked, now B$ ' + money(b.rate) + (b.moved_at ? ' (since ' + esc(b.moved_at) + ')' : '') + '.' +
           (writer() ? ' <button class="btn" id="buAck">Checked: keep the new rate</button>' : '') + '</div>' : '') +
         '<div class="kv figs"><div><span>Net cost (our floor)</span><b>B$ ' + money(b.used) + '</b></div><div><span>Usual tender rate</span><b>B$ ' + money(b.rate) + ' / ' + esc(b.unit) + '</b></div><div><span>SSOR comparable</span>' +
-          (F.ssor != null ? '<b>B$ ' + money(F.ssor) + '</b> <span class="s">' + esc([F.ssor_ref, F.match ? F.match.toLowerCase() + ' match' : '', F.flag ? F.flag.toLowerCase() : ''].filter(Boolean).join(', ')) + '</span>' : '<span class="s">none</span>') + '</div><div><span>Winning rate</span>' +
+          (F.ssor != null ? '<b>B$ ' + money(F.ssor) + '</b> <span class="s">' + esc([F.ssor_ref, F.match ? F.match.toLowerCase() + ' match' : '', F.vs != null ? (F.vs > 0 ? '+' : '') + F.vs + '% today' : '', F.flag ? F.flag.toLowerCase() : ''].filter(Boolean).join(', ')) + '</span>' : '<span class="s">none</span>') + '</div><div><span>Winning rate</span>' +
           (F.win != null ? '<b>B$ ' + money(F.win) + '</b> <span class="s">' + esc(F.win_n) + ' line(s)</span>' : '<span class="s">no result yet</span>') + '</div></div>' +
         '<div class="kv"><div><span>Trade</span>' + esc(b.trade || '—') + '</div>' +
         '<div><span>Source</span>' + esc(b.source || '—') + '</div><div><span>Mark-up</span>OH ' + pct(oh) + '%' + (b.oh == null ? ' (library)' : ' (own)') + ' · profit ' + pct(pr) + '%' + (b.pr == null ? ' (library)' : ' (own)') + '</div>' +
