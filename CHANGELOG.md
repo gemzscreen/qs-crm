@@ -2,6 +2,14 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.23.0 — Dec 25, 2026
+
+- FM › Valuation & reports has a new page, Budget: one contract year with the income per bill and month, the OCCM allowance used and left, and ARZA’s own spending by head, next to what really happened.
+- Make the budget starts from the BQ: every item in the months it is due (monthly, quarterly, half-yearly, yearly), less the places not under FM, plus the OCCM allowance. Every figure can be changed, then the budget is approved and locked.
+- Actual income is read from the claims by month of work, and the OCCM allowance from the OCCM register. An OCCM counts in the contract year in which JPPE approved it.
+- Spending comes from the FM store by itself: receipts and PO deliveries, sorted under petty cash, AC parts, consumables, fuel and transport, assets and tools, maintenance, salary or others. Salary, fuel and other payments outside the store are entered with + Spending. A new receipt can carry its head.
+- Month by month, a running total, the split by government financial year (April to March), the contract balance after the year, and Excel.
+
 ## v5.22.0 — Dec 25, 2026
 
 - FM › Claims has a new page, 5-year view: every BQ item by month with all claims together, in the layout of the 5 Year Claim - Attachment A workbook. A heading on the first item of a group, tendered amount = rate × quantity, one subtotal per page, one collection per bill, then LADs, other deductions, retention and the net.

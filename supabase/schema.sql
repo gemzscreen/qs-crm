@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.22.0
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.23.0
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -7446,7 +7446,7 @@ begin
           'last_in', crm_fd(max(m.move_date) filter (where m.qty > 0)), 'last_out', crm_fd(max(m.move_date) filter (where m.kind = 'Issue'))) j
         from stock_moves m where m.store = v_no group by m.ikey) z), '[]'),
     'purchases', coalesce((select jsonb_agg(jsonb_build_object('id', b.id, 'date', crm_fd(b.buy_date), 'supplier', b.supplier, 'ref_no', b.ref_no, 'paid_by', b.paid_by,
-        'receipt_url', b.receipt_url, 'note', b.note, 'total', b.total, 'by', b.by_name,
+        'receipt_url', b.receipt_url, 'note', b.note, 'head', b.head, 'total', b.total, 'by', b.by_name,
         'lines', coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'description', m.description, 'code', m.code, 'unit', m.unit, 'qty', m.qty, 'unit_cost', c.unit_cost,
             'amount', round(m.qty * coalesce(c.unit_cost, 0), 2)) order by m.id) from stock_moves m left join stock_costs c on c.move_id = m.id where m.purchase_id = b.id), '[]'))
         order by b.buy_date desc, b.id desc) from fm_purchases b where b.arza_no = v_no and b.buy_date between ms and me_), '[]'),
@@ -7492,9 +7492,10 @@ begin
     if replace(coalesce(x ->> 'qty', ''), ',', '') !~ '^\d{1,9}(\.\d{1,3})?$' or replace(x ->> 'qty', ',', '')::numeric <= 0 then raise exception 'Line % (%): quantity must be more than 0', n, btrim(x ->> 'description'); end if;
     if replace(coalesce(x ->> 'unit_cost', ''), ',', '') !~ '^\d{1,9}(\.\d{1,4})?$' then raise exception 'Line % (%): unit price in B$ needed', n, btrim(x ->> 'description'); end if;
   end loop;
-  insert into fm_purchases (arza_no, buy_date, supplier, ref_no, paid_by, receipt_url, note, by_id, by_name)
+  if coalesce(p ->> 'head', '') <> '' and not (p ->> 'head') = any (crm_fmheads()) then raise exception 'Unknown spending head %', p ->> 'head'; end if;   -- v5.23.0
+  insert into fm_purchases (arza_no, buy_date, supplier, ref_no, paid_by, receipt_url, note, head, by_id, by_name)
     values (v_no, d, btrim(p ->> 'supplier'), nullif(btrim(coalesce(p ->> 'ref_no', '')), ''), coalesce(nullif(p ->> 'paid_by', ''), 'Petty cash'),
-      nullif(btrim(coalesce(p ->> 'receipt_url', '')), ''), nullif(btrim(coalesce(p ->> 'note', '')), ''), me.id, crm_actor()) returning * into b;
+      nullif(btrim(coalesce(p ->> 'receipt_url', '')), ''), nullif(btrim(coalesce(p ->> 'note', '')), ''), nullif(p ->> 'head', ''), me.id, crm_actor()) returning * into b;
   for x in select * from jsonb_array_elements(p -> 'rows') loop
     ik := crm_ikey(x ->> 'code', x ->> 'description', x ->> 'unit');
     -- the item already in the store keeps its name and unit
@@ -7524,6 +7525,148 @@ begin
   delete from fm_purchases where id = b.id;
   perform crm_log('project', b.arza_no, 'FM store: purchase from ' || b.supplier || coalesce(' (' || b.ref_no || ')', '') || ' removed, B$' || crm_m(b.total));
   return crm_out(crm_fmstore(jsonb_build_object('arza_no', b.arza_no, 'month', to_char(b.buy_date, 'YYYY-MM'))));
+end $$;
+
+-- =====================================================================================================
+-- v5.23.0: FM › Budget - one budget per contract year (cycle): income per bill and month, the OCCM allowance, and ARZA's own spending per head and month
+--   * actuals are read, never typed twice: income = the claim lines by month of work + totals-only claims; OCCM = the register; spending = the FM store
+--     (receipts and PO deliveries, sorted by head) + entries for what never passes the store (salary, fuel, maintenance)
+--   * only QS / admin write; Management and project managers read
+-- =====================================================================================================
+create table if not exists public.fm_budgets (
+  arza_no text not null references public.projects (arza_no) on update cascade on delete cascade, cycle int not null check (cycle between 1 and 20),
+  status text not null default 'Draft' check (status in ('Draft', 'Approved')), occm_allow numeric(16, 2) check (occm_allow >= 0),
+  rounds jsonb not null default '{}', note text, approved_on date, approved_by text, by_name text, at timestamptz not null default now(),
+  primary key (arza_no, cycle)
+);
+create table if not exists public.fm_budget_lines (
+  arza_no text not null, cycle int not null, kind text not null check (kind in ('income', 'spend')), head text not null, m date not null check (extract(day from m) = 1),
+  amt numeric(16, 2) not null check (amt >= 0),
+  primary key (arza_no, cycle, kind, head, m),
+  foreign key (arza_no, cycle) references public.fm_budgets (arza_no, cycle) on update cascade on delete cascade
+);
+create table if not exists public.fm_spend (
+  id bigint generated by default as identity primary key,
+  arza_no text not null references public.projects (arza_no) on update cascade on delete cascade,
+  on_date date not null, head text not null, descr text not null check (btrim(descr) <> ''), ref_no text, amt numeric(14, 2) not null check (amt > 0),
+  by_id uuid, by_name text, at timestamptz not null default now()
+);
+create index if not exists fm_spend_no on public.fm_spend (arza_no, on_date);
+alter table public.fm_purchases add column if not exists head text;
+alter table public.purchase_orders add column if not exists fm_head text;
+create or replace function public.crm_fmheads() returns text[] language sql immutable as $$
+  select array['Petty cash', 'AC parts', 'Consumables', 'Fuel and transport', 'Assets and tools', 'Maintenance', 'Salary', 'Others']
+$$;
+/* first day of a contract year */
+create or replace function public.crm_fmcystart(p_no text, p_cycle int) returns date language sql stable security definer set search_path = public set timezone to 'Asia/Brunei' as $$
+  select (date_trunc('month', coalesce((select commencement_date from projects where arza_no = p_no), (select min(period) from fm_claims where arza_no = p_no), crm_today())) + make_interval(months => (p_cycle - 1) * 12))::date
+$$;
+create or replace function public.crm_fmbudget(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public set timezone to 'Asia/Brunei' as $$
+declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles := crm_fmneed(v_no, 'read'); mo int; n int; cy int; st date; en date; b fm_budgets; wr boolean;
+begin
+  mo := coalesce((select months from fm_terms where arza_no = v_no), 60); n := ceil(mo / 12.0);
+  st := crm_fmcystart(v_no, 1);
+  cy := coalesce(nullif(p ->> 'cycle', '')::int, least(greatest(((extract(year from age(date_trunc('month', crm_today()), st)) * 12 + extract(month from age(date_trunc('month', crm_today()), st)))::int / 12) + 1, 1), n));
+  if cy < 1 or cy > n then raise exception 'The contract has % contract years', n; end if;
+  st := crm_fmcystart(v_no, cy); en := (st + interval '12 months' - interval '1 day')::date;
+  select * into b from fm_budgets where arza_no = v_no and cycle = cy;
+  wr := crm_project_ok(v_no, 'write') and crm_can(me.role, 'project', 'claim');
+  return jsonb_build_object('arza_no', v_no, 'today', crm_fd(crm_today()), 'cycle', cy, 'cycles', n, 'start', to_char(st, 'YYYY-MM'), 'heads', to_jsonb(crm_fmheads()),
+    'bills', coalesce((select jsonb_agg(jsonb_build_object('bill', x.bill, 'name', coalesce((select bill_names ->> x.bill from fm_terms where arza_no = v_no), ''), 'sum', x.a) order by x.bill) from (select bill, sum(amount) a from fm_items where arza_no = v_no and active group by bill) x), '[]'),
+    'budget', case when b.arza_no is null then null else jsonb_build_object('status', b.status, 'occm_allow', b.occm_allow, 'rounds', b.rounds, 'note', b.note, 'approved_on', crm_fd(b.approved_on), 'approved_by', b.approved_by, 'by', b.by_name, 'at', crm_ftz(b.at)) end,
+    'lines', coalesce((select jsonb_agg(jsonb_build_array(l.kind, l.head, to_char(l.m, 'YYYY-MM'), l.amt) order by l.kind, l.head, l.m) from fm_budget_lines l where l.arza_no = v_no and l.cycle = cy), '[]'),
+    -- income by month of work: [bill ('' = a total of several bills), month, amount, draft amount]
+    'income', coalesce((select jsonb_agg(jsonb_build_array(z.bill, to_char(z.m, 'YYYY-MM'), z.a, z.d) order by z.bill, z.m) from (
+        select y.bill, date_trunc('month', y.m)::date m, sum(y.a) a, coalesce(sum(y.a) filter (where y.dr), 0) d from (
+          select i.bill, g.period m, g.amt a, g.status = 'Draft' dr from crm_fmitemlog(v_no) g join fm_items i on i.id = g.item_id
+          union all select case when btrim(coalesce(k.bills_text, '')) ~ '^[A-Z]\d{1,2}$' then btrim(k.bills_text) else '' end, k.period, k.h_gross - coalesce((select sum(h.amt) from fm_hist_lines h where h.claim_id = k.id), 0), k.status = 'Draft'
+            from fm_claims k where k.arza_no = v_no and k.history
+          union all select 'B1', w.period, w.gross, w.status = 'Draft' from claims w where w.arza_no = v_no and coalesce(w.source, '') <> 'fm' and w.gross is not null) y
+        where y.m <= en group by 1, 2 having sum(y.a) <> 0) z), '[]'),
+    'lad', coalesce((select jsonb_agg(jsonb_build_array(to_char(z.m, 'YYYY-MM'), z.a) order by z.m) from (select k.period m, sum(coalesce(k.lad_agreed, (crm_fmclaim_tot(k.id) ->> 'lad')::numeric, 0)) a from fm_claims k where k.arza_no = v_no and k.period between st and en group by 1 having sum(coalesce(k.lad_agreed, (crm_fmclaim_tot(k.id) ->> 'lad')::numeric, 0)) <> 0) z), '[]'),
+    -- the OCCMs of the year: approved in it, or still waiting for the client
+    'occm', coalesce((select jsonb_agg(jsonb_build_object('id', o.id, 'ref_no', coalesce(o.label, o.ref_no), 'client_no', o.client_occm_no, 'building', o.building, 'scope', left(o.scope, 160), 'status', o.status, 'value', crm_occm_value(o),
+        'submitted_on', crm_fd(o.submitted_on), 'approved_on', crm_fd(o.approved_on), 'start_on', crm_fd(o.start_on), 'end_on', crm_fd(o.end_on), 'pc_on', crm_fd(o.pc_on),
+        'group', case when crm_occm_rank(o.status) >= crm_occm_rank('Approved') then 'used' when o.status = 'Submitted' then 'waiting' else 'draft' end) order by o.approved_on nulls last, o.submitted_on nulls last, o.id)
+      from occm o where o.arza_no = v_no and o.status not in ('Rejected', 'Superseded', 'Cancelled') and (o.approved_on between st and en or (o.approved_on is null and o.status in ('Draft', 'Submitted') and crm_today() between st and en))), '[]'),
+    -- spending of the year: receipts, PO deliveries, entries. head null = still to sort
+    'spend', coalesce((select jsonb_agg(jsonb_build_object('src', z.src, 'id', z.id, 'date', crm_fd(z.d), 'head', z.head, 'what', z.what, 'ref', z.ref, 'amt', z.a, 'by', z.nm) order by z.d desc, z.id desc) from (
+        select 'receipt' src, u.id::text id, u.buy_date d, coalesce(u.head, case when u.paid_by = 'Petty cash' then 'Petty cash' end) head,
+            u.supplier || coalesce(': ' || (select string_agg(m.description, ', ' order by m.id) from stock_moves m where m.purchase_id = u.id), '') what, u.ref_no ref, u.total a, u.by_name nm
+          from fm_purchases u where u.arza_no = v_no and u.buy_date between st and en
+        union all select 'po', q.po_no, max(m.move_date), q.fm_head, q.supplier_name || ' (delivered)', q.po_no, sum(round(m.qty * coalesce(c.unit_cost, 0), 2)), max(m.by_name)
+          from purchase_orders q join stock_moves m on m.po_no = q.po_no and m.kind = 'Receipt' left join stock_costs c on c.move_id = m.id
+          where q.store = v_no and m.move_date between st and en group by q.po_no, date_trunc('month', m.move_date)
+        union all select 'entry', e.id::text, e.on_date, e.head, e.descr, e.ref_no, e.amt, e.by_name from fm_spend e where e.arza_no = v_no and e.on_date between st and en) z), '[]'),
+    'items', case when wr then coalesce((select jsonb_agg(jsonb_build_object('id', i.id, 'bill', i.bill, 'label', crm_fmitem_label(i), 'description', i.description, 'rate', i.rate, 'qty', i.qty, 'amount', i.amount, 'basis', i.basis) order by i.seq) from fm_items i where i.arza_no = v_no and i.active), '[]') end,
+    'out', case when wr then coalesce((select jsonb_agg(jsonb_build_array(i.id, crm_fd(o.from_on), crm_fd(o.to_on))) from fm_out o join fm_items i on i.arza_no = v_no and crm_fmoutmatch(i, o) where o.arza_no = v_no), '[]') end,
+    'months_n', mo, 'can', jsonb_build_object('write', wr));
+end $$;
+/* save the budget of a contract year. An approved budget is locked: open it again first (status Draft) */
+create or replace function public.crm_fmbudgetsave(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public set timezone to 'Asia/Brunei' as $$
+declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles := crm_fmneed(v_no, 'write'); cy int := nullif(p ->> 'cycle', '')::int; b fm_budgets; st date; bad text; ns text := coalesce(p ->> 'status', ''); tot numeric;
+begin
+  if cy is null or cy < 1 or cy > ceil(coalesce((select months from fm_terms where arza_no = v_no), 60) / 12.0) then raise exception 'Pick the contract year'; end if;
+  st := crm_fmcystart(v_no, cy);
+  select * into b from fm_budgets where arza_no = v_no and cycle = cy;
+  if ns not in ('', 'Draft', 'Approved') then raise exception 'Unknown status %', ns; end if;
+  if b.status = 'Approved' and ns = 'Draft' then
+    update fm_budgets set status = 'Draft', approved_on = null, approved_by = null, at = now(), by_name = crm_actor() where arza_no = v_no and cycle = cy;
+    perform crm_log('project', v_no, 'FM budget year ' || cy || ' opened again');
+    return crm_out(crm_fmbudget(jsonb_build_object('arza_no', v_no, 'cycle', cy)));
+  end if;
+  if b.status = 'Approved' then raise exception 'The budget of year % is approved - open it again to change it', cy; end if;
+  if p ? 'occm_allow' and coalesce(p ->> 'occm_allow', '') !~ '^(\d{1,12}(\.\d{1,2})?)?$' then raise exception 'OCCM allowance: an amount in B$'; end if;
+  insert into fm_budgets (arza_no, cycle, occm_allow, rounds, note, by_name) values (v_no, cy, nullif(p ->> 'occm_allow', '')::numeric, coalesce(p -> 'rounds', '{}'), nullif(btrim(coalesce(p ->> 'note', '')), ''), crm_actor())
+    on conflict (arza_no, cycle) do update set occm_allow = case when p ? 'occm_allow' then excluded.occm_allow else fm_budgets.occm_allow end, rounds = case when p ? 'rounds' then excluded.rounds else fm_budgets.rounds end,
+      note = case when p ? 'note' then left(excluded.note, 1000) else fm_budgets.note end, by_name = excluded.by_name, at = now();
+  if p ? 'lines' then
+    if jsonb_typeof(p -> 'lines') <> 'array' or jsonb_array_length(p -> 'lines') > 2000 then raise exception 'lines must be a list'; end if;
+    select x::text into bad from jsonb_array_elements(p -> 'lines') x where jsonb_typeof(x) <> 'array' or coalesce(x ->> 0, '') not in ('income', 'spend') or coalesce(x ->> 2, '') !~ '^\d{4}-(0[1-9]|1[0-2])$' or coalesce(x ->> 3, '') !~ '^\d{1,12}(\.\d{1,4})?$' limit 1;
+    if bad is not null then raise exception 'Row not understood: %', left(bad, 100); end if;
+    select x ->> 1 into bad from jsonb_array_elements(p -> 'lines') x where not case when x ->> 0 = 'spend' then x ->> 1 = any (crm_fmheads()) else exists (select 1 from fm_items i where i.arza_no = v_no and i.bill = x ->> 1) end limit 1;
+    if bad is not null then raise exception '% is not a bill of the FM BQ or a spending head', coalesce(bad, '(blank)'); end if;
+    select x ->> 2 into bad from jsonb_array_elements(p -> 'lines') x where ((x ->> 2) || '-01')::date < st or ((x ->> 2) || '-01')::date >= st + interval '12 months' limit 1;
+    if bad is not null then raise exception '% is not in contract year %', bad, cy; end if;
+    delete from fm_budget_lines where arza_no = v_no and cycle = cy;
+    insert into fm_budget_lines (arza_no, cycle, kind, head, m, amt) select v_no, cy, x ->> 0, x ->> 1, ((x ->> 2) || '-01')::date, round(sum((x ->> 3)::numeric), 2) from jsonb_array_elements(p -> 'lines') x group by 3, 4, 5 having round(sum((x ->> 3)::numeric), 2) > 0;
+  end if;
+  select sum(amt) filter (where kind = 'income') into tot from fm_budget_lines where arza_no = v_no and cycle = cy;
+  if ns = 'Approved' then
+    if tot is null then raise exception 'The budget has no income yet'; end if;
+    update fm_budgets set status = 'Approved', approved_on = coalesce(nullif(p ->> 'approved_on', '')::date, crm_today()), approved_by = nullif(btrim(coalesce(p ->> 'approved_by', '')), '') where arza_no = v_no and cycle = cy;
+  end if;
+  perform crm_log('project', v_no, 'FM budget year ' || cy || case when ns = 'Approved' then ' approved' else ' saved' end || ': income B$' || crm_m(coalesce(tot, 0)));
+  return crm_out(crm_fmbudget(jsonb_build_object('arza_no', v_no, 'cycle', cy)));
+end $$;
+/* spending that never passes the store, and the head of a receipt or a PO. {add:{date, head, descr, ref_no, amt}} | {delete: id} | {sort:[{src:'receipt'|'po', id, head}]} */
+create or replace function public.crm_fmspend(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public set timezone to 'Asia/Brunei' as $$
+declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles := crm_fmneed(v_no, 'write'); x jsonb := p -> 'add'; e fm_spend; d date; n int := 0;
+begin
+  if x is not null then
+    if coalesce(x ->> 'date', '') !~ '^\d{4}-\d{2}-\d{2}$' then raise exception 'Pick the date'; end if;
+    d := (x ->> 'date')::date; if d > crm_today() then raise exception 'The date cannot be in the future'; end if;
+    if not coalesce(x ->> 'head', '') = any (crm_fmheads()) then raise exception 'Pick what it was spent on'; end if;
+    if length(btrim(coalesce(x ->> 'descr', ''))) < 2 then raise exception 'Say what was paid'; end if;
+    if replace(coalesce(x ->> 'amt', ''), ',', '') !~ '^\d{1,10}(\.\d{1,2})?$' or replace(x ->> 'amt', ',', '')::numeric <= 0 then raise exception 'Amount in B$, more than 0'; end if;
+    insert into fm_spend (arza_no, on_date, head, descr, ref_no, amt, by_id, by_name) values (v_no, d, x ->> 'head', left(btrim(x ->> 'descr'), 300), nullif(left(btrim(coalesce(x ->> 'ref_no', '')), 80), ''), replace(x ->> 'amt', ',', '')::numeric, me.id, crm_actor()) returning * into e;
+    perform crm_log('project', v_no, 'FM spending: ' || e.head || ', ' || e.descr || ', B$' || crm_m(e.amt));
+  elsif p ? 'delete' then
+    delete from fm_spend where id = nullif(p ->> 'delete', '')::bigint and arza_no = v_no returning * into e;
+    if e.id is null then raise exception 'Entry not found'; end if;
+    perform crm_log('project', v_no, 'FM spending removed: ' || e.head || ', ' || e.descr || ', B$' || crm_m(e.amt));
+  elsif p ? 'sort' then
+    for x in select * from jsonb_array_elements(p -> 'sort') loop
+      if not coalesce(x ->> 'head', '') = any (crm_fmheads()) then raise exception 'Unknown spending head %', coalesce(x ->> 'head', '(blank)'); end if;
+      if x ->> 'src' = 'receipt' then update fm_purchases set head = x ->> 'head' where arza_no = v_no and id::text = x ->> 'id';
+      elsif x ->> 'src' = 'po' then update purchase_orders set fm_head = x ->> 'head' where store = v_no and po_no = x ->> 'id';
+      else raise exception 'Unknown source %', coalesce(x ->> 'src', '(blank)'); end if;
+      if not found then raise exception '% % not found', x ->> 'src', coalesce(x ->> 'id', ''); end if;
+      n := n + 1;
+    end loop;
+    perform crm_log('project', v_no, 'FM spending: ' || n || ' purchase(s) sorted by head');
+  else raise exception 'Nothing to do'; end if;
+  return crm_out(crm_fmbudget(jsonb_build_object('arza_no', v_no, 'cycle', p ->> 'cycle')));
 end $$;
 /* issue stock to a work order (or with a note: location / purpose) at the weighted average cost */
 create or replace function public.crm_fmissue(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public set timezone to 'Asia/Brunei' as $$
@@ -7987,6 +8130,9 @@ alter table public.fm_claim_events enable row level security;
 alter table public.fm_claim_docs enable row level security;
 alter table public.fm_out enable row level security;   -- v5.21.0
 alter table public.fm_hist_lines enable row level security;   -- v5.22.0
+alter table public.fm_budgets enable row level security;   -- v5.23.0
+alter table public.fm_budget_lines enable row level security;
+alter table public.fm_spend enable row level security;
 -- v4.6.2 weekly QS FM report
 alter table public.fm_weekly enable row level security;
 -- v4.6.3 FM store
@@ -8090,7 +8236,7 @@ begin
     execute format('create policy crm_read on public.%I for select to authenticated using (public.crm_project_ok(arza_no, ''money''))', t);
   end loop;
   -- v4.6.0: the OCCM register is money (QS, admin, Management, project managers on the contract)
-  foreach t in array array['occm', 'fm_terms', 'fm_items', 'fm_claims', 'fm_weekly', 'fm_purchases', 'fm_out'] loop
+  foreach t in array array['occm', 'fm_terms', 'fm_items', 'fm_claims', 'fm_weekly', 'fm_purchases', 'fm_out', 'fm_budgets', 'fm_budget_lines', 'fm_spend'] loop
     execute format('drop policy if exists crm_read on public.%I', t);
     execute format('create policy crm_read on public.%I for select to authenticated using (public.crm_project_ok(arza_no, ''money''))', t);
   end loop;
@@ -8155,8 +8301,8 @@ revoke all on public.occm, public.occm_log from anon, authenticated;
 grant select on public.occm, public.occm_log to authenticated;
 revoke all on public.fm_terms, public.fm_items, public.fm_claims, public.fm_claim_lines, public.fm_lads, public.fm_claim_events, public.fm_claim_docs from anon, authenticated;
 grant select on public.fm_terms, public.fm_items, public.fm_claims, public.fm_claim_lines, public.fm_lads, public.fm_claim_events, public.fm_claim_docs to authenticated;
-revoke all on public.fm_out, public.fm_hist_lines from anon, authenticated;
-grant select on public.fm_out, public.fm_hist_lines to authenticated;
+revoke all on public.fm_out, public.fm_hist_lines, public.fm_budgets, public.fm_budget_lines, public.fm_spend from anon, authenticated;
+grant select on public.fm_out, public.fm_hist_lines, public.fm_budgets, public.fm_budget_lines, public.fm_spend to authenticated;
 revoke all on public.fm_weekly from anon, authenticated;
 grant select on public.fm_weekly to authenticated;
 revoke all on public.fm_purchases from anon, authenticated;
@@ -8192,7 +8338,7 @@ begin
              'crm_vos', 'crm_vosave', 'crm_vostatus', 'crm_vodelete', 'crm_val', 'crm_valact', 'crm_valalerts',
              'crm_cost', 'crm_costbudget', 'crm_costline', 'crm_costimport', 'crm_fa', 'crm_faact', 'crm_costalerts',
              'crm_fm', 'crm_occmget', 'crm_occmsave', 'crm_occmstatus', 'crm_occmdelete', 'crm_fmalerts',
-             'crm_fmclaims', 'crm_fmbq', 'crm_fmbqimport', 'crm_fmsetup', 'crm_fmclaim', 'crm_fmclaimsave', 'crm_fmladimport', 'crm_fmladset', 'crm_fmatt', 'crm_fmclaimstatus', 'crm_fmclaimdelete', 'crm_fmhold', 'crm_fmdocs', 'crm_fmcheck', 'crm_fmcheckbook', 'crm_fmout', 'crm_fm5', 'crm_fmhist', 'crm_fmcollect', 'crm_fmclaimnext', 'crm_fmcycle', 'crm_fmweek', 'crm_fmweeksave', 'crm_fmdash', 'crm_fmval', 'crm_fmstore', 'crm_fmbuy', 'crm_fmbuydelete', 'crm_fmissue',
+             'crm_fmclaims', 'crm_fmbq', 'crm_fmbqimport', 'crm_fmsetup', 'crm_fmclaim', 'crm_fmclaimsave', 'crm_fmladimport', 'crm_fmladset', 'crm_fmatt', 'crm_fmclaimstatus', 'crm_fmclaimdelete', 'crm_fmhold', 'crm_fmdocs', 'crm_fmcheck', 'crm_fmcheckbook', 'crm_fmout', 'crm_fm5', 'crm_fmhist', 'crm_fmbudget', 'crm_fmbudgetsave', 'crm_fmspend', 'crm_fmcollect', 'crm_fmclaimnext', 'crm_fmcycle', 'crm_fmweek', 'crm_fmweeksave', 'crm_fmdash', 'crm_fmval', 'crm_fmstore', 'crm_fmbuy', 'crm_fmbuydelete', 'crm_fmissue',
              'crm_occmpricing', 'crm_occmprice', 'crm_occmrev', 'crm_occmrevget', 'crm_sorfind', 'crm_jirasync') loop
     execute format('grant execute on function %s to authenticated', f.sig);
   end loop;
