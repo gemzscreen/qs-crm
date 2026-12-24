@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.31.0
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.31.1
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -6029,36 +6029,36 @@ $$;
    Monthly: rate x done / required; for the bills in round_bills (C1) the % is rounded to 2 d.p. first (70.21%) as MOE does; required 0 = nothing done (0%), blank = 100%;
    Instalment: the set instalment (or amount / contract months) x number this month, the last instalment takes the balance;
    amt typed = the amount claimed (work rate = monthly rate for monthly items) */
+-- v5.31.1: the rule stands once in crm_fmlinev, which Postgres can fold into the query that uses it: four years of claims are totalled 20 times faster
+/* an instalment line: the set instalment (or amount / contract months) x number, the last one takes the balance of what was claimed before (other claims, earlier months, and before the CRM) */
+create or replace function public.crm_fminstal(i public.fm_items, l public.fm_claim_lines, p_mo int) returns numeric language sql stable security definer set search_path = public as $$
+  with iv as (select coalesce(i.inst, round(i.amount / nullif(p_mo, 0), 2), 0) inst),
+  pv as (select iv.inst, (select coalesce(sum(coalesce(pl.amt, iv.inst * coalesce(pl.qty, 1))), 0) from fm_claim_lines pl where pl.item_id = i.id and pl.inc and not pl.vacant and pl.claim_id <> l.claim_id and pl.period < l.period) + i.inst_prev_amt pamt,
+    (select coalesce(sum(coalesce(pl.qty, 1)), 0) from fm_claim_lines pl where pl.item_id = i.id and pl.inc and not pl.vacant and pl.claim_id <> l.claim_id and pl.period < l.period) + i.inst_prev_n pn from iv)
+  select case when pv.pn + coalesce(l.qty, 1) >= p_mo then greatest(i.amount - pv.pamt, 0) else round(pv.inst * coalesce(l.qty, 1), 2) end from pv
+$$;
+create or replace function public.crm_fmlinev(i public.fm_items, l public.fm_claim_lines, p_mo int, p_rd boolean) returns table (work_rate numeric, claim numeric) language sql stable as $$
+  select case when not l.inc then 0
+              when i.basis = 'Monthly' then i.rate
+              when i.basis = 'Quantity' then public.crm_fmqrate(i.rate, l.qty, l.amt, l.vacant)   -- v5.28.0
+              when l.vacant then 0
+              when l.amt is not null then l.amt
+              when i.basis = 'Lump sum' then round(i.amount * coalesce(l.qty, 0), 2)
+              when i.basis = 'Instalment' then public.crm_fminstal(i, l, p_mo)
+              else round(i.rate * coalesce(l.qty, 0), 2) end,
+         case when not l.inc or l.vacant then 0
+              when l.amt is not null then l.amt
+              when i.basis = 'Monthly' then round(i.rate * case when l.req is null then 1 when l.req <= 0 then 0
+                when p_rd then round(least(greatest(coalesce(l.act, l.req), 0) / l.req, 1), 4) else least(greatest(coalesce(l.act, l.req), 0) / l.req, 1) end, 2)
+              when i.basis = 'Lump sum' then round(i.amount * coalesce(l.qty, 0), 2)
+              when i.basis = 'Instalment' then public.crm_fminstal(i, l, p_mo)
+              else round(i.rate * coalesce(l.qty, 0), 2) end
+$$;
 create or replace function public.crm_fmline(i public.fm_items, l public.fm_claim_lines, out work_rate numeric, out claim numeric, out deduction numeric)
 language sql stable security definer set search_path = public as $$
   with m as (select coalesce((select t.months from fm_terms t where t.arza_no = i.arza_no), 60) mo,
-                    i.bill = any (coalesce((select t.round_bills from fm_terms t where t.arza_no = i.arza_no), '{C1}')) rd),
-  iv as (select coalesce(i.inst, round(i.amount / nullif(m.mo, 0), 2), 0) inst, m.mo, m.rd from m),
-  pv as (select case when i.basis = 'Instalment' then
-      (select coalesce(sum(coalesce(pl.amt, iv.inst * coalesce(pl.qty, 1))), 0) from fm_claim_lines pl join fm_claims pc on pc.id = pl.claim_id
-         where pl.item_id = i.id and pl.inc and not pl.vacant and pl.claim_id <> l.claim_id and pl.period < l.period) + i.inst_prev_amt end pamt,
-    case when i.basis = 'Instalment' then
-      (select coalesce(sum(coalesce(pl.qty, 1)), 0) from fm_claim_lines pl where pl.item_id = i.id and pl.inc and not pl.vacant and pl.claim_id <> l.claim_id and pl.period < l.period) + i.inst_prev_n end pn
-    from iv),
-  v as (select case when not l.inc then 0
-                    when i.basis = 'Monthly' then i.rate
-                    when i.basis = 'Quantity' then crm_fmqrate(i.rate, l.qty, l.amt, l.vacant)   -- v5.28.0
-                    when l.vacant then 0
-                    when l.amt is not null then l.amt
-                    when i.basis = 'Lump sum' then round(i.amount * coalesce(l.qty, 0), 2)
-                    when i.basis = 'Instalment' then
-                      case when pv.pn + coalesce(l.qty, 1) >= iv.mo then greatest(i.amount - pv.pamt, 0) else round(iv.inst * coalesce(l.qty, 1), 2) end
-                    else round(i.rate * coalesce(l.qty, 0), 2) end wr,
-               case when not l.inc or l.vacant then 0
-                    when l.amt is not null then l.amt
-                    when i.basis = 'Monthly' then round(i.rate * case when l.req is null then 1 when l.req <= 0 then 0
-                      when iv.rd then round(least(greatest(coalesce(l.act, l.req), 0) / l.req, 1), 4) else least(greatest(coalesce(l.act, l.req), 0) / l.req, 1) end, 2)
-                    when i.basis = 'Lump sum' then round(i.amount * coalesce(l.qty, 0), 2)
-                    when i.basis = 'Instalment' then
-                      case when pv.pn + coalesce(l.qty, 1) >= iv.mo then greatest(i.amount - pv.pamt, 0) else round(iv.inst * coalesce(l.qty, 1), 2) end
-                    else round(i.rate * coalesce(l.qty, 0), 2) end cl
-        from iv, pv)
-  select v.wr, v.cl, v.wr - v.cl from v
+                    i.bill = any (coalesce((select t.round_bills from fm_terms t where t.arza_no = i.arza_no), '{C1}')) rd)
+  select v.work_rate, v.claim, v.work_rate - v.claim from m cross join lateral crm_fmlinev(i, l, m.mo, m.rd) v
 $$;
 /* LAD of one work request. MOE Claims 11/12 ("CCM - LAD Calculation"): last day to execute = submitted + days in the submission month - 1 (lad_from 'month');
    or by priority: submitted + days given - 1 (lad_from 'priority'). Days late = completed - last day; LAD per day = round(CCM rate x LAD % / days in the
@@ -6076,7 +6076,8 @@ $$;
 create or replace function public.crm_fmclaim_tot(p_id bigint) returns jsonb language sql stable security definer set search_path = public as $$
   with c as (select * from fm_claims where id = p_id),
   t as (select coalesce(ft.lad_pct, 15) pct, coalesce(ft.lad_from, 'month') lf from c left join fm_terms ft on ft.arza_no = c.arza_no),
-  ln as (select i.bill, v.* from c join fm_claim_lines l on l.claim_id = c.id join fm_items i on i.id = l.item_id cross join lateral crm_fmline(i, l) v),   -- v5.22.0: once per line, not three times
+  tm as (select coalesce(ft.months, 60) mo, coalesce(ft.round_bills, '{C1}') rb from c left join fm_terms ft on ft.arza_no = c.arza_no),
+  ln as (select i.bill, v.work_rate, v.claim from c join fm_claim_lines l on l.claim_id = c.id join fm_items i on i.id = l.item_id cross join tm cross join lateral crm_fmlinev(i, l, tm.mo, i.bill = any (tm.rb)) v),
   ld as (select coalesce(i.bill, 'C7') bill, (crm_fmlad(d, c.period, t.pct, coalesce(d.ccm_rate, i.rate), t.lf)).amount
            from c cross join t join fm_lads d on d.claim_id = c.id left join fm_items i on i.id = d.item_id),
   b as (select bill, sum(work_rate) wr, sum(work_rate) - sum(claim) ded, sum(claim) gross from ln group by bill),
@@ -7403,7 +7404,7 @@ begin
   cy0 := (st + make_interval(months => yr * 12))::date; cy1 := (cy0 + interval '12 months' - interval '1 day')::date;
   m_cy := greatest(m_all - yr * 12, 0);
   with
-  c as (select f.*, crm_fmclaim_tot(f.id) tt, k.status k_status, k.net k_net, k.tafis_on k_tafis, k.claim_no k_no,
+  c as materialized (select f.*, crm_fmclaim_tot(f.id) tt, k.status k_status, k.net k_net, k.tafis_on k_tafis, k.claim_no k_no,
           coalesce((select sum(amount) from payments y where y.claim_id = k.id and y.kind = 'Payment'), 0) k_paid,
           (select max(paid_on) from payments y where y.claim_id = k.id and y.kind = 'Payment') k_paid_on,
           (select count(*) from fm_claim_docs d where d.claim_id = f.id and d.required and not d.got) docs_missing
@@ -7576,7 +7577,9 @@ begin
   m1 := greatest(date_trunc('month', crm_today())::date, coalesce((select date_trunc('month', max(period))::date from fm_claims where arza_no = v_no), st));
   with
   cl as (select * from fm_claims where arza_no = v_no),
-  ln as (select date_trunc('month', l.period)::date m, i.bill, (crm_fmline(i, l)).* from cl join fm_claim_lines l on l.claim_id = cl.id join fm_items i on i.id = l.item_id where not cl.history),
+  -- v5.31.1: added up per month and bill first (four years of claim lines took 23 seconds)
+  ln as materialized (select date_trunc('month', l.period)::date m, i.bill, sum(v.work_rate) work_rate, sum(v.claim) claim, sum(v.work_rate) - sum(v.claim) deduction from cl join fm_claim_lines l on l.claim_id = cl.id join fm_items i on i.id = l.item_id
+      left join fm_terms ft on ft.arza_no = cl.arza_no cross join lateral crm_fmlinev(i, l, coalesce(ft.months, 60), i.bill = any (coalesce(ft.round_bills, '{C1}'))) v where not cl.history group by 1, 2),
   lad as (select date_trunc('month', cl.period)::date m, coalesce(i.bill, 'C7') bill,
             (crm_fmlad(d, cl.period, coalesce(ft.lad_pct, 15), coalesce(d.ccm_rate, i.rate), coalesce(ft.lad_from, 'month'))).amount amt
           from cl left join fm_terms ft on ft.arza_no = cl.arza_no join fm_lads d on d.claim_id = cl.id left join fm_items i on i.id = d.item_id where not cl.history),
@@ -7994,7 +7997,7 @@ create or replace function public.crm_fmpack(p jsonb default '{}') returns jsonb
 declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles := crm_fmneed(v_no, 'read'); ms date; k fm_packs; d jsonb;
 begin
   if coalesce(p ->> 'month', '') <> '' and (p ->> 'month') !~ '^\d{4}-(0[1-9]|1[0-2])$' then raise exception 'The month must be YYYY-MM'; end if;
-  ms := coalesce((nullif(p ->> 'month', '') || '-01')::date, greatest((date_trunc('month', crm_today()) - interval '1 month')::date, crm_fmcystart(v_no, 1)));
+  ms := coalesce((nullif(p ->> 'month', '') || '-01')::date, least(greatest((date_trunc('month', crm_today()) - interval '1 month')::date, crm_fmcystart(v_no, 1)), date_trunc('month', crm_today())::date));   -- a contract that has not started opens on this month
   if ms > crm_today() then raise exception 'That month has not started yet'; end if;
   select * into k from fm_packs where arza_no = v_no and month = ms;
   d := case when k.status = 'Issued' then k.data else crm_fmpackdata(v_no, ms) end;
@@ -8789,7 +8792,7 @@ do $$
 declare f record;
 begin
   for f in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where n.nspname = 'public' and p.proname like 'crm\_%' and p.prokind = 'f'
+           where n.nspname = 'public' and p.proname like 'crm\_%' and p.prokind = 'f' and p.proname <> 'crm_fmlinev'   -- v5.31.1: names its schema itself; with a setting Postgres cannot fold it into a query (nobody can call it through the API)
              and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%') loop
     execute format('alter function %s set search_path = public', f.sig);
   end loop;
@@ -10633,15 +10636,16 @@ grant execute on function public.crm_bell(jsonb) to authenticated;
 /* v5.14.1: the closest resources for many descriptions in one pass: p_rows = [{k, t: text, u: unit}] -> k, [{code, name, unit, price, score 0-1, unit_ok}].
    The words of every resource are worked out once per call (once per row ran past the 8-second limit on a sheet of 37 rows). */
 drop function if exists public.crm_prmatch(text, text, int);
+-- v5.31.1: ranked on whole numbers (row numbers, score in thousandths); names and codes are read for the few that are kept. A sheet of 500 rows takes half the time
 create or replace function public.crm_prmatchall(p_rows jsonb, p_n int default 3) returns table (k text, suggest jsonb) language sql stable security definer set search_path = public as $$
-  with q as materialized (select x ->> 'k' k, crm_unit(x ->> 'u') u, crm_estwords(x ->> 't') a from jsonb_array_elements(p_rows) x),
-  r as materialized (select code, name, unit, price, crm_unit(unit) u, crm_estwords(name) b from pricing.resources),
-  qw as materialized (select q.k, unnest(q.a) w from q), rw as materialized (select r.code, unnest(r.b) w from r),
-  h as (select qw.k, rw.code, count(*) n from qw join rw on rw.w = qw.w group by qw.k, rw.code),
-  s as (select h.k, r.code, r.name, r.unit, r.price, round(2.0 * h.n / (cardinality(r.b) + cardinality(q.a)), 3) sc, q.u <> '' and r.u = q.u uok from h join q on q.k = h.k join r on r.code = h.code),
-  t as (select s.*, row_number() over (partition by s.k order by s.sc desc, s.uok desc, s.code) rn from s where s.sc >= 0.2)
-  select t.k, jsonb_agg(jsonb_build_object('code', t.code, 'name', t.name, 'unit', t.unit, 'price', t.price, 'score', t.sc, 'unit_ok', t.uok) order by t.rn)
-  from t where t.rn <= least(greatest(p_n, 1), 10) group by t.k
+  with q as materialized (select z.*, cardinality(z.a) na from (select o::int qi, x ->> 'k' k, crm_unit(x ->> 'u') u, crm_estwords(x ->> 't') a from jsonb_array_elements(p_rows) with ordinality e(x, o)) z),
+  r as materialized (select z.*, cardinality(z.b) nb from (select row_number() over (order by code)::int ri, code, name, unit, price, crm_unit(unit) u, crm_estwords(name) b from pricing.resources) z),
+  qw as materialized (select qi, unnest(a) w from q), rw as materialized (select ri, unnest(b) w from r),
+  h as (select qw.qi, rw.ri, count(*)::int n from qw join rw on rw.w = qw.w group by 1, 2),
+  s as (select h.qi, h.ri, (4000 * h.n + r.nb + q.na) / (2 * (r.nb + q.na)) sc, q.u <> '' and r.u = q.u uok from h join q on q.qi = h.qi join r on r.ri = h.ri),
+  t as (select s.*, row_number() over (partition by s.qi order by s.sc desc, s.uok desc, s.ri) rn from s where s.sc >= 200)
+  select q.k, jsonb_agg(jsonb_build_object('code', r.code, 'name', r.name, 'unit', r.unit, 'price', r.price, 'score', round(t.sc / 1000.0, 3), 'unit_ok', t.uok) order by t.rn)
+  from t join q on q.qi = t.qi join r on r.ri = t.ri where t.rn <= least(greatest(p_n, 1), 10) group by q.k
 $$;
 /* v5.15.0: what to do with quotes that have no code. p_rows = [{k, supplier, country, ref, date, item, spec, unit, code}] -> {k: {action, code | name + unit | package, sure, why}}
    1 package: two or more lines of one quotation from a far supplier (not Brunei, Malaysia or Singapore): the parts are priced as one lot;

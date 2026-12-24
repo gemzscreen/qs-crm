@@ -313,8 +313,12 @@ reset role;
 select set_config('request.uid', '00000000-0000-0000-0000-000000000001', false);
 
 -- v3.2.1: hardening
-select pg_temp.ok((select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'crm\_%'
-  and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%')) = 0, 'every crm_* function has a fixed search_path');
+-- v5.31.1: one exception, crm_fmlinev (the rule of a claim line): with a setting Postgres cannot fold it into the queries, and four years of claims took 13 to 23 seconds.
+-- It is safe without one only while it runs with the caller's rights and nobody can call it through the API
+select pg_temp.ok((select array_agg(p.proname::text) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'crm\_%'
+  and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%')) = '{crm_fmlinev}', 'every crm_* function has a fixed search_path, but crm_fmlinev');
+select pg_temp.ok((select not p.prosecdef and not has_function_privilege('anon', p.oid, 'execute') and not has_function_privilege('authenticated', p.oid, 'execute') and p.prosrc !~* '\m(from|join)\M'
+  from pg_proc p where p.proname = 'crm_fmlinev'), 'crm_fmlinev: caller rights, not callable through the API, reads no table');
 insert into public.tenders (arza_no, title, status, closing_date) values ('T990', 'Old one', 'Pricing', now() - interval '3 days'), ('T991', 'No status', null, null);
 select pg_temp.ok((public.crm_dashboard() #>> '{kpi,overdue}') = '1' and (public.crm_dashboard() #>> '{kpi,no_status}')::int >= 1, 'dashboard counts overdue open tenders and records with no status');
 delete from public.tenders where arza_no in ('T990', 'T991');
