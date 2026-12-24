@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.25.0
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.26.0
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -10998,6 +10998,16 @@ end $$;
 create or replace function public.crm_tnalerts(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
 begin perform crm_needs('tender', 'write'); return crm_tndates('{}'); end $$;
 
+-- v5.26.0: Reports › Bid analysis: our tenders with their result and every recorded bidder. Read only (rules in src/bids.js). The estimate mark-up only for accounts that may see prices
+create or replace function public.crm_bidstats(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare me profiles := crm_needs('tender', 'read'); pr boolean := crm_can(me.role, 'pricing', 'read');
+begin
+  return jsonb_build_object('tenders', coalesce((select jsonb_agg(jsonb_build_object('arza_no', t.arza_no, 'title', coalesce(nullif(t.title_en, ''), t.title), 'client_group', t.client_group, 'tender_type', t.tender_type, 'status', t.status,
+        'closing', crm_ft(t.closing_date), 'result_date', crm_fd(t.result_date), 'our_sum', t.our_sum, 'winner', t.winner, 'winning_sum', t.winning_sum, 'markup', case when pr then (select e.oh + e.pr from est e where e.arza_no = t.arza_no) end) order by t.arza_no)
+      from tenders t where not crm_is_term(t.arza_no, t.tender_type) and (t.status in ('Won', 'Lost') or exists (select 1 from tender_bids b where b.arza_no = t.arza_no))), '[]'),
+    'bids', coalesce((select jsonb_agg(jsonb_build_object('arza_no', b.arza_no, 'bidder', b.bidder, 'amount', b.amount) order by b.arza_no, b.sort, b.id) from tender_bids b join tenders t on t.arza_no = b.arza_no where not crm_is_term(t.arza_no, t.tender_type)), '[]'));
+end $$;
+
 do $$
 declare f record;
 begin
@@ -11006,7 +11016,7 @@ begin
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
   end loop;
   for f in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where n.nspname = 'public' and p.proname in ('crm_estcheck', 'crm_tbids', 'crm_prmerge', 'crm_tprep', 'crm_tndates', 'crm_tnalerts') loop
+           where n.nspname = 'public' and p.proname in ('crm_estcheck', 'crm_tbids', 'crm_prmerge', 'crm_tprep', 'crm_tndates', 'crm_tnalerts', 'crm_bidstats') loop
     execute format('revoke all on function %s from public, anon', f.sig);
     execute format('grant execute on function %s to authenticated', f.sig);
   end loop;

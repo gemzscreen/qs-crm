@@ -53,6 +53,8 @@ jobs:
         run: node test/t_pjdash.js
       - name: Unit tests (tender preparation)
         run: node test/t_tprep.js
+      - name: Unit tests (bid analysis)
+        run: node test/t_bids.js
       - name: Price capture sheet reader (src/capture-read.js)
         run: node test/t_capture.js
       - name: BM Translator AI function (supabase/functions/bm-translate, no network)
