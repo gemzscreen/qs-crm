@@ -89,6 +89,12 @@ eq(Perf.rfqSavings(C, row, bc), { total_bnd: '180.00', median_bnd: '200.00', val
 eq(Perf.rfqSavings(C, row, null).ml_lines, '', 'no masterlist: savings vs median only');
 eq(Perf.rfqSavings(C, null, null), null, 'no awarded row: nothing to record');
 
+// v5.24.0: money received (payments + value log, nothing twice) and KPI 5 on live projects
+const V = (d, no, a) => ({ kind: 'Claim/collection received', entry_date: d, arza_no: no, amount_bnd: a }), W = { from: '2026-11-01', to: '2026-11-30' };
+eq(Perf.received({ payments: [{ date: '2026-11-10', arza_no: 'P1', amount: '100.50' }, { date: '2026-10-31', arza_no: 'P1', amount: 7 }] }, [V('2026-11-12', 'P1', 100.5), V('2026-11-12', 'P2', 40), V('2026-11-13', '', 5)], W), { paid: 100.5, log: 45, total: 145.5 }, 'a value-log entry near a recorded payment of the same project counts once');
+eq(Perf.received({ payments: [{ date: '2026-08-01', arza_no: 'P1', amount: 9 }] }, [V('2026-11-12', 'P1', 60)], W).total, 60, 'an old payment does not hide a later value-log collection');
+const CP = Perf.costPart([{ arza_no: 'A', budget: 100, earned: 50, actual: 48 }, { arza_no: 'B', budget: 100, earned: 20, actual: 32 }, { arza_no: 'C', budget: 10, earned: 0, actual: 0 }]);
+eq([CP.n, CP.compared, CP.within10, CP.cpi], [3, 2, 1, 0.875], 'KPI 5: 70 earned / 80 spent on the two projects under way');
 // the copy embedded in index.html is the same as src/perf.js
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'), src = fs.readFileSync(path.join(__dirname, '..', 'src', 'perf.js'), 'utf8').trim();
 eq(html.indexOf('<script>\n' + src + '\n</script>') >= 0, true, 'index.html embeds src/perf.js unchanged');

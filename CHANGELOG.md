@@ -2,6 +2,16 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.24.0 — Dec 25, 2026
+
+- Works has a Dashboard tab: every project and term contract (FM too) on one row, with what needs attention: past completion, 5 points or more behind programme, cost performance below 0.90, money unpaid for over 60 days, work orders overdue, on hold, claims waiting over 30 days, warranty ending, final payment to record. Press a line to open the right tab
+- Money owed by age, money with the client and retention held, for one project and for all; Excel export with the project list and the cost sheet
+- Portfolio cost report (PDF): cost against budget with CPI and forecast, and the money to collect by age
+- Monthly progress report (PDF) for a project: progress, work of the month, late activities, next month, manpower, variations, work orders and your remarks. Amounts are left out unless you include them
+- Claim status (PDF) on the Claims tab of term contracts and FM: every claim with its dates, amounts, what is owed and for how many days
+- QS Performance: KPI 5 compares the budget earned with the actual cost on live projects; Collections counts the payments recorded on claims and valuations, with the value log only for money not recorded there
+- Bell: warranty ending within 30 days, and warranty over with the final payment not recorded
+
 ## v5.23.0 — Dec 25, 2026
 
 - FM › Valuation & reports has a new page, Budget: one contract year with the income per bill and month, the OCCM allowance used and left, and ARZA’s own spending by head, next to what really happened.

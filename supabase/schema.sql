@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.23.0
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.24.0
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -2372,7 +2372,13 @@ begin
     'quote_lines', coalesce((select jsonb_agg(jsonb_build_object('date', d, 'n', n)) from (select to_char(coalesce(q.quote_date, q.created_at::date), 'YYYY-MM-DD') d, count(*) n
         from quote_lines l join quotes q on q.id = l.quote_id and q.current where l.unit_price is not null group by 1) z), '[]'),
     'suppliers_added', coalesce((select jsonb_agg(jsonb_build_object('date', d, 'n', n)) from (select to_char(created_at, 'YYYY-MM-DD') d, count(*) n from suppliers group by 1) z), '[]'),
-    'values', coalesce((select jsonb_agg(crm_valj(x) order by x.entry_date desc, x.id desc) from value_log x), '[]'));
+    'values', coalesce((select jsonb_agg(crm_valj(x) order by x.entry_date desc, x.id desc) from value_log x), '[]'),
+    -- v5.24.0: money received on valuations and claims, and the cost of the live projects that have a budget (KPI 5)
+    'payments', coalesce((select jsonb_agg(jsonb_build_object('date', z.d, 'arza_no', z.no, 'amount', z.a) order by z.d) from (
+        select to_char(y.paid_on, 'YYYY-MM-DD') d, v.arza_no no, sum(y.amount) a from val_payments y join valuations v on v.id = y.valuation_id group by 1, 2
+        union all select to_char(y.paid_on, 'YYYY-MM-DD'), c.arza_no, sum(y.amount) from payments y join claims c on c.id = y.claim_id group by 1, 2) z), '[]'),
+    'costs', coalesce((select jsonb_agg(jsonb_build_object('arza_no', pr.arza_no, 'title', t.title) || crm_cost_status(pr.arza_no) order by pr.arza_no) from projects pr join tenders t on t.arza_no = pr.arza_no
+        where pr.status in ('Ongoing', 'On hold', 'Completed') and exists (select 1 from cost_budget b where b.arza_no = pr.arza_no)), '[]'));
 end $$;
 
 -- =====================================================================================================
@@ -7538,6 +7544,84 @@ begin
 end $$;
 
 -- =====================================================================================================
+-- v5.24.0: Works › Dashboard and project reports. One row per project the account may read: dates, programme, work orders and, with amounts, the money
+--   (contract, variations, claimed, certified, paid, owed by age, retention, cost against budget earned). Read only; the flags are worked out in src/pjdash.js
+-- =====================================================================================================
+/* money of one project: lump-sum projects from the valuations, term contracts from the claims (and the FM claims still with the client) */
+create or replace function public.crm_pjmoney(pr public.projects) returns jsonb language sql stable security definer set search_path = public set timezone to 'Asia/Brunei' as $$
+  with lv as (select v.* from valuations v where v.arza_no = pr.arza_no and v.status <> 'Draft' order by v.val_no desc limit 1),
+  -- certified and not (fully) paid: amount owed and its age
+  ow as (select coalesce(v.certified, v.amount) - v.paid owed, crm_today() - v.cert_date age from valuations v where v.arza_no = pr.arza_no and v.status in ('Certified', 'Part paid') and coalesce(v.certified, v.amount) - v.paid > 0.005
+    union all select o.owed, o.age from crm_fmowed(pr.arza_no) o),
+  -- with the client, no certificate yet
+  wa as (select v.amount a, crm_today() - v.submitted_on age from valuations v where v.arza_no = pr.arza_no and v.status = 'Submitted'
+    union all select (crm_fmclaim_tot(k.id) ->> 'gross')::numeric, crm_today() - coalesce(k.first_sub_on, k.submitted_on) from fm_claims k where k.arza_no = pr.arza_no and k.status in ('Submitted', 'OIC verified', 'LADs agreed')),
+  cl as (select coalesce(sum(c.gross) filter (where c.status <> 'Draft'), 0) gross, coalesce(sum(c.net) filter (where c.status <> 'Draft'), 0) net, coalesce(sum(c.retention) filter (where c.status <> 'Draft'), 0) ret from claims c where c.arza_no = pr.arza_no),
+  pa as (select coalesce(sum(y.amount) filter (where y.kind = 'Payment'), 0) paid, coalesce(sum(y.amount) filter (where y.kind = 'Retention release'), 0) rel from payments y join claims c on c.id = y.claim_id where c.arza_no = pr.arza_no)
+  select jsonb_build_object('contract', coalesce(t.contract_sum, t.our_sum), 'ceiling', pm.ceiling,
+    'vo_approved', (select coalesce(sum(x.approved_value), 0) from variations v join vo_values x on x.vo_id = v.id where v.arza_no = pr.arza_no and v.status = 'Approved'),
+    'vo_waiting', (select count(*) from variations v where v.arza_no = pr.arza_no and v.status = 'Submitted'),
+    'claimed', case when pr.ptype = 'Project' then coalesce((select v.gross from lv v), 0) else cl.gross + coalesce((select sum(a) from wa), 0) end,
+    'certified', case when pr.ptype = 'Project' then (select coalesce(sum(coalesce(v.certified, v.amount)), 0) from valuations v where v.arza_no = pr.arza_no and v.status in ('Certified', 'Part paid', 'Paid')) else cl.net end,
+    'paid', case when pr.ptype = 'Project' then (select coalesce(sum(v.paid), 0) from valuations v where v.arza_no = pr.arza_no) else pa.paid + pa.rel end,
+    'retention', case when pr.ptype = 'Project' then coalesce((select v.retention - v.released from lv v), 0) else greatest(cl.ret - pa.rel, 0) end,
+    'waiting_n', (select count(*) from wa), 'waiting', (select coalesce(sum(a), 0) from wa), 'waiting_days', (select max(age) from wa),
+    'owed', (select coalesce(sum(owed), 0) from ow), 'owed_days', (select max(age) from ow),
+    'd30', (select coalesce(sum(owed) filter (where age <= 30 or age is null), 0) from ow), 'd60', (select coalesce(sum(owed) filter (where age between 31 and 60), 0) from ow),
+    'd90', (select coalesce(sum(owed) filter (where age between 61 and 90), 0) from ow), 'over90', (select coalesce(sum(owed) filter (where age > 90), 0) from ow),
+    'last_val', (select crm_fd(max(v.period_to)) from valuations v where v.arza_no = pr.arza_no and v.status <> 'Draft'),
+    'cost', case when pr.ptype = 'Project' and exists (select 1 from cost_budget b where b.arza_no = pr.arza_no) then crm_cost_status(pr.arza_no) end,
+    'fa', (select f.status from final_accounts f where f.arza_no = pr.arza_no))
+  from tenders t left join project_money pm on pm.arza_no = pr.arza_no cross join cl cross join pa where t.arza_no = pr.arza_no
+$$;
+create or replace function public.crm_pjdash(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public set timezone to 'Asia/Brunei' as $$
+declare me profiles := crm_needs('project', 'read'); one text := nullif(upper(btrim(coalesce(p ->> 'arza_no', ''))), '');
+begin
+  perform crm_proj_auto();
+  if one is not null then perform crm_needproject(one, 'read'); end if;
+  return jsonb_build_object('today', crm_fd(crm_today()), 'money', crm_can(me.role, 'project', 'money'), 'projects', coalesce((select jsonb_agg(z.j order by z.no) from (
+    select pr.arza_no no, jsonb_build_object('arza_no', pr.arza_no, 'title', t.title, 'client', t.client, 'location', t.location, 'contract_no', coalesce(pr.contract_no, t.tender_ref), 'ptype', pr.ptype, 'is_fm', pr.ptype = 'Term contract' and pr.is_fm, 'status', pr.status,
+      'commencement', crm_fd(pr.commencement_date), 'completion', crm_fd(pr.completion_due), 'eot_days', pr.eot_days, 'revised_due', crm_fd(pr.completion_due + pr.eot_days), 'actual_completion', crm_fd(pr.actual_completion),
+      'days_left', case when pr.status in ('For implementation', 'Ongoing', 'On hold') then (pr.completion_due + pr.eot_days) - crm_today() end,
+      'hold_reason', case when pr.status = 'On hold' then pr.hold_reason end, 'hold_days', pr.hold_days + case when pr.status = 'On hold' and pr.hold_since is not null then greatest(crm_today() - pr.hold_since, 0) else 0 end,
+      'dlp_end', crm_fd(pr.dlp_end), 'final_paid_on', crm_fd(pr.final_paid_on), 'client_rep', pr.client_rep, 'consultant', pr.consultant,
+      'pm', (select string_agg(coalesce(nullif(u.full_name, ''), u.email), ', ' order by u.full_name) from project_members m join profiles u on u.id = m.user_id where m.arza_no = pr.arza_no and m.proj_role = 'pm'),
+      'prog', case when exists (select 1 from prog_activities a where a.arza_no = pr.arza_no) then crm_prog_status(pr.arza_no, crm_today()) end,
+      'wo_open', (select count(*) from work_orders w where w.arza_no = pr.arza_no and (crm_wo_rank(w.status) between 0 and 4 or w.status = 'On hold')),
+      'wo_overdue', (select count(*) from work_orders w where w.arza_no = pr.arza_no and w.status <> 'Cancelled' and crm_wo_rank(w.status) < 5 and w.complete_due < crm_today()),
+      'money', case when crm_project_ok(pr.arza_no, 'money') then crm_pjmoney(pr) end) j
+    from projects pr join tenders t on t.arza_no = pr.arza_no
+    where (one is null or pr.arza_no = one) and (one is not null or pr.status not in ('Archived', 'Cancelled')) and crm_project_ok(pr.arza_no, 'read')) z), '[]'));
+end $$;
+/* what happened on one project in a month, for the monthly progress report */
+create or replace function public.crm_pjmonth(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public set timezone to 'Asia/Brunei' as $$
+declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles := crm_needproject(v_no, 'read'); ms date; me_ date; mon boolean := crm_project_ok(v_no, 'money');
+begin
+  if coalesce(p ->> 'month', '') !~ '^\d{4}-(0[1-9]|1[0-2])$' then raise exception 'The month must be YYYY-MM'; end if;
+  ms := ((p ->> 'month') || '-01')::date; me_ := (ms + interval '1 month' - interval '1 day')::date;
+  return jsonb_build_object('month', p ->> 'month', 'row', crm_pjdash(jsonb_build_object('arza_no', v_no)) #> '{projects,0}',
+    'activities', coalesce((select jsonb_agg(z.j order by z.s) from (select a.sort s, jsonb_build_object('name', a.name, 'pct', a.pct, 'start', crm_fd(coalesce(a.act_start, a.bl_start)), 'finish', crm_fd(coalesce(a.act_finish, a.bl_finish)), 'done', a.pct >= 100) j
+      from prog_activities a where a.arza_no = v_no and a.atype not in ('LOE', 'Start MS') and coalesce(a.act_start, a.bl_start) <= me_ and coalesce(a.act_finish, greatest(a.bl_finish, case when a.pct < 100 and a.act_start is not null then crm_today() end)) >= ms order by a.sort limit 60) z), '[]'),
+    'late', coalesce((select jsonb_agg(jsonb_build_object('name', a.name, 'pct', a.pct, 'finish', crm_fd(a.bl_finish)) order by a.bl_finish) from prog_activities a where a.arza_no = v_no and a.atype not in ('LOE', 'Start MS') and a.bl_finish < least(crm_today(), me_ + 1) and a.pct < 100), '[]'),
+    'next', coalesce((select jsonb_agg(z.j order by z.s) from (select a.sort s, jsonb_build_object('name', a.name, 'pct', a.pct, 'start', crm_fd(coalesce(a.act_start, a.bl_start)), 'finish', crm_fd(a.bl_finish)) j
+      from prog_activities a where a.arza_no = v_no and a.atype not in ('LOE', 'Start MS') and a.pct < 100 and a.bl_start <= me_ + 31 and a.bl_finish > me_ order by a.sort limit 40) z), '[]'),
+    'manpower', (select jsonb_build_object('arza', coalesce(sum(e.workers) filter (where e.party = 'ARZA'), 0), 'others', coalesce(sum(e.workers) filter (where e.party <> 'ARZA'), 0), 'days', count(distinct e.entry_date)) from manpower_entries e where e.arza_no = v_no and e.entry_date between ms and me_),
+    'wo_done', (select count(*) from work_orders w where w.arza_no = v_no and w.completed_on between ms and me_),
+    'wo_new', (select count(*) from work_orders w where w.arza_no = v_no and (w.received_at at time zone 'Asia/Brunei')::date between ms and me_),
+    'variations', coalesce((select jsonb_agg(jsonb_build_object('vo_no', v.vo_no, 'title', v.title, 'status', v.status, 'date', crm_fd(coalesce(v.decided_on, v.submitted_on, v.created_at::date)), 'value', case when mon then (select x.approved_value from vo_values x where x.vo_id = v.id) end) order by v.seq)
+      from variations v where v.arza_no = v_no and (coalesce(v.decided_on, v.submitted_on, v.created_at::date) between ms and me_ or v.status in ('Draft', 'Submitted') and v.created_at::date <= me_)), '[]'),
+    'valuations', case when mon then coalesce((select jsonb_agg(jsonb_build_object('ref', v.ref, 'period_to', crm_fd(v.period_to), 'status', v.status, 'gross', v.gross, 'amount', v.amount, 'certified', v.certified, 'paid', v.paid) order by v.val_no) from valuations v where v.arza_no = v_no and v.period_to <= me_), '[]') end,
+    'status_log', coalesce((select jsonb_agg(jsonb_build_object('to', l.to_status, 'reason', l.reason, 'note', l.note, 'date', crm_fd(l.eff_date)) order by l.id) from project_status_log l where l.arza_no = v_no and l.eff_date between ms and me_), '[]'));
+end $$;
+/* bell: warranty ending within 30 days; warranty over and the final payment not recorded (the project cannot archive itself) */
+create or replace function public.crm_pjalerts(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare me profiles := crm_needs('project', 'read');
+begin
+  return coalesce((select jsonb_agg(jsonb_build_object('arza_no', pr.arza_no, 'title', t.title, 'dlp_end', crm_fd(pr.dlp_end), 'days', pr.dlp_end - crm_today()) order by pr.dlp_end) from projects pr join tenders t on t.arza_no = pr.arza_no
+    where pr.status = 'Completed' and pr.final_paid_on is null and pr.dlp_end <= crm_today() + 30 and crm_can(me.role, 'project', 'manage') and crm_project_ok(pr.arza_no, 'write')), '[]');
+end $$;
+
+-- =====================================================================================================
 -- v5.23.0: FM › Budget - one budget per contract year (cycle): income per bill and month, the OCCM allowance, and ARZA's own spending per head and month
 --   * actuals are read, never typed twice: income = the claim lines by month of work + totals-only claims; OCCM = the register; spending = the FM store
 --     (receipts and PO deliveries, sorted by head) + entries for what never passes the store (salary, fuel, maintenance)
@@ -8348,7 +8432,7 @@ begin
              'crm_vos', 'crm_vosave', 'crm_vostatus', 'crm_vodelete', 'crm_val', 'crm_valact', 'crm_valalerts',
              'crm_cost', 'crm_costbudget', 'crm_costline', 'crm_costimport', 'crm_fa', 'crm_faact', 'crm_costalerts',
              'crm_fm', 'crm_occmget', 'crm_occmsave', 'crm_occmstatus', 'crm_occmdelete', 'crm_fmalerts',
-             'crm_fmclaims', 'crm_fmbq', 'crm_fmbqimport', 'crm_fmsetup', 'crm_fmclaim', 'crm_fmclaimsave', 'crm_fmladimport', 'crm_fmladset', 'crm_fmatt', 'crm_fmclaimstatus', 'crm_fmclaimdelete', 'crm_fmhold', 'crm_fmdocs', 'crm_fmcheck', 'crm_fmcheckbook', 'crm_fmout', 'crm_fm5', 'crm_fmhist', 'crm_fmbudget', 'crm_fmbudgetsave', 'crm_fmspend', 'crm_fmcollect', 'crm_fmclaimnext', 'crm_fmcycle', 'crm_fmweek', 'crm_fmweeksave', 'crm_fmdash', 'crm_fmval', 'crm_fmstore', 'crm_fmbuy', 'crm_fmbuydelete', 'crm_fmissue',
+             'crm_fmclaims', 'crm_fmbq', 'crm_fmbqimport', 'crm_fmsetup', 'crm_fmclaim', 'crm_fmclaimsave', 'crm_fmladimport', 'crm_fmladset', 'crm_fmatt', 'crm_fmclaimstatus', 'crm_fmclaimdelete', 'crm_fmhold', 'crm_fmdocs', 'crm_fmcheck', 'crm_fmcheckbook', 'crm_fmout', 'crm_fm5', 'crm_fmhist', 'crm_fmbudget', 'crm_fmbudgetsave', 'crm_fmspend', 'crm_pjdash', 'crm_pjmonth', 'crm_pjalerts', 'crm_fmcollect', 'crm_fmclaimnext', 'crm_fmcycle', 'crm_fmweek', 'crm_fmweeksave', 'crm_fmdash', 'crm_fmval', 'crm_fmstore', 'crm_fmbuy', 'crm_fmbuydelete', 'crm_fmissue',
              'crm_occmpricing', 'crm_occmprice', 'crm_occmrev', 'crm_occmrevget', 'crm_sorfind', 'crm_jirasync') loop
     execute format('grant execute on function %s to authenticated', f.sig);
   end loop;
@@ -10198,7 +10282,7 @@ create index if not exists est_prelims_no on public.est_prelims (arza_no);
 create or replace function public.crm_bell(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
 declare me profiles := crm_need(false); out jsonb := '{}'; bad text[] := '{}'; k text; r jsonb;
 begin
-  foreach k in array array['tc', 'prog', 'mp', 'po', 'val', 'cost', 'fm', 'pr'] loop
+  foreach k in array array['tc', 'prog', 'mp', 'po', 'val', 'cost', 'fm', 'pj', 'pr'] loop
     if not (case k when 'pr' then crm_can(me.role, 'pricing', 'write') when 'fm' then crm_can(me.role, 'project', 'money') else crm_can(me.role, 'project', 'read') end) then continue; end if;
     begin
       execute format('select public.%I($1)', 'crm_' || k || 'alerts') into r using '{}'::jsonb;
