@@ -8,6 +8,7 @@ Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs change
 - Every takeoff name is put on a BQ item: by its reference, as in an earlier import, or typed by you. Similar items are only suggested. Names can be left out
 - Units are cleaned (m², sq m, ea), feet and yards become metres, and quantities that are not plain numbers are listed instead of guessed
 - The result is a measure set as before, so the comparison with the BQ, the reports and the valuations use it the same way. Use it on a tender to check the client’s quantities against your takeoff
+- On screens up to 1360 px wide the menu bar no longer runs past the edge for long names
 
 ## v5.26.0 — Dec 25, 2026
 
