@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.21.0
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.22.0
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -5997,6 +5997,15 @@ create table if not exists public.fm_claim_docs (
   sort int not null default 0
 );
 create index if not exists fm_claim_docs_claim on public.fm_claim_docs (claim_id);
+-- v5.22.0: item amounts of the past claims (kept as totals): what each one claimed per BQ item and month, read from the 5-year claim workbook.
+--   They only explain the total of the past claim; the total itself (h_gross) stays as recorded
+create table if not exists public.fm_hist_lines (
+  claim_id bigint not null references public.fm_claims (id) on delete cascade,
+  item_id bigint not null references public.fm_items (id) on delete cascade,
+  period date not null, amt numeric(16, 2) not null,
+  primary key (claim_id, item_id, period)
+);
+create index if not exists fm_hist_lines_item on public.fm_hist_lines (item_id, period);
 
 /* item label as on the claim: the REF of AttachmentA made unique by the import (C7/3 2.1.1 A, A1/1 A), else bill + building no. + letter */
 create or replace function public.crm_fmitem_label(i public.fm_items) returns text language sql immutable as $$
@@ -6071,13 +6080,17 @@ create or replace function public.crm_fmclaim_tot(p_id bigint) returns jsonb lan
 $$;
 /* v4.6.4: items of this claim already claimed for the same month in another claim (MOE claims are split by bill and month) */
 create or replace function public.crm_fmdups(p_id bigint) returns jsonb language sql stable security definer set search_path = public as $$
-  select coalesce(jsonb_agg(jsonb_build_object('label', crm_fmitem_label(i), 'period', to_char(l.period, 'YYYY-MM'), 'claim_no', o.claim_no) order by l.period, i.seq), '[]')
-  from fm_claim_lines l join fm_items i on i.id = l.item_id
-    join fm_claim_lines ol on ol.item_id = l.item_id and ol.period = l.period and ol.claim_id <> l.claim_id and ol.inc
-    join fm_claims o on o.id = ol.claim_id and not o.history
-  where l.claim_id = p_id and l.inc
-$$;
-create or replace function public.crm_fmclaimj(c public.fm_claims) returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('label', z.label, 'period', to_char(z.period, 'YYYY-MM'), 'claim_no', z.claim_no) order by z.period, z.seq), '[]') from (
+    select crm_fmitem_label(i) label, l.period, o.claim_no, i.seq
+    from fm_claim_lines l join fm_items i on i.id = l.item_id
+      join fm_claim_lines ol on ol.item_id = l.item_id and ol.period = l.period and ol.claim_id <> l.claim_id and ol.inc
+      join fm_claims o on o.id = ol.claim_id and not o.history
+    where l.claim_id = p_id and l.inc
+    union all   -- v5.22.0: past claims whose item amounts are loaded
+    select crm_fmitem_label(i), l.period, o.claim_no, i.seq
+    from fm_claim_lines l join fm_items i on i.id = l.item_id join fm_hist_lines h on h.item_id = l.item_id and h.period = l.period and h.amt > 0 join fm_claims o on o.id = h.claim_id
+    where l.claim_id = p_id and l.inc) z
+$$;create or replace function public.crm_fmclaimj(c public.fm_claims) returns jsonb language sql stable security definer set search_path = public as $$
   select jsonb_build_object('id', c.id, 'arza_no', c.arza_no, 'claim_no', c.claim_no, 'rev', c.rev, 'period', to_char(c.period, 'YYYY-MM'),
     'period_from', crm_fd(c.period), 'period_to', crm_fd((c.period + interval '1 month' - interval '1 day')::date), 'history', c.history, 'status', c.status,
     'submitted_on', crm_fd(c.submitted_on), 'lad_agreed_on', crm_fd(c.lad_agreed_on), 'lad_agreed', c.lad_agreed, 'certified_on', crm_fd(c.certified_on),
@@ -6134,6 +6147,8 @@ begin
   if jsonb_array_length(p -> 'rows') > 5000 then raise exception 'Too many rows (max 5 000)'; end if;
   if exists (select 1 from fm_claim_lines l join fm_items i on i.id = l.item_id where i.arza_no = v_no) then
     raise exception 'The FM BQ of % is used by monthly claims - it cannot be replaced', v_no; end if;
+  if exists (select 1 from fm_hist_lines h join fm_items i on i.id = h.item_id where i.arza_no = v_no) then
+    raise exception 'The item amounts of the past claims use the FM BQ of % - clear them first (Claims › 5-year view)', v_no; end if;
   for x in select * from jsonb_array_elements(p -> 'rows') loop
     if coalesce(btrim(x ->> 'bill'), '') !~ '^[A-Z]\d{1,2}$' then raise exception 'Bill must look like A1 or C7 (row %)', n + 1; end if;
     if length(btrim(coalesce(x ->> 'description', ''))) < 1 then raise exception 'Description missing (row %)', n + 1; end if;
@@ -6252,7 +6267,8 @@ declare n int;
 begin
   insert into fm_claim_lines (claim_id, item_id, period, inc, vacant, qty)
     select c.id, i.id, p_month,
-      coalesce(pl.inc, i.active) and not exists (select 1 from fm_claim_lines o join fm_claims oc on oc.id = o.claim_id where o.item_id = i.id and o.period = p_month and o.inc and o.claim_id <> c.id),
+      coalesce(pl.inc, i.active) and not exists (select 1 from fm_claim_lines o join fm_claims oc on oc.id = o.claim_id where o.item_id = i.id and o.period = p_month and o.inc and o.claim_id <> c.id)
+        and not exists (select 1 from fm_hist_lines h where h.item_id = i.id and h.period = p_month and h.amt > 0),
       coalesce(pl.vacant, false), case when i.basis = 'Lump sum' then pl.qty end
     from fm_items i
       left join lateral (select l.inc, l.vacant, l.qty from fm_claim_lines l where l.item_id = i.id and l.claim_id <> c.id and l.period < p_month order by l.period desc limit 1) pl on true
@@ -6428,6 +6444,10 @@ begin
   perform crm_log('project', c.arza_no, 'FM Claim No. ' || c.claim_no || ': ' || n || ' work requests tied to BQ items');
   return crm_out(crm_fmclaim(jsonb_build_object('id', c.id)));
 end $$;
+/* v5.22.0: quantity behind an amount of a past claim (months, lots, share of a lump sum) */
+create or replace function public.crm_fmhistq(i public.fm_items, p_amt numeric) returns numeric language sql immutable as $$
+  select case when i.basis in ('Lump sum', 'Instalment') then case when i.amount > 0 then round(p_amt / i.amount, 4) else 0 end when i.rate > 0 then round(p_amt / i.rate, 4) else 0 end
+$$;
 /* v4.6.5: AttachmentA of a claim - per BQ item: tender, work done previous (claims with a lower no.), this claim, to date, % (claims kept in the app only) */
 create or replace function public.crm_fmatt(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
 declare c fm_claims;
@@ -6436,7 +6456,7 @@ begin
   if not found then raise exception 'FM claim not found'; end if;
   perform crm_fmneed(c.arza_no, 'read');
   return jsonb_build_object('claim_no', c.claim_no,
-    'history', coalesce((select jsonb_agg(jsonb_build_object('claim_no', h.claim_no, 'gross', h.h_gross) order by h.claim_no) from fm_claims h where h.arza_no = c.arza_no and h.history and h.claim_no < c.claim_no), '[]'),
+    'history', coalesce((select jsonb_agg(jsonb_build_object('claim_no', h.claim_no, 'gross', h.h_gross) order by h.claim_no) from fm_claims h where h.arza_no = c.arza_no and h.history and h.claim_no < c.claim_no and not exists (select 1 from fm_hist_lines z where z.claim_id = h.id)), '[]'),
     'items', coalesce((select jsonb_agg(jsonb_build_object('item_id', i.id, 'bill', i.bill, 'page', i.page, 'bldg_no', i.bldg_no, 'bldg', i.bldg, 'letter', i.letter, 'label', crm_fmitem_label(i),
         'description', i.description, 'unit', i.unit, 'basis', i.basis, 'rate', i.rate, 'qty', i.qty, 'amount', i.amount,
         'prev_qty', coalesce(z.pq, 0), 'prev_amt', coalesce(z.pa, 0), 'cur_qty', coalesce(z.cq, 0), 'cur_amt', coalesce(z.ca, 0)) order by i.seq)
@@ -6446,8 +6466,9 @@ begin
         from (select l.claim_id, v.claim a,
                 case i.basis when 'Monthly' then case when i.rate > 0 then round(v.claim / i.rate, 4) else 0 end
                   when 'Instalment' then case when l.vacant then 0 else coalesce(l.qty, 1) end else coalesce(l.qty, 0) end q
-              from fm_claim_lines l cross join lateral crm_fmline(i, l) v where l.item_id = i.id and l.inc) y
-        join fm_claims k on k.id = y.claim_id and not k.history and (k.claim_no < c.claim_no or k.id = c.id)) z on true
+              from fm_claim_lines l cross join lateral crm_fmline(i, l) v where l.item_id = i.id and l.inc
+              union all select h.claim_id, h.amt, crm_fmhistq(i, h.amt) from fm_hist_lines h where h.item_id = i.id) y   -- v5.22.0
+        join fm_claims k on k.id = y.claim_id and (k.claim_no < c.claim_no or k.id = c.id)) z on true
       where i.arza_no = c.arza_no), '[]'));
 end $$;
 /* certified FM claim -> term-contract claim (TAFIS, payments, retention, aging as v4.2) */
@@ -6667,17 +6688,21 @@ create or replace function public.crm_fmoutmatch(i public.fm_items, o public.fm_
       select 1 from unnest(string_to_array(a, '+')) w where btrim(w) <> '' and position(btrim(w) in lower(coalesce(i.bldg, '') || ' ' || i.description)) = 0))
 $$;
 /* what was claimed per item and month over all the contract's claims (this one included); past claims kept as totals have no items */
+drop function if exists public.crm_fmitemlog(text, bigint[], date, date);   -- v5.22.0: + hist
 create or replace function public.crm_fmitemlog(p_no text, p_items bigint[] default null, p_from date default null, p_to date default null)
-returns table (claim_id bigint, claim_no int, status text, item_id bigint, period date, q numeric, amt numeric, ded numeric, req numeric, act numeric, vacant boolean)
+returns table (claim_id bigint, claim_no int, status text, item_id bigint, period date, q numeric, amt numeric, ded numeric, req numeric, act numeric, vacant boolean, hist boolean)
 language sql stable security definer set search_path = public as $$
   select k.id, k.claim_no, k.status, i.id, l.period,
     case i.basis when 'Monthly' then case when i.rate > 0 then round(v.claim / i.rate, 4) else 0 end
       when 'Instalment' then case when l.vacant then 0 else coalesce(l.qty, 1) end else case when l.vacant then 0 else coalesce(l.qty, 0) end end,
-    v.claim, v.work_rate - v.claim, l.req, l.act, l.vacant
+    v.claim, v.work_rate - v.claim, l.req, l.act, l.vacant, false
   from fm_claims k join fm_claim_lines l on l.claim_id = k.id join fm_items i on i.id = l.item_id cross join lateral crm_fmline(i, l) v
   where k.arza_no = p_no and not k.history and l.inc and (p_items is null or l.item_id = any (p_items)) and (p_from is null or l.period >= p_from) and (p_to is null or l.period <= p_to)
-$$;
-create or replace function public.crm_fmf(p_code text, p_sev text, p_where text, p_what text, p_fix text, p_amount numeric default null) returns jsonb language sql immutable as $$
+  union all
+  select k.id, k.claim_no, k.status, i.id, h.period, case when i.basis = 'Instalment' then 1 else crm_fmhistq(i, h.amt) end, h.amt, case when i.basis = 'Monthly' then i.rate - h.amt else 0 end, null, null, false, true
+  from fm_claims k join fm_hist_lines h on h.claim_id = k.id join fm_items i on i.id = h.item_id
+  where k.arza_no = p_no and (p_items is null or h.item_id = any (p_items)) and (p_from is null or h.period >= p_from) and (p_to is null or h.period <= p_to)
+$$;create or replace function public.crm_fmf(p_code text, p_sev text, p_where text, p_what text, p_fix text, p_amount numeric default null) returns jsonb language sql immutable as $$
   select jsonb_build_object('code', p_code, 'sev', p_sev, 'where', p_where, 'what', p_what, 'fix', p_fix, 'amount', p_amount)
 $$;
 /* the findings of one claim. sev: error (needs a reason to submit) | warn | info */
@@ -6715,11 +6740,11 @@ begin
     -- claimed above the BQ quantity or amount
     n := 0;
     for r in
-      select i.bill, crm_fmitem_label(i) lab, i.description ds, i.basis, i.qty, i.amount, i.unit, sum(g.q) + case when i.basis = 'Instalment' then i.inst_prev_n else 0 end q, sum(g.amt) + case when i.basis = 'Instalment' then i.inst_prev_amt else 0 end a
-      from crm_fmitemlog(c.arza_no, (select coalesce(array_agg(i0.id), '{}') from fm_items i0 where i0.id = any (ids) and (i0.basis <> 'Monthly' or (i0.qty > 0 and (select count(*) from fm_claim_lines z where z.item_id = i0.id and z.inc) > i0.qty)))) g
+      select i.bill, crm_fmitem_label(i) lab, i.description ds, i.basis, i.qty, i.amount, i.unit, sum(g.q) + case when i.basis = 'Instalment' and not bool_or(g.hist) then i.inst_prev_n else 0 end q, sum(g.amt) + case when i.basis = 'Instalment' and not bool_or(g.hist) then i.inst_prev_amt else 0 end a
+      from crm_fmitemlog(c.arza_no, (select coalesce(array_agg(i0.id), '{}') from fm_items i0 where i0.id = any (ids) and (i0.basis <> 'Monthly' or (i0.qty > 0 and (select count(*) from fm_claim_lines z where z.item_id = i0.id and z.inc) + (select count(*) from fm_hist_lines z where z.item_id = i0.id) > i0.qty)))) g
         join fm_items i on i.id = g.item_id group by i.id
       having (i.basis in ('Quantity', 'Monthly') and i.qty > 0 and sum(g.q) > i.qty + 0.001) or (i.basis = 'Lump sum' and sum(g.q) > 1.0001)
-          or (i.basis <> 'Monthly' and i.amount > 0 and sum(g.amt) + case when i.basis = 'Instalment' then i.inst_prev_amt else 0 end > i.amount + 0.05)
+          or (i.basis <> 'Monthly' and i.amount > 0 and sum(g.amt) + case when i.basis = 'Instalment' and not bool_or(g.hist) then i.inst_prev_amt else 0 end > i.amount + 0.05)
       order by i.seq loop
       n := n + 1; exit when n > 12;
       f := f || crm_fmf('over', 'error', r.lab, left(r.ds, 80) || ': claimed to date '
@@ -6787,6 +6812,7 @@ begin
     select count(*), sum(i.rate), string_agg(crm_fmitem_label(i), ', ' order by i.seq) into n, am, s from fm_claim_lines l join fm_items i on i.id = l.item_id
       where l.claim_id = c.id and not l.inc and i.active and i.basis = 'Monthly' and i.rate > 0 and coalesce(btrim(l.note), '') = ''
         and not exists (select 1 from fm_claim_lines o join fm_claims k on k.id = o.claim_id and not k.history where o.item_id = l.item_id and o.period = l.period and o.inc)
+        and not exists (select 1 from fm_hist_lines h where h.item_id = l.item_id and h.period = l.period)
         and not exists (select 1 from fm_out o where o.arza_no = c.arza_no and crm_fmoutmatch(i, o));
     if n > 0 then f := f || crm_fmf('leftout', 'warn', 'Not claimed', n || ' monthly item' || case when n = 1 then ' is' else 's are' end || ' left out and not on any other claim for the month: ' || left(s, 160) || '.', 'Claim them if the work was done, or note why not.', am); end if;
     -- LADs
@@ -6811,8 +6837,8 @@ begin
       end loop;
     end if;
     -- what the prints will miss
-    select count(*), sum(h_gross) into n, am from fm_claims where arza_no = c.arza_no and history and claim_no < c.claim_no;
-    if n > 0 then f := f || crm_fmf('previous', 'warn', 'AttachmentA', n || ' earlier claim(s) are kept as totals only (B$' || crm_m(am) || '), so the Previous column of AttachmentA leaves them out.', 'Compare the Previous column with the last claim sent before you print AttachmentA.'); end if;
+    select count(*), sum(h_gross) into n, am from fm_claims h where arza_no = c.arza_no and history and claim_no < c.claim_no and not exists (select 1 from fm_hist_lines z where z.claim_id = h.id);
+    if n > 0 then f := f || crm_fmf('previous', 'warn', 'AttachmentA', n || ' earlier claim(s) are kept as totals only (B$' || crm_m(am) || '), so the Previous column of AttachmentA leaves them out.', 'Load their item amounts in FM › Claims › 5-year view, or compare the Previous column with the last claim sent.'); end if;
   end if;
   if coalesce(btrim(t.bank), '') = '' or coalesce(btrim(t.invoice_to), '') = '' or coalesce(btrim(t.signatory), '') = '' or coalesce(btrim(pr.contract_no), '') = '' then
     f := f || crm_fmf('setup', 'warn', 'Cover letter', 'The cover letter has no ' || concat_ws(', ', case when coalesce(btrim(t.bank), '') = '' then 'bank details' end, case when coalesce(btrim(t.invoice_to), '') = '' then 'addressee' end,
@@ -6893,6 +6919,52 @@ begin
   return coalesce((select jsonb_agg(jsonb_build_object('id', o.id, 'place', o.place, 'match', o.match, 'bills', coalesce(array_to_string(o.bills, ', '), ''), 'kind', o.kind, 'from_on', crm_fd(o.from_on), 'to_on', crm_fd(o.to_on), 'note', o.note,
       'items', (select count(*) from fm_items i where i.arza_no = v_no and crm_fmoutmatch(i, o)), 'in_bills', (select string_agg(distinct i.bill, ', ') from fm_items i where i.arza_no = v_no and crm_fmoutmatch(i, o))) order by o.from_on, o.id)
     from fm_out o where o.arza_no = v_no), '[]');
+end $$;
+/* v5.22.0: the 5-year view - every BQ item by month, all claims together. cells: [item, month, amount, claim no.]; claims with no item amounts are listed with their total */
+create or replace function public.crm_fm5(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public set timezone to 'Asia/Brunei' as $$
+declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles := crm_fmneed(v_no, 'read'); st date; mo int; pct numeric; lf text;
+begin
+  mo := coalesce((select months from fm_terms where arza_no = v_no), 60);
+  st := date_trunc('month', coalesce((select commencement_date from projects where arza_no = v_no), (select min(period) from fm_claims where arza_no = v_no), crm_today()))::date;
+  return jsonb_build_object('arza_no', v_no, 'today', crm_fd(crm_today()), 'start', to_char(st, 'YYYY-MM'), 'months', mo,
+    'project', (select jsonb_build_object('title', tt.title, 'client', tt.client, 'contract_no', coalesce(pr.contract_no, tt.tender_ref)) from projects pr join tenders tt on tt.arza_no = pr.arza_no where pr.arza_no = v_no),
+    'bill_names', coalesce((select bill_names from fm_terms where arza_no = v_no), '{}'),
+    'items', coalesce((select jsonb_agg(jsonb_build_object('id', i.id, 'bill', i.bill, 'page', i.page, 'bldg_no', i.bldg_no, 'bldg', i.bldg, 'letter', i.letter, 'label', crm_fmitem_label(i), 'description', i.description,
+        'unit', i.unit, 'rate', i.rate, 'qty', i.qty, 'amount', i.amount, 'basis', i.basis, 'active', i.active) order by i.seq) from fm_items i where i.arza_no = v_no), '[]'),
+    'cells', coalesce((select jsonb_agg(jsonb_build_array(g.item_id, to_char(g.period, 'YYYY-MM'), g.amt, g.claim_no) order by g.claim_no) from crm_fmitemlog(v_no) g), '[]'),
+    'out', coalesce((select jsonb_agg(jsonb_build_array(i.id, crm_fd(o.from_on), crm_fd(o.to_on))) from fm_out o join fm_items i on i.arza_no = v_no and crm_fmoutmatch(i, o) where o.arza_no = v_no), '[]'),
+    'claims', coalesce((select jsonb_agg(jsonb_build_object('id', k.id, 'claim_no', k.claim_no, 'period', to_char(k.period, 'YYYY-MM'), 'status', k.status, 'history', k.history, 'bills', k.bills_text,
+        'gross', (z.t ->> 'gross')::numeric, 'lad', coalesce(k.lad_agreed, (z.t ->> 'lad')::numeric), 'certified', k.certified, 'items', case when k.history then (select sum(h.amt) from fm_hist_lines h where h.claim_id = k.id) else (z.t ->> 'gross')::numeric end,
+        'retention', pay.retention, 'pay', pay.status) order by k.claim_no)
+      from fm_claims k cross join lateral (select crm_fmclaim_tot(k.id) t) z left join claims pay on pay.id = k.claim_id where k.arza_no = v_no), '[]'),
+    'wo', coalesce((select jsonb_agg(jsonb_build_object('claim_no', k.claim_no, 'period', to_char(k.period, 'YYYY-MM'), 'status', k.status, 'gross', k.gross, 'retention', k.retention) order by k.period, k.claim_no) from claims k where k.arza_no = v_no and coalesce(k.source, '') <> 'fm'), '[]'),
+    'can', jsonb_build_object('write', crm_project_ok(v_no, 'write') and crm_can(me.role, 'project', 'claim')));
+end $$;
+/* item amounts of the past claims: the whole list replaces what was loaded before; {clear:true} takes it off. The totals of the claims never change */
+create or replace function public.crm_fmhist(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles := crm_fmneed(v_no, 'write'); n int; bad text;
+begin
+  if coalesce((p ->> 'clear')::boolean, false) then
+    delete from fm_hist_lines where claim_id in (select id from fm_claims where arza_no = v_no);
+    get diagnostics n = row_count;
+    perform crm_log('project', v_no, 'FM past claims: item amounts cleared (' || n || ')');
+    return crm_out(jsonb_build_object('cleared', n));
+  end if;
+  if p -> 'cells' is null or jsonb_typeof(p -> 'cells') <> 'array' or jsonb_array_length(p -> 'cells') = 0 then raise exception 'No item amounts to load'; end if;
+  if jsonb_array_length(p -> 'cells') > 100000 then raise exception 'Too many amounts (max 100 000)'; end if;
+  select x::text into bad from jsonb_array_elements(p -> 'cells') x where jsonb_typeof(x) <> 'array' or coalesce(x ->> 0, '') !~ '^\d{1,3}$' or coalesce(x ->> 1, '') !~ '^\d+$' or coalesce(x ->> 2, '') !~ '^\d{4}-(0[1-9]|1[0-2])$' or coalesce(x ->> 3, '') !~ '^-?\d{1,12}(\.\d{1,4})?$' limit 1;
+  if bad is not null then raise exception 'Row not understood: %', left(bad, 100); end if;
+  select x ->> 0 into bad from jsonb_array_elements(p -> 'cells') x where not exists (select 1 from fm_claims k where k.arza_no = v_no and k.history and k.claim_no = (x ->> 0)::int) limit 1;
+  if bad is not null then raise exception 'Claim No. % is not a past claim kept as totals', bad; end if;
+  select x ->> 1 into bad from jsonb_array_elements(p -> 'cells') x where not exists (select 1 from fm_items i where i.arza_no = v_no and i.id = (x ->> 1)::bigint) limit 1;
+  if bad is not null then raise exception 'BQ item % is not in this FM BQ', bad; end if;
+  delete from fm_hist_lines where claim_id in (select id from fm_claims where arza_no = v_no);
+  insert into fm_hist_lines (claim_id, item_id, period, amt)
+    select k.id, (x ->> 1)::bigint, ((x ->> 2) || '-01')::date, sum(round((x ->> 3)::numeric, 2)) from jsonb_array_elements(p -> 'cells') x join fm_claims k on k.arza_no = v_no and k.claim_no = (x ->> 0)::int group by 1, 2, 3;
+  get diagnostics n = row_count;
+  perform crm_log('project', v_no, 'FM past claims: ' || n || ' item amounts loaded from ' || left(coalesce(p ->> 'file', 'a workbook'), 120));
+  return crm_out(jsonb_build_object('n', n, 'claims', (select jsonb_agg(jsonb_build_object('claim_no', k.claim_no, 'gross', k.h_gross, 'items', (select sum(h.amt) from fm_hist_lines h where h.claim_id = k.id)) order by k.claim_no)
+    from fm_claims k where k.arza_no = v_no and k.history)));
 end $$;
 /* delete a draft (or, admin, a past claim) */
 create or replace function public.crm_fmclaimdelete(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
@@ -7914,6 +7986,7 @@ alter table public.fm_lads enable row level security;
 alter table public.fm_claim_events enable row level security;
 alter table public.fm_claim_docs enable row level security;
 alter table public.fm_out enable row level security;   -- v5.21.0
+alter table public.fm_hist_lines enable row level security;   -- v5.22.0
 -- v4.6.2 weekly QS FM report
 alter table public.fm_weekly enable row level security;
 -- v4.6.3 FM store
@@ -8037,7 +8110,7 @@ begin
   drop policy if exists crm_read on public.fm_lads;
   create policy crm_read on public.fm_lads for select to authenticated using (exists (select 1 from public.fm_claims c where c.id = fm_lads.claim_id and public.crm_project_ok(c.arza_no, 'money')));
   -- v5.5.0: claim history and evidence checklist follow their claim
-  foreach t in array array['fm_claim_events', 'fm_claim_docs'] loop
+  foreach t in array array['fm_claim_events', 'fm_claim_docs', 'fm_hist_lines'] loop
     execute format('drop policy if exists crm_read on public.%I', t);
     execute format('create policy crm_read on public.%I for select to authenticated using (exists (select 1 from public.fm_claims c where c.id = %I.claim_id and public.crm_project_ok(c.arza_no, ''money'')))', t, t);
   end loop;
@@ -8082,8 +8155,8 @@ revoke all on public.occm, public.occm_log from anon, authenticated;
 grant select on public.occm, public.occm_log to authenticated;
 revoke all on public.fm_terms, public.fm_items, public.fm_claims, public.fm_claim_lines, public.fm_lads, public.fm_claim_events, public.fm_claim_docs from anon, authenticated;
 grant select on public.fm_terms, public.fm_items, public.fm_claims, public.fm_claim_lines, public.fm_lads, public.fm_claim_events, public.fm_claim_docs to authenticated;
-revoke all on public.fm_out from anon, authenticated;
-grant select on public.fm_out to authenticated;
+revoke all on public.fm_out, public.fm_hist_lines from anon, authenticated;
+grant select on public.fm_out, public.fm_hist_lines to authenticated;
 revoke all on public.fm_weekly from anon, authenticated;
 grant select on public.fm_weekly to authenticated;
 revoke all on public.fm_purchases from anon, authenticated;
@@ -8119,7 +8192,7 @@ begin
              'crm_vos', 'crm_vosave', 'crm_vostatus', 'crm_vodelete', 'crm_val', 'crm_valact', 'crm_valalerts',
              'crm_cost', 'crm_costbudget', 'crm_costline', 'crm_costimport', 'crm_fa', 'crm_faact', 'crm_costalerts',
              'crm_fm', 'crm_occmget', 'crm_occmsave', 'crm_occmstatus', 'crm_occmdelete', 'crm_fmalerts',
-             'crm_fmclaims', 'crm_fmbq', 'crm_fmbqimport', 'crm_fmsetup', 'crm_fmclaim', 'crm_fmclaimsave', 'crm_fmladimport', 'crm_fmladset', 'crm_fmatt', 'crm_fmclaimstatus', 'crm_fmclaimdelete', 'crm_fmhold', 'crm_fmdocs', 'crm_fmcheck', 'crm_fmcheckbook', 'crm_fmout', 'crm_fmcollect', 'crm_fmclaimnext', 'crm_fmcycle', 'crm_fmweek', 'crm_fmweeksave', 'crm_fmdash', 'crm_fmval', 'crm_fmstore', 'crm_fmbuy', 'crm_fmbuydelete', 'crm_fmissue',
+             'crm_fmclaims', 'crm_fmbq', 'crm_fmbqimport', 'crm_fmsetup', 'crm_fmclaim', 'crm_fmclaimsave', 'crm_fmladimport', 'crm_fmladset', 'crm_fmatt', 'crm_fmclaimstatus', 'crm_fmclaimdelete', 'crm_fmhold', 'crm_fmdocs', 'crm_fmcheck', 'crm_fmcheckbook', 'crm_fmout', 'crm_fm5', 'crm_fmhist', 'crm_fmcollect', 'crm_fmclaimnext', 'crm_fmcycle', 'crm_fmweek', 'crm_fmweeksave', 'crm_fmdash', 'crm_fmval', 'crm_fmstore', 'crm_fmbuy', 'crm_fmbuydelete', 'crm_fmissue',
              'crm_occmpricing', 'crm_occmprice', 'crm_occmrev', 'crm_occmrevget', 'crm_sorfind', 'crm_jirasync') loop
     execute format('grant execute on function %s to authenticated', f.sig);
   end loop;
