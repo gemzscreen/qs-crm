@@ -2,6 +2,15 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.22.0 — Dec 25, 2026
+
+- FM › Claims has a new page, 5-year view: every BQ item by month with all claims together, in the layout of the 5 Year Claim - Attachment A workbook. A heading on the first item of a group, tendered amount = rate × quantity, one subtotal per page, one collection per bill, then LADs, other deductions, retention and the net.
+- Each amount has the colour of its claim, and the columns after the months show this contract year, the years before, to date, % done and the balance of the BQ.
+- Only what is not claimed: finished months with nothing claimed for a monthly item, and quarterly, half-yearly and yearly items that are due. Places not under FM are left out.
+- Excel for one contract year or for all years so far, with formulas for the tendered amounts, subtotals, collections, summary and net, and a sheet that compares each claim with its items.
+- Load past claims from a workbook: the amounts of your own 5-year workbook go onto the BQ items of the past claims. You see first which claims agree with their recorded total and which rows are not in the BQ. The claims and their totals never change.
+- Once loaded, the past amounts are in the Previous column of AttachmentA, a new monthly claim leaves out what is already claimed, and the claim check finds an item claimed twice against a past claim.
+
 ## v5.21.0 — 25 Dec 2026
 
 - FM › Claims: every claim has a Check tab. It lists what is wrong in plain words and what to do about it: a claim number or month that does not fit, an item claimed twice, above the BQ quantity, or too often for a half-yearly, yearly or quarterly item, work claimed at a place that is vacant or in its defects period, a deduction copied from the month before, the work request list of another month, a LAD charged twice, typed amounts and vacant lines without a reason, monthly items forgotten, and missing evidence.
