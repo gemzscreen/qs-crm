@@ -16,6 +16,10 @@
   function billSort(a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : (+a.slice(1)) - (+b.slice(1)); }
   function addMonth(ym, n) { var k = +ym.slice(0, 4) * 12 + (+ym.slice(5, 7)) - 1 + n; return Math.floor(k / 12) + '-' + String(k % 12 + 1).padStart(2, '0'); }
 
+  /* work rate of a quantity item: the full rate of every round started (the database does the same: crm_fmqrate) */
+  function qtyRate(rate, qty, amt, vacant) { var r = +rate || 0, q = num(qty), a = num(amt); if (vacant) return r2(r * Math.max(Math.ceil(q == null ? 1 : q), 1));
+    var n = a > 0 && !q && r > 0 ? Math.ceil(r4(a / r)) : Math.ceil(q || 0); return Math.max(a != null ? a : r2(r * (q || 0)), r2(r * n)); }
+
   /* The Summary Bill lists the work rate of every place in the claim, also the ones deducted in full; AttachmentA only shows an amount or nothing.
      Walk both in BQ order: a row is one item, or a whole building (Bill C7), with the same work rate (times the months) and the same gross. */
   function align(rows, its) {
@@ -23,14 +27,14 @@
     var grp = function (q) { var a = its[q], L = [], j = q; if (q > 0 && its[q - 1].bldg_no === a.bldg_no && its[q - 1].bldg === a.bldg) return null;
       while (j < its.length && its[j].bldg_no === a.bldg_no && its[j].bldg === a.bldg) { L.push(its[j]); j++; } return L.length > 1 ? L : null; };
     var fits = function (L, x) { var w = 0, c = 0; L.forEach(function (i) { w += +i.rate || 0; c += i.cur; }); if (!near(c, x.gross, 0.02)) return 0;
-      if (L.length === 1 && L[0].basis !== 'Monthly') return near(x.wr, c, 0.02) ? 1 : 0;
+      if (L.length === 1 && L[0].basis !== 'Monthly' && L[0].basis !== 'Quantity') return near(x.wr, c, 0.02) ? 1 : 0;
       var m = w > 0 ? x.wr / w : 0, n = Math.round(m); return n >= 1 && n <= 12 && near(w * n, x.wr, 0.02) ? n : 0; };
     R.forEach(function (x) { var hit = null;
       [true, false].forEach(function (strict) { if (hit) return;
         for (var q = p; q < its.length && !hit; q++) { var one = [its[q]], n = fits(one, x), g;
           if (n && (!strict || same(x.desc, its[q].description) || same(x.desc, its[q].bldg))) hit = { L: one, n: n, q: q };
           else if ((g = grp(q)) && (n = fits(g, x)) && (!strict || same(x.desc, its[q].bldg))) hit = { L: g, n: n, q: q }; } });
-      if (!hit) { lost.push(x); return; } p = hit.q + hit.L.length; if (hit.n > k) k = hit.n; hit.L.forEach(function (i) { inn[i.id] = 1; }); });
+      if (!hit) { lost.push(x); return; } p = hit.q + hit.L.length; if (hit.n > k && hit.L[0].basis === 'Monthly') k = hit.n; hit.L.forEach(function (i) { inn[i.id] = 1; }); });
     return { k: k, inn: inn, lost: lost };
   }
 
@@ -55,13 +59,15 @@
       var mo = (opt.months && opt.months[k]) || (cov.length >= need && need > 1 ? cov.slice(cov.length - need) : null); if (!mo) { mo = []; for (var q = need - 1; q >= 0; q--) mo.push(addMonth(R.period || '2000-01', -q)); } mo = mo.slice().sort();
       var o = { bill: k, on: opt.bills ? opt.bills.indexOf(k) >= 0 : act, months: mo, need: need, items: 0, vacant: 0, gross: 0, work_rate: 0, want: s ? s.gross : null, want_rate: s ? s.wr : null, lad: s ? s.lad || 0 : 0, att: r2(cur + un), read: !!al, lost: al ? al.lost.length : 0, notes: [] }, Q = [];
       L.forEach(function (i) { var c = i.cur; if (c < -0.004) { R.negative.push({ label: i.label, amt: c, bill: k }); return; }
-        var vac = al && al.inn[i.id] && c === 0 && i.basis === 'Monthly'; if (!c && !vac) return; o.items++; if (vac) o.vacant++;
+        var vac = al && al.inn[i.id] && c === 0 && (i.basis === 'Monthly' || i.basis === 'Quantity'); if (!c && !vac) return; o.items++; if (vac) o.vacant++;
         if (i.basis === 'Monthly') { var left = c; mo.forEach(function (ym) { var v = Math.min(i.rate, left); left = r2(left - v); if (v <= 0.004 && !vac && !(al && al.inn[i.id])) return; o.work_rate = r2(o.work_rate + i.rate); o.gross = r2(o.gross + v);
             Q.push({ item_id: i.id, label: i.label, period: ym, vacant: v <= 0.004, qty: '', amt: v <= 0.004 || near(v, i.rate, 0.004) ? '' : v, v: v }); }); if (left > 0.004) { R.over.push({ label: i.label, bill: k, amt: c, left: left, rate: i.rate }); o.short = r2((o.short || 0) + left); } return; }
-        var ym = mo[mo.length - 1], n, calc; o.gross = r2(o.gross + c); o.work_rate = r2(o.work_rate + c);
+        var ym = mo[mo.length - 1], n, calc; o.gross = r2(o.gross + c);
+        if (vac) { o.work_rate = r2(o.work_rate + i.rate); Q.push({ item_id: i.id, label: i.label, period: ym, vacant: true, qty: '', amt: '', v: 0 }); return; }
         if (i.basis === 'Lump sum') { n = i.amount > 0 ? r4(c / i.amount) : 0; calc = r2(i.amount * n); }
         else if (i.basis === 'Instalment') { var iv = i.inst != null ? i.inst : r2(i.amount / (opt.term || 60)); n = iv > 0 ? Math.max(1, Math.round(c / iv)) : 1; calc = r2(iv * n); }
         else { n = i.rate > 0 ? r4(c / i.rate) : 0; calc = r2(i.rate * n); }
+        o.work_rate = r2(o.work_rate + (i.basis === 'Quantity' ? qtyRate(i.rate, n, c, false) : c));
         Q.push({ item_id: i.id, label: i.label, period: ym, vacant: false, qty: n, amt: near(calc, c, 0.004) ? '' : c, v: c }); });
       if (s && !near(o.att, s.gross, 0.02)) o.notes.push('AttachmentA has ' + money(o.att) + ', the Summary of Claim ' + money(s.gross));
       if (!s && b.summary) o.notes.push('not in the Summary of Claim');
@@ -170,7 +176,7 @@
   /* A15+A21+…, in groups when there are many pages */
   function plus(q, rows) { if (!rows.length) return '0'; var G = []; rows.forEach(function (n, i) { var k = Math.floor(i / 40); (G[k] = G[k] || []).push(q + n); }); return G.length === 1 ? G[0].join('+') : G.map(function (g) { return '(' + g.join('+') + ')'; }).join('+'); }
 
-  var api = { align: align, plan: plan, words: words, longDate: longDate, refOf: refOf, toExcel: toExcel, money: money };
+  var api = { align: align, qtyRate: qtyRate, plan: plan, words: words, longDate: longDate, refOf: refOf, toExcel: toExcel, money: money };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FmBook = api;
 })(this);

@@ -46,6 +46,15 @@ select pg_temp.ok((select not inc and not vacant from public.fm_claim_lines wher
 select pg_temp.bk(:'wb', '8', '2025-09', '["C2"]', jsonb_build_array(pg_temp.l(:g, '2025-06'), pg_temp.l(:g, '2025-07'), pg_temp.l(:g, '2025-09', '{"amt":"12"}'))) as r \gset
 select pg_temp.ok((:'r'::jsonb #>> '{tot,gross}')::numeric = 72 and :'r'::jsonb -> 'periods' = '["2025-06", "2025-07", "2025-09"]', 'three months of one bill on one claim: 30 + 30 + 12');
 
+-- ---------- quantity items (unit Lot): the full rate is the work rate, the part not done is a deduction, as on the submitted Summary Bills ----------
+select pg_temp.ok(array[public.crm_fmqrate(240, 0.3333, 80, false), public.crm_fmqrate(50, null, null, true), public.crm_fmqrate(300, 1, null, false), public.crm_fmqrate(300, null, null, false), public.crm_fmqrate(45, 3, null, false), public.crm_fmqrate(80, null, 30, false)]
+  = array[240, 50, 300, 0, 135, 80]::numeric[], 'work rate of a quantity item: part done, not done, done, not due, three, typed (same as test/t_fmbook.js)');
+insert into public.fm_items (arza_no, seq, bill, page, letter, ref, description, unit, rate, qty, amount, basis) values (:'wb', 90, 'C4', 'C4/1', 'A', 'C4/1 A', 'Boards', 'Lot', 90, 20, 1800, 'Quantity'), (:'wb', 91, 'C4', 'C4/1', 'B', 'C4/1 B', 'House boards', 'Lot', 55, 20, 1100, 'Quantity'), (:'wb', 92, 'C4', 'C4/1', 'C', 'C4/1 C', 'Units', 'Lot', 210, 60, 12600, 'Quantity');
+select pg_temp.bk(:'wb', '6', '2025-06', '["C4"]', jsonb_build_array(pg_temp.l(pg_temp.it(:'wb', 'C4/1 A'), '2025-06', '{"qty":"1"}'), pg_temp.l(pg_temp.it(:'wb', 'C4/1 B'), '2025-06', '{"vacant":true}'), pg_temp.l(pg_temp.it(:'wb', 'C4/1 C'), '2025-06', '{"qty":"0.3333","amt":"70"}'))) as r \gset
+select pg_temp.ok(:'r'::jsonb #> '{tot,bills,0}' @> '{"work_rate":355,"deduction":195,"gross":160}', 'quarterly boards: work rate 355.00, deduction 195.00, gross 160.00');
+select public.crm_fmclaimsave(jsonb_build_object('arza_no', :'wb', 'claim_no', '10', 'period', '2025-10', 'bills', '["C4"]'::jsonb)) -> 'tot' as r \gset
+select pg_temp.ok((:'r'::jsonb ->> 'work_rate')::numeric = 0, 'the next claim does not carry a quarterly item over as vacant');
+
 -- ---------- what is refused, and nothing is left half done ----------
 select pg_temp.err(format('select pg_temp.bk(%L,%L,%L,%L,%L)', :'wb', '9', '2025-08', '["C1"]', jsonb_build_array(pg_temp.l(:t, '2025-08', '{"amt":"81"}'))), 'more than the monthly rate', 'an amount above the rate');
 select pg_temp.ok(not exists (select 1 from public.fm_claims where arza_no = :'wb' and claim_no = 9), 'refused: no claim is left behind');

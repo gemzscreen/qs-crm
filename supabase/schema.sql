@@ -6017,6 +6017,12 @@ create index if not exists fm_hist_lines_item on public.fm_hist_lines (item_id, 
 create or replace function public.crm_fmitem_label(i public.fm_items) returns text language sql immutable as $$
   select coalesce(nullif(btrim(i.ref), ''), btrim(i.bill || coalesce(' ' || nullif(i.bldg_no, ''), '') || coalesce(' ' || nullif(i.letter, ''), '')))
 $$;
+/* v5.28.0: work rate of a quantity item (quarterly boards, aircon service, roof cleaning): the full rate of every round started, so a place not done or done in part shows as a deduction,
+   as on the submitted Summary Bills (1 of 3 units serviced: a third claimed, two thirds deducted). Blank or 0 and not vacant = not due this month, no work rate. The amount claimed is not touched. */
+create or replace function public.crm_fmqrate(p_rate numeric, p_qty numeric, p_amt numeric, p_vacant boolean) returns numeric language sql immutable as $$
+  select case when p_vacant then round(p_rate * greatest(ceil(coalesce(p_qty, 1)), 1), 2)
+    else greatest(coalesce(p_amt, round(p_rate * coalesce(p_qty, 0), 2)), round(p_rate * case when p_amt > 0 and coalesce(p_qty, 0) = 0 and p_rate > 0 then ceil(round(p_amt / p_rate, 4)) else ceil(coalesce(p_qty, 0)) end, 2)) end
+$$;
 /* one claim line: work rate, claim, deduction (v4.6.4, as MOE measures them)
    items left out of this claim count nothing; vacant / not performed: work rate kept, claimed 0 (full deduction);
    Monthly: rate x done / required; for the bills in round_bills (C1) the % is rounded to 2 d.p. first (70.21%) as MOE does; required 0 = nothing done (0%), blank = 100%;
@@ -6035,6 +6041,7 @@ language sql stable security definer set search_path = public as $$
     from iv),
   v as (select case when not l.inc then 0
                     when i.basis = 'Monthly' then i.rate
+                    when i.basis = 'Quantity' then crm_fmqrate(i.rate, l.qty, l.amt, l.vacant)   -- v5.28.0
                     when l.vacant then 0
                     when l.amt is not null then l.amt
                     when i.basis = 'Lump sum' then round(i.amount * coalesce(l.qty, 0), 2)
@@ -6275,7 +6282,7 @@ begin
     select c.id, i.id, p_month,
       coalesce(pl.inc, i.active) and not exists (select 1 from fm_claim_lines o join fm_claims oc on oc.id = o.claim_id where o.item_id = i.id and o.period = p_month and o.inc and o.claim_id <> c.id)
         and not exists (select 1 from fm_hist_lines h where h.item_id = i.id and h.period = p_month and h.amt > 0),
-      coalesce(pl.vacant, false), case when i.basis = 'Lump sum' then pl.qty end
+      coalesce(pl.vacant, false) and i.basis <> 'Quantity', case when i.basis = 'Lump sum' then pl.qty end
     from fm_items i
       left join lateral (select l.inc, l.vacant, l.qty from fm_claim_lines l where l.item_id = i.id and l.claim_id <> c.id and l.period < p_month order by l.period desc limit 1) pl on true
     where i.arza_no = c.arza_no and (p_bills is null or i.bill = any (p_bills))
@@ -6706,7 +6713,7 @@ language sql stable security definer set search_path = public as $$
     -- the same rules as crm_fmline, written out for whole contracts (test/db/t_fm_5year.sql compares the two); instalments depend on other claims and go through crm_fmline
     cross join (select coalesce((select t.round_bills from fm_terms t where t.arza_no = p_no), '{C1}') rb) t
     cross join lateral (
-      select case when i.basis = 'Monthly' then i.rate when l.vacant then 0 when l.amt is not null then l.amt when i.basis = 'Lump sum' then round(i.amount * coalesce(l.qty, 0), 2) else round(i.rate * coalesce(l.qty, 0), 2) end work_rate,
+      select case when i.basis = 'Monthly' then i.rate when i.basis = 'Quantity' then crm_fmqrate(i.rate, l.qty, l.amt, l.vacant) when l.vacant then 0 when l.amt is not null then l.amt else round(i.amount * coalesce(l.qty, 0), 2) end work_rate,
         case when l.vacant then 0 when l.amt is not null then l.amt
           when i.basis = 'Monthly' then round(i.rate * case when l.req is null then 1 when l.req <= 0 then 0 when i.bill = any (t.rb) then round(least(greatest(coalesce(l.act, l.req), 0) / l.req, 1), 4)
             else least(greatest(coalesce(l.act, l.req), 0) / l.req, 1) end, 2)
