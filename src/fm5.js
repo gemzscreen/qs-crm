@@ -32,8 +32,9 @@
   function billsOf(s, all) { var out = [], t = str(s).toUpperCase().replace(/([A-Z]\d{1,2})\s*(?:-|–|TO)\s*([A-Z]\d{1,2})/g, function (m, a, b) { var i = all.indexOf(a), j = all.indexOf(b); return i >= 0 && j >= i ? all.slice(i, j + 1).join(' ') : a + ' ' + b; });
     (t.match(/[A-Z]\d{1,2}/g) || []).forEach(function (b) { if (out.indexOf(b) < 0) out.push(b); }); return out; }
 
-  /* times a year an item is due, from its description; 0 = no fixed rhythm */
-  function perYear(d) { d = str(d); return /quarterly|\(\s*Q\s*\)/i.test(d) ? 4 : /half[\s-]*year|bi-?annual|\(\s*HY\s*\)|twice (a|per) year/i.test(d) ? 2 : /\byearly|annual|\(\s*Y\s*\)|once (a|per) year/i.test(d) ? 1 : 0; }
+  /* times a year an item is due: from its description, else from the BQ quantity (20 lots in 5 years = 4 a year); 0 = no fixed rhythm */
+  function perYear(d, qty, years) { d = str(d); return /quarterly|\(\s*Q\s*\)/i.test(d) ? 4 : /half[\s-]*ye|bi-?annual|\(\s*HY\s*\)|twice (a|per) year/i.test(d) ? 2 : /\byearly|annual|\(\s*Y\s*\)|once (a|per) year/i.test(d) ? 1
+    : /monthly|\(\s*M\s*\)/i.test(d) ? 12 : [12, 4, 2, 1].indexOf(+qty / (years || 5)) >= 0 ? +qty / (years || 5) : 0; }
 
   /* look-ups used by every view */
   function prep(D) {
@@ -62,7 +63,7 @@
     var k, ym;
     if (i.basis === 'Monthly') { for (k = 0; k < el; k++) { ym = addM(D.start, k); if (P.unsure[ym + '|' + i.bill]) { if (!val(P, i.id, ym)) out.unsure++; continue; } if (!val(P, i.id, ym) && !isOut(P, i.id, ym)) out.months.push(ym); }
       out.times = out.months.length; out.amt = r2(out.times * rate); return out; }
-    var ny = i.basis === 'Quantity' ? perYear(i.description) : 0; if (!ny) return out;
+    var ny = i.basis === 'Quantity' ? perYear(i.description, i.qty, (D.months || 60) / 12) : 0; if (!ny) return out;
     var t = 0, un = 0, act = 0; for (k = 0; k < el; k++) { ym = addM(D.start, k); if (P.unsure[ym + '|' + i.bill]) un++; if (!isOut(P, i.id, ym)) act++; }
     Object.keys(P.cell[i.id] || {}).forEach(function (m) { t += val(P, i.id, m).amt; });
     var lots = +i.qty && D.months ? Math.max(1, Math.round(+i.qty / (ny * D.months / 12))) : 1, due = Math.floor(ny * act / 12 + 1e-9) * lots, done = Math.round(t / rate * 100) / 100;
