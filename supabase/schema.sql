@@ -7593,7 +7593,7 @@ begin
             from fm_claims k where k.arza_no = v_no and k.history
           union all select 'B1', w.period, w.gross, w.status = 'Draft' from claims w where w.arza_no = v_no and coalesce(w.source, '') <> 'fm' and w.gross is not null) y
         where y.m <= en group by 1, 2 having sum(y.a) <> 0) z), '[]'),
-    'lad', coalesce((select jsonb_agg(jsonb_build_array(to_char(z.m, 'YYYY-MM'), z.a) order by z.m) from (select k.period m, sum(coalesce(k.lad_agreed, (crm_fmclaim_tot(k.id) ->> 'lad')::numeric, 0)) a from fm_claims k where k.arza_no = v_no and k.period between st and en group by 1 having sum(coalesce(k.lad_agreed, (crm_fmclaim_tot(k.id) ->> 'lad')::numeric, 0)) <> 0) z), '[]'),
+    'lad', coalesce((select jsonb_agg(jsonb_build_array(to_char(z.m, 'YYYY-MM'), z.a) order by z.m) from (select q.m, sum(q.l) a from (select k.period m, coalesce(k.lad_agreed, (crm_fmclaim_tot(k.id) ->> 'lad')::numeric, 0) l from fm_claims k where k.arza_no = v_no and k.period between st and en offset 0) q group by 1) z where z.a <> 0), '[]'),
     -- the OCCMs of the year: approved in it, or still waiting for the client
     'occm', coalesce((select jsonb_agg(jsonb_build_object('id', o.id, 'ref_no', coalesce(o.label, o.ref_no), 'client_no', o.client_occm_no, 'building', o.building, 'scope', left(o.scope, 160), 'status', o.status, 'value', crm_occm_value(o),
         'submitted_on', crm_fd(o.submitted_on), 'approved_on', crm_fd(o.approved_on), 'start_on', crm_fd(o.start_on), 'end_on', crm_fd(o.end_on), 'pc_on', crm_fd(o.pc_on),
