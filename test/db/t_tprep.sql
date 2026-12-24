@@ -1,4 +1,4 @@
--- v5.25.0 tender preparation: dates, Go/No-Go, checklist, decision, history, reminders, records, roles. Runs after t_pjdash.sql. Synthetic data only.
+-- v5.25.0 tender preparation, v5.26.0 bid analysis data: dates, Go/No-Go, checklist, decision, history, reminders, records, roles. Runs after t_pjdash.sql. Synthetic data only.
 \set QUIET on
 create or replace function pg_temp.ok(c boolean, msg text) returns void language plpgsql as $$
 begin if c is not true then raise exception 'FAIL: %', msg; end if; raise notice 'ok  %', msg; end $$;
@@ -56,4 +56,15 @@ select pg_temp.ok(:'r'::jsonb #>> '{prep,decision}' = 'Go with conditions' and :
 select pg_temp.t('T881', '{"decision":{"to":""}}') as r \gset
 select pg_temp.ok(:'r'::jsonb #> '{prep,decision}' = 'null'::jsonb and :'r'::jsonb #> '{prep,decided_by}' = 'null'::jsonb and (select status = 'Pricing' and our_sum = 150 from public.tenders where arza_no = 'T881'), 'decision taken back; the tender itself is never changed here');
 select pg_temp.as_user(3); select pg_temp.err($$select public.crm_tnalerts('{}')$$, 'read-only|cannot|not allowed', 'no tender reminders for read-only accounts');
+-- ---------- v5.26.0 bid analysis ----------
+select pg_temp.as_user(2);
+select public.crm_tbids('{"arza_no":"T884","bids":[{"bidder":"Bina Contoh","amount":100},{"bidder":"Misal","amount":""}]}') is not null as x \gset
+reset role; insert into public.est (arza_no, oh, pr) values ('T884', 0.06, 0.05); select pg_temp.as_user(2);
+select public.crm_bidstats('{}') as r \gset
+select pg_temp.ok(jsonb_path_exists(:'r', '$.tenders[*] ? (@.arza_no == "T884" && @.markup == 0.11)') and jsonb_path_exists(:'r', '$.tenders[*] ? (@.arza_no == "T883" && @.markup == null)') and not jsonb_path_exists(:'r', '$.tenders[*] ? (@.arza_no == "T881")'), 'decided tenders with the estimate mark-up; open ones without bidders are left out');
+select pg_temp.ok(jsonb_path_exists(:'r', '$.bids[*] ? (@.arza_no == "T884" && @.bidder == "Bina Contoh" && @.amount == 100)') and jsonb_path_exists(:'r', '$.bids[*] ? (@.bidder == "Misal" && @.amount == null)'), 'every bidder, price or not');
+select pg_temp.as_user(3);
+select pg_temp.ok(jsonb_array_length(public.crm_bidstats('{}') -> 'tenders') >= 2, 'Management reads the bid analysis');
+select pg_temp.as_user(5);
+select pg_temp.err($$select public.crm_bidstats('{}')$$, 'cannot|not allowed', 'a project engineer cannot');
 reset role; delete from public.tenders where arza_no like 'T88_'; select pg_temp.ok(not exists (select 1 from public.tender_prep where arza_no like 'T88_'), 'the preparation goes with the tender');

@@ -2,6 +2,13 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.26.0 — Dec 25, 2026
+
+- Reports has a Bid analysis tab: our rank and gap on every tender with a result or recorded bidders, win rate, average rank, and how far below the next price our winning bids were
+- Competitors: how often we met each company, how often it was cheaper than us and by how much, its wins and the clients. The same company written in different ways counts once
+- If our price had been lower: in how many lost bids a cut of 2.5% to 15% would have made us the lowest, on price alone
+- Figures by client and by type of work, filters by client, type and year, print and Excel. Only recorded prices are used
+
 ## v5.25.0 — Dec 25, 2026
 
 - Tenders have a Prepare tab: last day for queries, validity, bond, where and how to submit, and the next action with its date
