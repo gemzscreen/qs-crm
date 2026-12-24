@@ -10,7 +10,7 @@ eq([F.cycles('2025-12', 60)[0].months[0], F.cycles('2025-12', 60)[1].months[11],
 eq([F.cycleOf('2025-12', 60, '2026-11'), F.cycleOf('2025-12', 60, '2026-12'), F.cycleOf('2025-12', 60, '2025-01'), F.cycleOf('2025-12', 60, '2040-01')], [1, 2, 1, 5], 'year of a month, kept inside the contract');
 eq([F.billsOf('A1, C4 to C6', ['A1', 'B1', 'C4', 'C5', 'C6']), F.billsOf('C1-C2; b1', ['B1', 'C1', 'C2']), F.billsOf(null, [])], [['A1', 'C4', 'C5', 'C6'], ['C1', 'C2', 'B1'], []], 'bills named in words');
 eq(['Switchboard (Quarterly)', 'Gutter (HY)', 'Roof (Y)', 'Toilets', 'Chillers (Monthly)', 'Half-yearly service'].map(x => F.perYear(x)), [4, 2, 1, 0, 12, 2], 'times a year from the description');
-eq([F.perYear('Switchboard', 20, 5), F.perYear('Pumps', 10, 5), F.perYear('Pumps (Half-Yealy)', 20, 5), F.perYear('Extinguisher', 7, 5), F.perYear('Printer', 1, 5)], [4, 2, 2, 0, 0], 'else from the BQ quantity; a spelling slip is read, an odd quantity has no rhythm');
+eq([F.perYear('Switchboard', 20, 5), F.perYear('Pumps', 10, 5), F.perYear('Pumps (Half-yeerly)', 20, 5), F.perYear('Extinguisher', 7, 5), F.perYear('Printer', 1, 5)], [4, 2, 2, 0, 0], 'else from the BQ quantity; a spelling slip is read, an odd quantity has no rhythm');
 
 // contract from Jan 2025, today 10 May 2025 (4 finished months)
 const item = (id, bill, page, letter, d, unit, rate, qty, basis, bldg) => ({ id, bill, page, letter, bldg_no: '', bldg: bldg || '', label: page + ' ' + letter, description: d, unit, rate, qty, amount: Math.round(rate * qty * 100) / 100, basis, active: true });
