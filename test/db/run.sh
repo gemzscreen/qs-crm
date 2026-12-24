@@ -50,6 +50,8 @@ psql -q -v ON_ERROR_STOP=1 -d $DB -f test/db/t_fm_budget.sql 2>&1 >/dev/null | s
 echo "test/db/t_fm_budget.sql: $(grep -c "^select pg_temp\.\(ok\|err\)" test/db/t_fm_budget.sql) checks passed"
 psql -q -v ON_ERROR_STOP=1 -d $DB -f test/db/t_fm_claimbook.sql 2>&1 >/dev/null | sed "s/^psql:[^ ]* NOTICE:  //"
 echo "test/db/t_fm_claimbook.sql: $(grep -c "^select pg_temp\.\(ok\|err\)" test/db/t_fm_claimbook.sql) checks passed"
+psql -q -v ON_ERROR_STOP=1 -d $DB -f test/db/t_fm_visits.sql 2>&1 >/dev/null | sed "s/^psql:[^ ]* NOTICE:  //"
+echo "test/db/t_fm_visits.sql: $(grep -c "^select pg_temp\.\(ok\|err\)" test/db/t_fm_visits.sql) checks passed"
 psql -q -v ON_ERROR_STOP=1 -d $DB -f test/db/t_pjdash.sql 2>&1 >/dev/null | sed "s/^psql:[^ ]* NOTICE:  //"
 echo "test/db/t_pjdash.sql: $(grep -c "^select pg_temp\.\(ok\|err\)" test/db/t_pjdash.sql) checks passed"
 psql -q -v ON_ERROR_STOP=1 -d $DB -f test/db/t_tprep.sql 2>&1 >/dev/null | sed "s/^psql:[^ ]* NOTICE:  //"

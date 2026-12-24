@@ -51,6 +51,8 @@ jobs:
         run: node test/t_fmbud.js
       - name: FM claim workbook in and out
         run: node test/t_fmbook.js
+      - name: FM visit record
+        run: node test/t_visits.js
       - name: Unit tests (projects dashboard)
         run: node test/t_pjdash.js
       - name: Unit tests (tender preparation)
