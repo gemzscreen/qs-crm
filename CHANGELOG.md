@@ -2,6 +2,14 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.25.0 — Dec 25, 2026
+
+- Tenders have a Prepare tab: last day for queries, validity, bond, where and how to submit, and the next action with its date
+- Go/No-Go: nine questions (registration, licences, capacity, cash, scope, site, commercial terms, chance to win, time) with our past results for that client and type beside them. The app says what the answers point to; you decide, with a reason for conditions and No-go, and it goes in the log
+- Submission checklist of 15 items with who ticked each one and when. The app checks by itself that every BQ line has a price and that the BQ adds up to the tender sum
+- Tenders page: the dates of the next 14 days in order. Dates to calendar saves a file with reminders 7, 3 and 1 day before closing for your phone or computer. Print gives the preparation sheet as a PDF
+- Bell: site visit in 2 days, last day for queries in 3 days, no Go/No-Go decision 14 days before closing, open checklist items 5 days before closing, next action due
+
 ## v5.24.0 — Dec 25, 2026
 
 - Works has a Dashboard tab: every project and term contract (FM too) on one row, with what needs attention: past completion, 5 points or more behind programme, cost performance below 0.90, money unpaid for over 60 days, work orders overdue, on hold, claims waiting over 30 days, warranty ending, final payment to record. Press a line to open the right tab

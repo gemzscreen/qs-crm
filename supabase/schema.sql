@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.24.0
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.25.0
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -10282,8 +10282,8 @@ create index if not exists est_prelims_no on public.est_prelims (arza_no);
 create or replace function public.crm_bell(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
 declare me profiles := crm_need(false); out jsonb := '{}'; bad text[] := '{}'; k text; r jsonb;
 begin
-  foreach k in array array['tc', 'prog', 'mp', 'po', 'val', 'cost', 'fm', 'pj', 'pr'] loop
-    if not (case k when 'pr' then crm_can(me.role, 'pricing', 'write') when 'fm' then crm_can(me.role, 'project', 'money') else crm_can(me.role, 'project', 'read') end) then continue; end if;
+  foreach k in array array['tc', 'prog', 'mp', 'po', 'val', 'cost', 'fm', 'pj', 'tn', 'pr'] loop
+    if not (case k when 'pr' then crm_can(me.role, 'pricing', 'write') when 'tn' then crm_can(me.role, 'tender', 'write') when 'fm' then crm_can(me.role, 'project', 'money') else crm_can(me.role, 'project', 'read') end) then continue; end if;
     begin
       execute format('select public.%I($1)', 'crm_' || k || 'alerts') into r using '{}'::jsonb;
       out := out || jsonb_build_object(k, r);
@@ -10912,15 +10912,101 @@ begin
   return crm_out(jsonb_build_object('id', m.id, 'keep', v_keep, 'gone', v_gone, 'quotes', jsonb_array_length(s -> 'quotes'), 'bu_lines', jsonb_array_length(s -> 'bu_lines'), 'calc', calc));
 end $$;
 
+-- =====================================================================================================
+-- v5.25.0: Tenders › Prepare: dates, Go/No-Go, submission checklist, reminders (questions and rules in src/tprep.js)
+-- =====================================================================================================
+create table if not exists public.tender_prep (
+  arza_no text primary key references public.tenders (arza_no) on update cascade on delete cascade,
+  clarif_date date, bond text not null default '', validity_days int check (validity_days between 1 and 730), submit_how text not null default '',
+  next_action text not null default '', next_date date,
+  go jsonb not null default '{}', decision text check (decision in ('Go', 'Go with conditions', 'No-go')), decision_note text not null default '', decided_by text, decided_at timestamptz,
+  sub jsonb not null default '{}', updated_at timestamptz not null default now(), updated_by text
+);
+do $$ begin execute 'alter table public.tender_prep enable row level security'; end $$;
+revoke all on public.tender_prep from public, anon, authenticated;
+/* how many items of the submission checklist are still open: every item counts until it is done or does not apply */
+create or replace function public.crm_tnopen(p_sub jsonb) returns int language sql immutable set search_path = public as $$
+  select count(*)::int from unnest(array['rates', 'sums', 'ps', 'spec', 'asor', 'prelims', 'markup', 'queries', 'addenda', 'programme', 'forms', 'bond', 'check', 'file', 'submit']) k where coalesce(p_sub #>> array[k, 's'], '') not in ('done', 'na')
+$$;
+/* one tender: {arza_no} reads; {arza_no, fields, go, sub, decision: {to, note}} saves what is given (QS, admin) */
+create or replace function public.crm_tprep(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public set timezone to 'Asia/Brunei' as $$
+declare me profiles := crm_needs('tender', 'read'); t tenders := crm_tender(p ->> 'arza_no'); r tender_prep; f jsonb := p -> 'fields'; k text; v jsonb; old jsonb; v_who text; d text;
+begin
+  if p ? 'fields' or p ? 'go' or p ? 'sub' or p ? 'decision' then
+    me := crm_needs('tender', 'write'); v_who := coalesce(nullif(me.full_name, ''), me.email);
+    insert into tender_prep (arza_no) values (t.arza_no) on conflict do nothing;
+    select * into r from tender_prep where arza_no = t.arza_no for update;
+    if f is not null then
+      if f ? 'clarif_date' then r.clarif_date := nullif(f ->> 'clarif_date', '')::date; end if;
+      if f ? 'bond' then r.bond := left(btrim(coalesce(f ->> 'bond', '')), 300); end if;
+      if f ? 'submit_how' then r.submit_how := left(btrim(coalesce(f ->> 'submit_how', '')), 500); end if;
+      if f ? 'next_action' then r.next_action := left(btrim(coalesce(f ->> 'next_action', '')), 300); end if;
+      if f ? 'next_date' then r.next_date := nullif(f ->> 'next_date', '')::date; end if;
+      if f ? 'validity_days' then
+        if coalesce(f ->> 'validity_days', '') !~ '^\s*(\d{1,3})?\s*$' or btrim(coalesce(f ->> 'validity_days', '')) ~ '^0+$' or nullif(btrim(coalesce(f ->> 'validity_days', '')), '')::int > 730 then raise exception 'Tender validity is a number of days, 1 to 730'; end if;
+        r.validity_days := nullif(btrim(coalesce(f ->> 'validity_days', '')), '')::int;
+      end if;
+      if r.clarif_date > t.closing_date::date then raise exception 'The last day for queries is after the closing date'; end if;
+    end if;
+    for k, v in select * from jsonb_each(coalesce(p -> 'go', '{}')) loop
+      if k not in ('eligible', 'licence', 'capacity', 'cash', 'scope', 'site', 'commercial', 'competition', 'time') then raise exception 'Unknown question: %', k; end if;
+      if coalesce(v ->> 'v', '') not in ('', 'ok', 'concern', 'no', 'na') then raise exception 'Unknown answer: %', v ->> 'v'; end if;
+      r.go := r.go || jsonb_build_object(k, jsonb_build_object('v', coalesce(v ->> 'v', ''), 'note', left(btrim(coalesce(v ->> 'note', '')), 500)));
+    end loop;
+    for k, v in select * from jsonb_each(coalesce(p -> 'sub', '{}')) loop
+      if crm_tnopen(jsonb_build_object(k, '{"s":"done"}'::jsonb)) = 15 then raise exception 'Unknown checklist item: %', k; end if;
+      if coalesce(v ->> 's', '') not in ('', 'done', 'na') then raise exception 'Unknown state: %', v ->> 's'; end if;
+      old := r.sub -> k;
+      r.sub := r.sub || jsonb_build_object(k, jsonb_build_object('s', coalesce(v ->> 's', ''), 'note', left(btrim(coalesce(v ->> 'note', '')), 500))
+        || case when coalesce(v ->> 's', '') = '' then '{}'::jsonb when old ->> 's' = v ->> 's' then jsonb_build_object('by', old ->> 'by', 'on', old ->> 'on') else jsonb_build_object('by', v_who, 'on', crm_fd(crm_today())) end);
+    end loop;
+    if p ? 'decision' then
+      d := nullif(btrim(coalesce(p #>> '{decision,to}', '')), '');
+      if d is not null and d not in ('Go', 'Go with conditions', 'No-go') then raise exception 'The decision is Go, Go with conditions or No-go'; end if;
+      if d in ('Go with conditions', 'No-go') and length(btrim(coalesce(p #>> '{decision,note}', ''))) < 5 then raise exception '%', case d when 'No-go' then 'Give the reason for the No-go' else 'Write the conditions' end; end if;
+      r.decision := d; r.decision_note := left(btrim(coalesce(p #>> '{decision,note}', '')), 1000); r.decided_by := case when d is not null then v_who end; r.decided_at := case when d is not null then now() end;
+      perform crm_log('prep', t.arza_no, coalesce('Go/No-Go: ' || d || coalesce(' — ' || nullif(r.decision_note, ''), ''), 'Go/No-Go decision taken back'));
+    end if;
+    update tender_prep set clarif_date = r.clarif_date, bond = r.bond, validity_days = r.validity_days, submit_how = r.submit_how, next_action = r.next_action, next_date = r.next_date, go = r.go, sub = r.sub,
+      decision = r.decision, decision_note = r.decision_note, decided_by = r.decided_by, decided_at = r.decided_at, updated_at = now(), updated_by = v_who where arza_no = t.arza_no;
+  end if;
+  select * into r from tender_prep where arza_no = t.arza_no;
+  return crm_out(jsonb_build_object('arza_no', t.arza_no, 'today', crm_fd(crm_today()), 'can', crm_can(me.role, 'tender', 'write'),
+    'tender', jsonb_build_object('title', coalesce(nullif(t.title_en, ''), t.title), 'client', t.client, 'client_group', t.client_group, 'tender_type', t.tender_type, 'tender_ref', t.tender_ref, 'location', t.location, 'status', t.status,
+      'closing', crm_ft(t.closing_date), 'site_visit', crm_fd(t.site_visit_date), 'completion_period', t.completion_period, 'our_sum', t.our_sum, 'locked', t.locked),
+    'prep', case when r.arza_no is not null then to_jsonb(r) - 'arza_no' || jsonb_build_object('clarif_date', crm_fd(r.clarif_date), 'next_date', crm_fd(r.next_date), 'decided_at', crm_ftz(r.decided_at), 'updated_at', crm_ftz(r.updated_at)) end,
+    'bq', (select jsonb_build_object('lines', count(*), 'sum', coalesce(sum(coalesce(b.amount, b.qty * b.rate)), 0), 'blank', count(*) filter (where b.qty > 0 and coalesce(b.rate, 0) = 0 and coalesce(b.amount, 0) = 0)) from bq_items b where b.arza_no = t.arza_no and b.bq_set = 'Tendered'),
+    'live', (select count(*) from projects x where x.status in ('For implementation', 'Ongoing')),
+    'others', coalesce((select jsonb_agg(jsonb_build_object('arza_no', o.arza_no, 'title', coalesce(nullif(o.title_en, ''), o.title), 'closing', crm_ft(o.closing_date)) order by o.closing_date) from tenders o where o.arza_no <> t.arza_no and not crm_is_term(o.arza_no, o.tender_type)
+        and coalesce(o.status, '') in ('', 'Prospect', 'Pricing', 'Pending') and o.closing_date >= crm_today() and abs(o.closing_date::date - t.closing_date::date) <= 14), '[]'),
+    'client_record', crm_tnrecord(t.arza_no, t.client_group, null), 'type_record', crm_tnrecord(t.arza_no, null, t.tender_type)));
+end $$;
+/* our past results with a client group and / or a type of tender, this tender left out */
+create or replace function public.crm_tnrecord(p_no text, p_group text, p_type text) returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('won', count(*) filter (where status = 'Won'), 'decided', count(*), 'gap', round(avg(diff_pct) filter (where status = 'Lost'), 4)) from tenders
+  where arza_no <> p_no and status in ('Won', 'Lost') and not crm_is_term(arza_no, tender_type) and coalesce(p_group, p_type) is not null and (p_group is null or client_group = p_group) and (p_type is null or tender_type = p_type)
+$$;
+/* the dates of every open tender, for the Tenders page and the reminders */
+create or replace function public.crm_tndates(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare me profiles := crm_needs('tender', 'read');
+begin
+  return coalesce((select jsonb_agg(jsonb_build_object('arza_no', t.arza_no, 'title', coalesce(nullif(t.title_en, ''), t.title), 'status', t.status, 'closing', crm_ft(t.closing_date), 'site_visit', crm_fd(t.site_visit_date), 'clarif', crm_fd(r.clarif_date),
+      'next_action', coalesce(r.next_action, ''), 'next_date', crm_fd(r.next_date), 'decision', r.decision, 'open', crm_tnopen(coalesce(r.sub, '{}'))) order by t.closing_date, t.arza_no)
+    from tenders t left join tender_prep r on r.arza_no = t.arza_no where coalesce(t.status, '') in ('', 'Prospect', 'Pricing', 'Pending') and not crm_is_term(t.arza_no, t.tender_type) and (t.closing_date is null or t.closing_date >= crm_today())), '[]');
+end $$;
+/* bell: the same rows for the accounts that prepare tenders */
+create or replace function public.crm_tnalerts(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin perform crm_needs('tender', 'write'); return crm_tndates('{}'); end $$;
+
 do $$
 declare f record;
 begin
   for f in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where n.nspname = 'public' and p.proname in ('crm_estkey', 'crm_estnums', 'crm_estalike', 'crm_estlearn', 'crm_estlearned', 'crm_prfigs') loop
+           where n.nspname = 'public' and p.proname in ('crm_estkey', 'crm_estnums', 'crm_estalike', 'crm_estlearn', 'crm_estlearned', 'crm_prfigs', 'crm_tnopen', 'crm_tnrecord') loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
   end loop;
   for f in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where n.nspname = 'public' and p.proname in ('crm_estcheck', 'crm_tbids', 'crm_prmerge') loop
+           where n.nspname = 'public' and p.proname in ('crm_estcheck', 'crm_tbids', 'crm_prmerge', 'crm_tprep', 'crm_tndates', 'crm_tnalerts') loop
     execute format('revoke all on function %s from public, anon', f.sig);
     execute format('grant execute on function %s to authenticated', f.sig);
   end loop;
