@@ -2,6 +2,15 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.21.0 — 25 Dec 2026
+
+- FM › Claims: every claim has a Check tab. It lists what is wrong in plain words and what to do about it: a claim number or month that does not fit, an item claimed twice, above the BQ quantity, or too often for a half-yearly, yearly or quarterly item, work claimed at a place that is vacant or in its defects period, a deduction copied from the month before, the work request list of another month, a LAD charged twice, typed amounts and vacant lines without a reason, monthly items forgotten, and missing evidence.
+- FM › Claims › Check a claim workbook: pick the Excel file that goes to JPPE. The cover, the amount in words, the Summary of Claim, the Summary Bills and AttachmentA are compared with each other, with the BQ and with the claim in the CRM. The file stays on your computer; only the findings are kept on the claim.
+- Submitting a claim with check errors now needs a written reason, as missing documents already do. The reason is kept on the claim and in its history.
+- FM › Set-up: Places not under FM (vacant, renovation, defects liability, handed back) with their dates. The check compares every claim line with them, and shows how many days can be claimed.
+- The check only reads. It never changes an amount, a line or a bank detail.
+- Database: run by the Database workflow after the merge (new table fm_out; fm_claims book_check, check_override; crm_fmcheck, crm_fmcheckbook, crm_fmout; crm_fmclaimstatus changed). No Code.gs change.
+
 ## v5.20.0 — 23 Dec 2026
 
 - Estimate Engine: a BQ unit written m² or m³ was read as metres, so the right rate was refused and a rate per metre could be accepted. Fixed; lots, ton and lin.m are read too.

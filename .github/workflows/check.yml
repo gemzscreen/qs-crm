@@ -43,6 +43,8 @@ jobs:
         run: node test/t_val.js
       - name: Cost & final account - workbook budget reader, cost-line import, cost report, final account statement (src/cost.js)
         run: node test/t_cost.js
+      - name: FM claim workbook check (src/fmcheck.js)
+        run: node test/t_fmcheck.js
       - name: Price capture sheet reader (src/capture-read.js)
         run: node test/t_capture.js
       - name: BM Translator AI function (supabase/functions/bm-translate, no network)
