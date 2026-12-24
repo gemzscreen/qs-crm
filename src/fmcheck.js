@@ -76,7 +76,7 @@
       var out = { at: i, rows: [], total: null };
       for (var y = i + 1; y < rows.length; y++) { var q = rows[y] || [], key = txt(q[kc]), o = { key: key }; Object.keys(C).forEach(function (k) { o[k] = num(q[C[k]]); });
         if (/total|approved amount/i.test(key)) { out.total = o; break; }
-        if (key) out.rows.push(o); }
+        if (key || o.wr != null) { o.desc = txt(q[kc + 1]); out.rows.push(o); } }
       return out; }
     return null; }
 
@@ -95,7 +95,7 @@
     if ((s = by(/^summary of claim/i))) { var S = table(s.rows, /^bill\s*no/i, { wr: /work rate/i, ded: /deduction/i, gross: /gross/i, lad: /lad/i, done: /work done/i });
       if (S) { b.summary = { sheet: s.name, claim_no: claimNoIn(s.rows), bills: {}, total: S.total }; S.rows.forEach(function (o) { if (/^[A-Z]\d{1,2}$/.test(o.key)) b.summary.bills[o.key] = o; }); } }
     sheets.forEach(function (x) { var m = /^summary bill\s+([A-Z]\d{1,2})$/i.exec(x.name.trim()); if (!m) return;
-      var T2 = table(x.rows, /^(item|bill)\s*no/i, { wr: /work rate/i, ded: /deduction/i, gross: /gross/i, lad: /lad/i, done: /work done/i }); if (T2 && T2.total) b.bills[m[1].toUpperCase()] = { sheet: x.name, hidden: !!x.hidden, total: T2.total }; });
+      var T2 = table(x.rows, /^(item|bill)\s*no/i, { wr: /work rate/i, ded: /deduction/i, gross: /gross/i, lad: /lad/i, done: /work done/i }); if (T2 && T2.total) b.bills[m[1].toUpperCase()] = { sheet: x.name, hidden: !!x.hidden, total: T2.total, rows: T2.rows }; });
     if ((s = by(/^attachment\s*a$/i))) { var cols = { prev: 13, cur: 14, todate: 15 };
       s.rows.slice(0, 25).forEach(function (r) { (r || []).forEach(function (v, j) { var t = txt(v); if (/^previous \(b/i.test(t)) cols.prev = j; if (/^current \(b/i.test(t)) cols.cur = j; if (/^to date \(b/i.test(t)) cols.todate = j; }); });
       var A = items(s.rows, cols); b.att = { sheet: s.name, claim_no: claimNoIn(s.rows, 12), items: A.rows, total: A.total, names: A.bills }; }
