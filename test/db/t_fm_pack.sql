@@ -53,3 +53,21 @@ select pg_temp.as_user(5);
 select pg_temp.err(format('select pg_temp.pk(%L, %L)', :'tc', :'last'), 'not allowed|cannot|no access', 'site does not see amounts');
 select pg_temp.as_user(2);
 delete from public.fm_packs where arza_no = :'tc';
+
+-- v5.31.1: a contract that has not started opens on this month, with nothing in it
+select public.crm_addproject(jsonb_build_object('ptype', 'Term contract', 'contract_sum', '1000', 'fields', jsonb_build_object('title', 'Not started yet', 'client', 'Sample ministry', 'contract_no', 'SAMPLE/NS/1',
+  'commencement_date', (public.crm_today() + 70)::text, 'completion_due', (public.crm_today() + 800)::text))) ->> 'arza_no' as ns \gset
+select public.crm_fmbqimport(jsonb_build_object('arza_no', :'ns', 'rows', '[{"bill":"C1","ref":"C1/1 A","letter":"A","bldg_no":"1","bldg":"Main office","description":"Toilets","unit":"Mth","rate":"80","qty":"60"}]'::jsonb, 'bills', '{"C1":"Cleaning"}'::jsonb));
+select pg_temp.ok(public.crm_fmpack(jsonb_build_object('arza_no', :'ns')) ->> 'month' = :'nowm' and public.crm_fmpack(jsonb_build_object('arza_no', :'ns')) -> 'claims' = '[]', 'contract not started: this month, no claims');
+-- v5.31.1: two years of claims with 500 item lines each open well inside the 8-second limit, and the totals agree between the pages
+begin;
+insert into public.fm_items (arza_no, seq, bill, ref, letter, bldg_no, bldg, description, unit, basis, rate, qty, amount, active)
+  select :'ns', 1000 + g, 'C1', 'C1/' || (100 + g / 20), chr(65 + g % 20), (g / 20)::text, 'Place ' || (g / 20), 'Work ' || g, 'Mth', 'Monthly', 50, 60, 3000, true from generate_series(1, 500) g;
+insert into public.fm_claims (arza_no, claim_no, period, status, submitted_on, stage_on) select :'ns', m, (date_trunc('month', public.crm_today()) - make_interval(months => 25 - m))::date, 'Submitted', public.crm_today() - 20, public.crm_today() - 20 from generate_series(1, 24) m;
+insert into public.fm_claim_lines (claim_id, item_id, period, inc, req, act) select c.id, i.id, c.period, true, 26, 13 from public.fm_claims c join public.fm_items i on i.arza_no = c.arza_no and i.seq > 1000 where c.arza_no = :'ns';
+select set_config('statement_timeout', '4s', true) is not null as x \gset
+select public.crm_fmval(jsonb_build_object('arza_no', :'ns')) as r \gset
+select pg_temp.ok((select sum((x ->> 'gross')::numeric) from jsonb_array_elements(:'r'::jsonb -> 'months') x) = 300000 and (select sum((x ->> 'deduction')::numeric) from jsonb_array_elements(:'r'::jsonb -> 'months') x) = 300000, 'Valuation: 24 x 500 x 25.00 claimed, the same deducted');
+select pg_temp.ok((public.crm_fmcollect(jsonb_build_object('arza_no', :'ns')) ->> 'outstanding')::numeric = 300000, 'Collections: the same total');
+select pg_temp.ok((select sum((x #>> '{tot,gross}')::numeric) from jsonb_array_elements(public.crm_fmclaims(jsonb_build_object('arza_no', :'ns')) -> 'claims') x) = 300000, 'Claims: the same total');
+rollback;

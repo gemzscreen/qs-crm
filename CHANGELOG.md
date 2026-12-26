@@ -2,6 +2,12 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.31.1 — 2026-12-25
+
+- FM claims, Collections, Valuation, Monthly pack, Works dashboard and the Dashboard stay fast when years of claims have item lines. With 48 made-up claims of 1,100 items, Valuation, Collections and the Monthly pack took 13 to 23 seconds and would have failed; they now open within a second. The amounts are the same
+- ASOR › Capture: a sheet of 500 rows is matched in about half the time, with the same suggestions
+- FM › Monthly pack: a contract that has not started yet opens on the present month instead of an error
+
 ## v5.31.0 — 2026-12-25
 
 - FM › Valuation & reports › Monthly pack: one report for management on the claims, collections, budget against actual and OCCMs of a month
