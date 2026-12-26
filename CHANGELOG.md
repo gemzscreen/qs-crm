@@ -2,6 +2,16 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.35.0 — 2026-12-26
+
+- RFQ page › Load price sheet: one Excel or CSV (the price-capture sheet, or a supplier’s own list) fills the quotes of the RFQ and ASOR in one go. Several suppliers can be in one file.
+- You check it on screen first: which supplier, which RFQ line, the price per RFQ unit when the supplier uses another unit, the ASOR code and the change against the ASOR price. Lines are matched by ASOR code, then by wording and size; an unsure row is left for you to pick. Nothing is saved while a row needs attention.
+- Freight and delivery rows go to the freight and delivery of the quotation, so the landed cost is right. Rows that are not on the RFQ go to ASOR only.
+- A newer quotation from the same supplier becomes a new revision; the same sheet loaded twice saves nothing twice. A supplier not in the register can be added from the sheet (Unverified) and lands on the send list as Quoted.
+- The two copies are linked: Accept on Rate proposals adopts the ASOR quote that came with the sheet, and Renewed changes the date on both.
+- Blank sheet for this RFQ: the same columns with the items, units and codes of the RFQ filled in.
+- Database: run by the Database workflow after merging (crm_rfqsheet new, crm_rateasor and crm_prcapture changed). No Code.gs change.
+
 ## v5.34.0 — 2026-12-26
 
 - RFQ › comparison: one button, Use this price, replaces the recommendation, the approval pack, the award, the thank-you and regret messages and the delivery rating. No order is placed and no supplier is told. Reopen takes the choice back.

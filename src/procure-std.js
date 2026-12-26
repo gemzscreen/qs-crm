@@ -1011,6 +1011,35 @@
     });
     return out;
   }
+  // v5.35.0: price sheet rows -> RFQ lines. Same ASOR code first, then the wording (sizes must agree); an unsure row stays unmatched for the user to pick
+  function sheetWords(t) {
+    var s = String(t || '').toLowerCase().replace(/(\d)\s+(kg|g|mm|cm|m|ml|l|ltr|in|inch|ft|w|v|a|amp|kw|hp)\b/g, '$1$2').replace(/["\u201d]/g, 'in ');
+    return s.split(/[^a-z0-9.\/]+/).map(function (w) { w = w.replace(/^[.\/]+|[.\/]+$/g, ''); return /\d/.test(w) ? w : w.replace(/s$/, ''); })
+      .filter(function (w, i, a) { return w && ['the', 'for', 'of', 'with', 'and', 'or', 'x', 'to', 'in'].indexOf(w) < 0 && a.indexOf(w) === i; });
+  }
+  function lineScore(a, b) {
+    var A = sheetWords(a), B = sheetWords(b); if (!A.length || !B.length) return 0;
+    var num = function (w) { return /\d/.test(w); }, both = A.filter(function (w) { return B.indexOf(w) >= 0; });
+    if (A.some(num) && B.some(num) && !both.some(num)) return 0;
+    if (!both.some(function (w) { return !num(w); })) return 0;
+    return 0.7 * both.length / Math.min(A.length, B.length) + 0.3 * 2 * both.length / (A.length + B.length);
+  }
+  function matchSheet(rows, items) {
+    var key = function (r) { return String(r.supplier || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }, taken = {}, pairs = [], out = (rows || []).map(function () { return { line: '', score: 0 }; });
+    (rows || []).forEach(function (r, i) {
+      var t = String(r.item || '');
+      if (/^\s*(sea |air |ocean |inland )?(freight|shipping)\b/i.test(t)) { out[i] = { line: 'freight', score: 1 }; return; }
+      if (/^\s*(local )?(delivery|transport(ation)?)( charges?| fee| cost)?\b/i.test(t)) { out[i] = { line: /^(|BND|B\$|SGD|S\$)$/i.test(String(r.currency || '').trim()) ? 'delivery' : 'freight', score: 1 }; return; }
+      var s = (items || []).map(function (it) { var code = String(it.res_code || '').toUpperCase(), rc = String(r.code || '').trim().toUpperCase();
+        return { line: it.line, v: rc && code ? (rc === code ? 2 : 0) : lineScore(t + ' ' + (r.spec || ''), it.description + ' ' + (it.spec_brand || '')) }; }).sort(function (a, b) { return b.v - a.v; });
+      if (s[0] && s[0].v >= 0.55 && (!s[1] || s[0].v - s[1].v >= 0.1)) pairs.push({ i: i, line: s[0].line, v: s[0].v, k: key(r) + '|' + s[0].line });
+    });
+    pairs.sort(function (a, b) { return b.v - a.v; }).forEach(function (p) { if (taken[p.k]) return; taken[p.k] = 1; out[p.i] = { line: p.line, score: Math.round(p.v * 100) / 100 }; });
+    return out;
+  }
+  // the supplier of the sheet in our register, by name only: '' = not found
+  function sheetSupplier(name, list) { var n = function (s) { return String(s || '').toLowerCase().replace(/\b(sdn|bhd|pte|ltd|co|company|limited|enterprise|trading)\b/g, '').replace(/[^a-z0-9]/g, ''); }, k = n(name);
+    if (!k) return ''; var m = (list || []).filter(function (s) { return n(s.name) === k || String(s.aliases || '').split(/[,;]/).some(function (a) { return n(a) === k; }); }); return m.length === 1 ? m[0].supplier_id : ''; }
   function normUnit(u) { u = String(u || '').toLowerCase().replace(/[\s.]/g, '').replace(/²/g, '2').replace(/³/g, '3'); return { nos: 'no', pcs: 'pc', pc: 'pc', no: 'no', bags: 'bag', sheets: 'sheet', lengths: 'length', coils: 'coil', packs: 'pack', sqm: 'm2', cum: 'm3', ton: 't', tonne: 't' }[u] || u.replace(/s$/, ''); }
   // open RFQs whose earliest valid quote runs out within `days` (crm_rfqs valid_until)
   function validityAlerts(rfqs, today, days) {
@@ -1104,7 +1133,7 @@
     parseTable: parseTable, CURRENCIES: CURRENCIES, fxRate: fxRate, landed: landed, compareQuotes: compareQuotes, resIndex: resIndex, budgetCheck: budgetCheck, money: money, num: num,
     SCORING_DEFAULT: SCORING_DEFAULT, MUST: MUST, scoringOf: scoringOf, paymentDays: paymentDays, paymentScore: paymentScore, reliability: reliability, scoreQuotes: scoreQuotes,
     categoryRates: categoryRates, targetFor: targetFor, proposalsFrom: proposalsFrom, normUnit: normUnit, validityAlerts: validityAlerts, addDays: addDays,
-    monthKpis: monthKpis, daysBetween: daysBetween, promptFrom: promptFrom, shortOfQuotes: shortOfQuotes, needs3: needs3, renewList: renewList, buildRenew: buildRenew, codeIndex: codeIndex, lineLanded: lineLanded
+    monthKpis: monthKpis, daysBetween: daysBetween, promptFrom: promptFrom, shortOfQuotes: shortOfQuotes, needs3: needs3, renewList: renewList, buildRenew: buildRenew, codeIndex: codeIndex, lineLanded: lineLanded, matchSheet: matchSheet, sheetSupplier: sheetSupplier
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Procure = api;
