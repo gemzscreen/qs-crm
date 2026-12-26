@@ -2,6 +2,14 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.31.0 — 2026-12-25
+
+- FM › Valuation & reports › Monthly pack: one report for management on the claims, collections, budget against actual and OCCMs of a month
+- It opens with a list of what needs attention: claims past their alert days, claims returned, bills and spending heads more than 5% off the budget, OCCMs waiting 30 days or more, and works past their end date
+- You add a short summary and the decisions you need from management. Issue keeps a copy of the figures, so later changes do not alter the report
+- Print or save as PDF with your letterhead, or export to Excel with five sheets
+- The weekly QS FM report is now called Weekly report on the tab, next to the monthly pack
+
 ## v5.30.0 — 2026-12-25
 
 - OCCM › Method statement & programme: from the priced items, QS CRM proposes the activities in site order, with days from the labour in your build-ups, the daywork hours or your ASOR outputs. Every line can be changed

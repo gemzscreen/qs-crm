@@ -55,6 +55,8 @@ jobs:
         run: node test/t_visits.js
       - name: OCCM method statement and programme
         run: node test/t_occmplan.js
+      - name: Monthly FM pack
+        run: node test/t_fmpack.js
       - name: Unit tests (projects dashboard)
         run: node test/t_pjdash.js
       - name: Unit tests (tender preparation)

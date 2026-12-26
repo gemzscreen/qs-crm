@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.30.0
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.31.0
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -7963,6 +7963,69 @@ begin
   else raise exception 'Nothing to do'; end if;
   return crm_out(crm_fmbudget(jsonb_build_object('arza_no', v_no, 'cycle', p ->> 'cycle')));
 end $$;
+
+-- v5.31.0: FM › Valuation & reports › Monthly pack - claims, collections, budget against actual and OCCMs of a month on one report for management.
+-- Every figure is read from the claims, payments, budget, store and OCCM register; only the two texts are typed. Issue keeps a copy of the figures as they stood
+create table if not exists public.fm_packs (
+  arza_no text not null references public.projects (arza_no) on update cascade on delete cascade, month date not null check (extract(day from month) = 1),
+  summary text, decisions text, status text not null default 'Draft' check (status in ('Draft', 'Issued')), data jsonb, issued_on date, by_id uuid, by_name text, at timestamptz not null default now(),
+  primary key (arza_no, month)
+);
+create or replace function public.crm_fmpackdata(p_no text, ms date) returns jsonb language plpgsql security definer set search_path = public set timezone to 'Asia/Brunei' as $$
+declare me_ date := (ms + interval '1 month' - interval '1 day')::date; st date := crm_fmcystart(p_no, 1); n int := ceil(coalesce((select months from fm_terms where arza_no = p_no), 60) / 12.0); cy int;
+begin
+  cy := least(greatest(((extract(year from ms) - extract(year from st)) * 12 + extract(month from ms) - extract(month from st))::int / 12 + 1, 1), n);
+  return jsonb_build_object('month', to_char(ms, 'YYYY-MM'), 'today', crm_fd(crm_today()), 'arza_no', p_no,
+    'collect', crm_fmcollect(jsonb_build_object('arza_no', p_no)) - 'can', 'budget', crm_fmbudget(jsonb_build_object('arza_no', p_no, 'cycle', cy)) - 'items' - 'out' - 'can',
+    -- the claims of the month: sent, certified or returned in it, or for work done in it
+    'claims', coalesce((select jsonb_agg(jsonb_build_object('id', f.id, 'claim_no', f.claim_no, 'rev', f.rev, 'period', to_char(f.period, 'YYYY-MM'), 'status', f.status, 'sent_on', crm_fd(coalesce(f.first_sub_on, f.submitted_on)), 'certified_on', crm_fd(f.certified_on),
+        'gross', (t ->> 'gross')::numeric, 'lad', coalesce(f.lad_agreed, (t ->> 'lad')::numeric, 0), 'certified', f.certified, 'return_reason', f.return_reason,
+        'returned', exists (select 1 from fm_claim_events e where e.claim_id = f.id and e.step = 'Returned' and e.on_date between ms and me_),
+        'bills', coalesce((select string_agg(distinct i.bill, ', ' order by i.bill) from fm_claim_lines l join fm_items i on i.id = l.item_id where l.claim_id = f.id), f.bills_text)) order by f.claim_no)
+      from (select f0.*, crm_fmclaim_tot(f0.id) t from fm_claims f0 where f0.arza_no = p_no and (f0.period between ms and me_ or coalesce(f0.first_sub_on, f0.submitted_on) between ms and me_ or f0.certified_on between ms and me_
+        or exists (select 1 from fm_claim_events e where e.claim_id = f0.id and e.step = 'Returned' and e.on_date between ms and me_)) offset 0) f), '[]'),
+    'payments', coalesce((select jsonb_agg(jsonb_build_object('paid_on', crm_fd(y.paid_on), 'amount', y.amount, 'ref', y.ref, 'claim_no', f.claim_no) order by y.paid_on, f.claim_no) from payments y join fm_claims f on f.claim_id = y.claim_id where f.arza_no = p_no and y.kind = 'Payment' and y.paid_on between ms and me_), '[]'),
+    'occm', coalesce((select jsonb_agg(jsonb_build_object('id', o.id, 'ref_no', coalesce(o.label, o.ref_no), 'rev', o.rev, 'building', o.building, 'scope', o.scope, 'status', o.status, 'target_submit', crm_fd(o.target_submit), 'submitted_on', crm_fd(o.submitted_on), 'approved_on', crm_fd(o.approved_on),
+        'end_on', crm_fd(o.end_on), 'pc_on', crm_fd(o.pc_on), 'value', crm_occm_value(o), 'waiting_days', case when o.status = 'Submitted' then crm_today() - o.submitted_on end, 'cpc_wait', case when o.status = 'Practical completion' then crm_today() - o.pc_on end) order by o.ref_no)
+      from occm o where o.arza_no = p_no and o.status not in ('Superseded', 'Cancelled', 'Rejected')), '[]'));
+end $$;
+/* {arza_no, month 'YYYY-MM' (default: the last finished month)} - an issued pack comes back as it was issued */
+create or replace function public.crm_fmpack(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public set timezone to 'Asia/Brunei' as $$
+declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles := crm_fmneed(v_no, 'read'); ms date; k fm_packs; d jsonb;
+begin
+  if coalesce(p ->> 'month', '') <> '' and (p ->> 'month') !~ '^\d{4}-(0[1-9]|1[0-2])$' then raise exception 'The month must be YYYY-MM'; end if;
+  ms := coalesce((nullif(p ->> 'month', '') || '-01')::date, greatest((date_trunc('month', crm_today()) - interval '1 month')::date, crm_fmcystart(v_no, 1)));
+  if ms > crm_today() then raise exception 'That month has not started yet'; end if;
+  select * into k from fm_packs where arza_no = v_no and month = ms;
+  d := case when k.status = 'Issued' then k.data else crm_fmpackdata(v_no, ms) end;
+  return d || jsonb_build_object('status', coalesce(k.status, 'New'), 'summary', k.summary, 'decisions', k.decisions, 'issued_on', crm_fd(k.issued_on), 'by', k.by_name, 'at', crm_ftz(k.at),
+    'months', (select jsonb_agg(to_char(g, 'YYYY-MM') order by g desc) from generate_series(least(crm_fmcystart(v_no, 1), ms), crm_today(), interval '1 month') g),
+    'issued', coalesce((select jsonb_agg(to_char(x.month, 'YYYY-MM') order by x.month) from fm_packs x where x.arza_no = v_no and x.status = 'Issued'), '[]'),
+    'can', jsonb_build_object('write', crm_project_ok(v_no, 'write') and crm_can(me.role, 'project', 'claim')));
+end $$;
+/* {arza_no, month, summary, decisions, action: save | issue | reopen} (QS / admin) */
+create or replace function public.crm_fmpacksave(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public set timezone to 'Asia/Brunei' as $$
+declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles := crm_fmneed(v_no, 'write'); ms date; act text := coalesce(nullif(p ->> 'action', ''), 'save'); st text;
+begin
+  if coalesce(p ->> 'month', '') !~ '^\d{4}-(0[1-9]|1[0-2])$' then raise exception 'The month must be YYYY-MM'; end if;
+  ms := ((p ->> 'month') || '-01')::date; if ms > crm_today() then raise exception 'That month has not started yet'; end if;
+  if act not in ('save', 'issue', 'reopen') then raise exception 'Unknown action %', act; end if;
+  if greatest(length(coalesce(p ->> 'summary', '')), length(coalesce(p ->> 'decisions', ''))) > 6000 then raise exception 'The text is too long (6,000 letters at most)'; end if;
+  select status into st from fm_packs where arza_no = v_no and month = ms;
+  if act = 'reopen' then
+    if st is distinct from 'Issued' then raise exception 'This report is not issued'; end if;
+    update fm_packs set status = 'Draft', data = null, issued_on = null, by_id = me.id, by_name = crm_actor(), at = now() where arza_no = v_no and month = ms;
+  else
+    if st = 'Issued' then raise exception 'This report is issued - open it again first'; end if;
+    if act = 'issue' and (ms + interval '1 month')::date > crm_today() then raise exception 'The month is not finished yet: issue the report after %', to_char(ms + interval '1 month' - interval '1 day', 'DD Mon YYYY'); end if;
+    insert into fm_packs (arza_no, month, summary, decisions, status, data, issued_on, by_id, by_name)
+      values (v_no, ms, nullif(btrim(coalesce(p ->> 'summary', '')), ''), nullif(btrim(coalesce(p ->> 'decisions', '')), ''), case when act = 'issue' then 'Issued' else 'Draft' end,
+        case when act = 'issue' then crm_fmpackdata(v_no, ms) end, case when act = 'issue' then crm_today() end, me.id, crm_actor())
+      on conflict (arza_no, month) do update set summary = excluded.summary, decisions = excluded.decisions, status = excluded.status, data = excluded.data, issued_on = excluded.issued_on, by_id = excluded.by_id, by_name = excluded.by_name, at = now();
+  end if;
+  perform crm_log('project', v_no, 'Monthly FM report ' || to_char(ms, 'YYYY-MM') || case act when 'issue' then ' issued' when 'reopen' then ' opened again' else ' saved' end);
+  return crm_out(crm_fmpack(jsonb_build_object('arza_no', v_no, 'month', to_char(ms, 'YYYY-MM'))));
+end $$;
 /* issue stock to a work order (or with a note: location / purpose) at the weighted average cost */
 create or replace function public.crm_fmissue(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public set timezone to 'Asia/Brunei' as $$
 declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles := crm_fmneed(v_no, 'write'); d date; w work_orders; x jsonb; ref stock_moves; q numeric; bal numeric; m_id bigint; n int := 0; ik text; uc numeric;
@@ -8491,6 +8554,7 @@ alter table public.fm_hist_lines enable row level security;   -- v5.22.0
 alter table public.fm_budgets enable row level security;   -- v5.23.0
 alter table public.fm_budget_lines enable row level security;
 alter table public.fm_spend enable row level security;
+alter table public.fm_packs enable row level security;   -- v5.31.0
 -- v4.6.2 weekly QS FM report
 alter table public.fm_weekly enable row level security;
 -- v4.6.3 FM store
@@ -8594,7 +8658,7 @@ begin
     execute format('create policy crm_read on public.%I for select to authenticated using (public.crm_project_ok(arza_no, ''money''))', t);
   end loop;
   -- v4.6.0: the OCCM register is money (QS, admin, Management, project managers on the contract)
-  foreach t in array array['occm', 'fm_terms', 'fm_items', 'fm_claims', 'fm_weekly', 'fm_purchases', 'fm_out', 'fm_budgets', 'fm_budget_lines', 'fm_spend'] loop
+  foreach t in array array['occm', 'fm_terms', 'fm_items', 'fm_claims', 'fm_weekly', 'fm_purchases', 'fm_out', 'fm_budgets', 'fm_budget_lines', 'fm_spend', 'fm_packs'] loop
     execute format('drop policy if exists crm_read on public.%I', t);
     execute format('create policy crm_read on public.%I for select to authenticated using (public.crm_project_ok(arza_no, ''money''))', t);
   end loop;
@@ -8662,8 +8726,8 @@ revoke all on public.occm, public.occm_log from anon, authenticated;
 grant select on public.occm, public.occm_log to authenticated;
 revoke all on public.fm_terms, public.fm_items, public.fm_claims, public.fm_claim_lines, public.fm_lads, public.fm_claim_events, public.fm_claim_docs from anon, authenticated;
 grant select on public.fm_terms, public.fm_items, public.fm_claims, public.fm_claim_lines, public.fm_lads, public.fm_claim_events, public.fm_claim_docs to authenticated;
-revoke all on public.fm_out, public.fm_visits, public.fm_visit_items, public.fm_hist_lines, public.fm_budgets, public.fm_budget_lines, public.fm_spend from anon, authenticated;
-grant select on public.fm_out, public.fm_visits, public.fm_visit_items, public.fm_hist_lines, public.fm_budgets, public.fm_budget_lines, public.fm_spend to authenticated;
+revoke all on public.fm_out, public.fm_visits, public.fm_visit_items, public.fm_hist_lines, public.fm_budgets, public.fm_budget_lines, public.fm_spend, public.fm_packs from anon, authenticated;
+grant select on public.fm_out, public.fm_visits, public.fm_visit_items, public.fm_hist_lines, public.fm_budgets, public.fm_budget_lines, public.fm_spend, public.fm_packs to authenticated;
 revoke all on public.fm_weekly from anon, authenticated;
 grant select on public.fm_weekly to authenticated;
 revoke all on public.fm_purchases from anon, authenticated;
@@ -8699,7 +8763,7 @@ begin
              'crm_vos', 'crm_vosave', 'crm_vostatus', 'crm_vodelete', 'crm_val', 'crm_valact', 'crm_valalerts',
              'crm_cost', 'crm_costbudget', 'crm_costline', 'crm_costimport', 'crm_fa', 'crm_faact', 'crm_costalerts',
              'crm_fm', 'crm_occmget', 'crm_occmsave', 'crm_occmstatus', 'crm_occmdelete', 'crm_fmalerts',
-             'crm_fmclaims', 'crm_fmbq', 'crm_fmbqimport', 'crm_fmsetup', 'crm_fmclaim', 'crm_fmclaimsave', 'crm_fmladimport', 'crm_fmladset', 'crm_fmatt', 'crm_fmclaimstatus', 'crm_fmclaimdelete', 'crm_fmhold', 'crm_fmdocs', 'crm_fmcheck', 'crm_fmcheckbook', 'crm_fmclaimbook', 'crm_fmvisits', 'crm_fmvisitsave', 'crm_fmvisitset', 'crm_occmplan', 'crm_occmplansave', 'crm_fmout', 'crm_fm5', 'crm_fmhist', 'crm_fmbudget', 'crm_fmbudgetsave', 'crm_fmspend', 'crm_pjdash', 'crm_pjmonth', 'crm_pjalerts', 'crm_fmcollect', 'crm_fmclaimnext', 'crm_fmcycle', 'crm_fmweek', 'crm_fmweeksave', 'crm_fmdash', 'crm_fmval', 'crm_fmstore', 'crm_fmbuy', 'crm_fmbuydelete', 'crm_fmissue',
+             'crm_fmclaims', 'crm_fmbq', 'crm_fmbqimport', 'crm_fmsetup', 'crm_fmclaim', 'crm_fmclaimsave', 'crm_fmladimport', 'crm_fmladset', 'crm_fmatt', 'crm_fmclaimstatus', 'crm_fmclaimdelete', 'crm_fmhold', 'crm_fmdocs', 'crm_fmcheck', 'crm_fmcheckbook', 'crm_fmclaimbook', 'crm_fmvisits', 'crm_fmvisitsave', 'crm_fmvisitset', 'crm_occmplan', 'crm_occmplansave', 'crm_fmpack', 'crm_fmpacksave', 'crm_fmout', 'crm_fm5', 'crm_fmhist', 'crm_fmbudget', 'crm_fmbudgetsave', 'crm_fmspend', 'crm_pjdash', 'crm_pjmonth', 'crm_pjalerts', 'crm_fmcollect', 'crm_fmclaimnext', 'crm_fmcycle', 'crm_fmweek', 'crm_fmweeksave', 'crm_fmdash', 'crm_fmval', 'crm_fmstore', 'crm_fmbuy', 'crm_fmbuydelete', 'crm_fmissue',
              'crm_occmpricing', 'crm_occmprice', 'crm_occmrev', 'crm_occmrevget', 'crm_sorfind', 'crm_jirasync') loop
     execute format('grant execute on function %s to authenticated', f.sig);
   end loop;
