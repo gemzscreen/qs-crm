@@ -2,6 +2,19 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.34.0 — 2026-12-26
+
+- RFQ › comparison: one button, Use this price, replaces the recommendation, the approval pack, the award, the thank-you and regret messages and the delivery rating. No order is placed and no supplier is told. Reopen takes the choice back.
+- New RFQ › Quotes needed: OCCM Non-SOR items need 3 valid quotes and warn you while there are fewer. Tenders and pricing jobs can go on with 1 or 2 and a note. Set by itself when the title, project or notes mention OCCM or Non-SOR.
+- Rate proposals › Accept now updates ASOR, not the old masterlist sheet: every valid quote of the line is saved there and the chosen one becomes the price (Conf. A with 3 suppliers, B with 1 or 2). Undo puts the old price back unless it was changed since.
+- A price per roll, bag or length never becomes a price per m or kg, and an EXW, FOB or CIF price with no freight typed is never accepted as an ASOR price.
+- Item codes, the budget check and price changes on RFQs read ASOR instead of the masterlist sheet (pick the code from the list in New RFQ).
+- RFQs page and bell: when a tender is won, its quotes that have expired or run out within 30 days are listed, with a ready email and WhatsApp to ask the supplier to confirm the price, and Renewed to record the new date.
+- Comparison PDF (was the approval pack): shows the price in use, who chose it and the note. Excel stays. Savings in the KPI report and QS Performance are read from Use this price.
+- Supplier card: Price used replaces Awards and Deliveries; reliability is how often the supplier answers.
+- Fixed: the name of the quotation file was not saved with the quote.
+- Database: run by the Database workflow after merging (RFQ award columns renamed, unused empty ones removed, crm_prcodes new). No Code.gs change.
+
 ## v5.33.0 — 2026-12-26
 
 - RFQ is for price inquiry only: the supplier quote link, the marketplace post log, the purchase order made from an RFQ and the mailbox connection are removed

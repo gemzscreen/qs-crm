@@ -163,7 +163,10 @@ select pg_temp.ok((:'r'::jsonb #>> '{recipient,valid_quote}') = 'false', 'valid 
 select pg_temp.ok((select (x -> 'stats' ->> 'responded')::int from jsonb_array_elements(public.crm_procdata() -> 'suppliers') x where x ->> 'supplier_id' = 'SUP-0001') = 1, 'supplier stats: 1 response');
 -- import with statuses and dates
 select public.crm_setrecipients('{"rfq_no":"RFQ-2611-002","add":[{"supplier_id":"SUP-0003","status":"Quoted","emailed_at":"2026-11-08 10:00","replied_at":"2026-11-09 09:00","valid_quote":true}]}') as r \gset
-select pg_temp.ok((:'r'::jsonb #>> '{recipients,0,status}') = 'Quoted' and (:'r'::jsonb #>> '{rfq,status}') = 'Sent' and (:'r'::jsonb #>> '{rfq,sent_at}') = '2026-11-08 10:00', 'import keeps status and dates');
+select pg_temp.ok((:'r'::jsonb #>> '{recipients,0,status}') = 'Quoted' and (:'r'::jsonb #>> '{rfq,status}') = 'Comparison' and (:'r'::jsonb #>> '{rfq,sent_at}') = '2026-11-08 10:00', 'import keeps status and dates; one valid quote and nobody left to answer = Comparison');
+update public.rfqs set need3 = true where rfq_no = 'RFQ-2611-002'; select public.crm_rfqauto('RFQ-2611-002');
+select pg_temp.ok((select status from public.rfqs where rfq_no = 'RFQ-2611-002') = 'Sent', 'OCCM Non-SOR: Comparison only at 3 valid quotes');
+update public.rfqs set need3 = false where rfq_no = 'RFQ-2611-002'; select public.crm_rfqauto('RFQ-2611-002');
 -- register, status by hand
 select pg_temp.ok(jsonb_array_length(public.crm_rfqs() -> 'rfqs') = 3 and (public.crm_rfqs() #>> '{rfqs,0,rfq_no}') = 'RFQ-2612-001', 'register lists 3 RFQs, newest first');
 select pg_temp.err($q$select public.crm_rfqstatus('{"rfq_no":"RFQ-2612-001","status":"Cancelled"}')$q$, 'reason', 'cancel needs a reason');
@@ -177,14 +180,15 @@ select set_config('request.uid', '00000000-0000-0000-0000-000000000003', false);
 select pg_temp.err($q$select public.crm_rfqclick('{"rfq_no":"RFQ-2611-003","supplier_id":"SUP-0001","action":"email"}')$q$, 'Read-only', 'viewer cannot click-log');
 select pg_temp.ok(jsonb_array_length(public.crm_rfq('{"rfq_no":"RFQ-2611-003"}') -> 'items') = 2, 'viewer reads an RFQ');
 
--- v3.1.3: quotes, FX, recommendation, approval, award, connections (as qs, then admin)
+-- v3.1.3: quotes, FX, use this price (v5.34.0), connections (as qs, then admin)
 select set_config('request.uid', '00000000-0000-0000-0000-000000000002', false);
 select pg_temp.err($q$select public.crm_savequote('{"rfq_no":"RFQ-2611-003","supplier_id":"SUP-0002","header":{},"lines":[{"line":1,"unit_price":"7"}]}')$q$, 'not on the send list', 'quote only from a send-list supplier');
 select pg_temp.err($q$select public.crm_savequote('{"rfq_no":"RFQ-2611-003","supplier_id":"SUP-0001","header":{},"lines":[{"line":1,"unit_price":""}]}')$q$, 'at least one unit price', 'quote needs a price');
 select pg_temp.err($q$select public.crm_savequote('{"rfq_no":"RFQ-2611-003","supplier_id":"SUP-0001","header":{"lead_days":"two"},"lines":[{"line":1,"unit_price":"7"}]}')$q$, 'must be a number', 'lead days numeric');
 update public.rfq_recipients set status = 'Replied', valid_quote = null where rfq_no = 'RFQ-2611-003' and supplier_id = 'SUP-0001';
-select public.crm_savequote('{"rfq_no":"RFQ-2611-003","supplier_id":"SUP-0001","header":{"currency":"BND","lead_days":"2","validity":"2026-12-31","payment_terms":"COD","quote_ref":"Q-881"},"lines":[{"line":1,"unit_price":"7.20","unit":"bags"},{"line":2,"unit_price":"31"}]}') as r \gset
+select public.crm_savequote('{"rfq_no":"RFQ-2611-003","supplier_id":"SUP-0001","header":{"currency":"BND","lead_days":"2","validity":"2026-12-31","payment_terms":"COD","quote_ref":"Q-881","file_link":"https://example.com/q881","file_name":"q881.pdf"},"lines":[{"line":1,"unit_price":"7.20","unit":"bags"},{"line":2,"unit_price":"31"}]}') as r \gset
 select pg_temp.ok((:'r'::jsonb #>> '{quote,rev}') = '1' and jsonb_array_length(:'r'::jsonb #> '{quote,lines}') = 2 and (:'r'::jsonb #>> '{quote,ref}') = 'RFQ-2611-003/SUP-0001/1', 'quote saved, rev 1, 2 lines');
+select pg_temp.ok((:'r'::jsonb #>> '{quote,file_name}') = 'q881.pdf', 'v5.34.0: the quotation file name is kept');
 select pg_temp.ok((select status || ' ' || valid_quote from public.rfq_recipients where rfq_no = 'RFQ-2611-003' and supplier_id = 'SUP-0001') = 'Quoted true', 'quote -> recipient Quoted + valid');
 select public.crm_savequote('{"rfq_no":"RFQ-2611-003","supplier_id":"SUP-0001","header":{"currency":"BND"},"lines":[{"line":1,"unit_price":"7.00"}]}') as r \gset
 select pg_temp.ok((:'r'::jsonb #>> '{quote,rev}') = '1' and jsonb_array_length(:'r'::jsonb #> '{quote,lines}') = 1, 'saving again updates the current revision');
@@ -196,19 +200,23 @@ select pg_temp.err($q$select public.crm_setfx('{"rates":{"SGD":{"rate":"1"}}}')$
 select pg_temp.err($q$select public.crm_setfx('{"rates":{"USD":{"rate":"-1"}}}')$q$, 'positive', 'FX positive');
 select public.crm_setfx('{"rates":{"USD":{"rate":"1.29","date":"2026-11-09","source":"bank"},"CNY":{"rate":"0.189"},"EUR":{"rate":""}}}') as r \gset
 select pg_temp.ok((:'r'::jsonb #>> '{fx,USD,rate}') = '1.29' and not (:'r'::jsonb -> 'fx') ? 'EUR', 'FX saved (blank rates dropped)');
-select pg_temp.err($q$select public.crm_rfqdecide('{"rfq_no":"RFQ-2611-003","action":"recommend","supplier_id":"SUP-0003"}')$q$, 'has no quote', 'recommend needs a quote');
-select pg_temp.err($q$select public.crm_rfqdecide('{"rfq_no":"RFQ-2611-002","action":"approval_sent"}')$q$, 'recommended supplier first', 'approval needs a recommendation');
-select public.crm_rfqdecide('{"rfq_no":"RFQ-2611-003","action":"recommend","supplier_id":"SUP-0001","reason":"lowest landed, in stock"}') as r \gset
-select public.crm_rfqdecide('{"rfq_no":"RFQ-2611-003","action":"approval_sent"}') as r \gset
-select pg_temp.ok((:'r'::jsonb #>> '{rfq,status}') = 'Approval sent' and (:'r'::jsonb #>> '{rfq,fx_snapshot,USD,rate}') = '1.29', 'approval sent, FX snapshot kept');
-select pg_temp.err($q$select public.crm_rfqdecide('{"rfq_no":"RFQ-2611-003","action":"award","supplier_id":"SUP-0001"}')$q$, 'Who approved', 'award needs the approver');
-select public.crm_rfqdecide('{"rfq_no":"RFQ-2611-003","action":"award","supplier_id":"SUP-0001","award_by":"Hj Ahmad","po_ref":"PO-2611-01"}') as r \gset
-select pg_temp.ok((:'r'::jsonb #>> '{rfq,status}') = 'Awarded' and (:'r'::jsonb #>> '{rfq,award_supplier}') = 'SUP-0001' and (:'r'::jsonb #>> '{rfq,award_date}') is not null, 'awarded');
-select pg_temp.err($q$select public.crm_savequote('{"rfq_no":"RFQ-2611-003","supplier_id":"SUP-0001","header":{},"lines":[{"line":1,"unit_price":"7"}]}')$q$, 'awarded', 'awarded RFQ locks quotes');
-select public.crm_rfqclick('{"rfq_no":"RFQ-2611-003","supplier_id":"SUP-0001","action":"thanks"}') as r \gset
-select pg_temp.ok((select count(*) from public.rfq_clicks where rfq_no = 'RFQ-2611-003' and action = 'thanks') = 1, 'thank-you click logged');
-select public.crm_rfqdecide('{"rfq_no":"RFQ-2611-003","action":"reopen","note":"PO cancelled"}') as r \gset
-select pg_temp.ok((:'r'::jsonb #>> '{rfq,status}') <> 'Awarded' and (:'r'::jsonb #>> '{rfq,award_supplier}') is null, 'reopen clears the award');
+-- v5.34.0: Use this price replaces recommendation, approval and award
+select pg_temp.err($q$select public.crm_rfqdecide('{"rfq_no":"RFQ-2611-003","action":"use","supplier_id":"SUP-0003"}')$q$, 'has no quote', 'use this price needs a quote');
+select pg_temp.err($q$select public.crm_rfqdecide('{"rfq_no":"RFQ-2611-003","action":"use","supplier_id":"SUP-0001"}')$q$, '1 valid quote\(s\): write a note', 'one quote is enough for a tender, with a note');
+update public.rfqs set need3 = true where rfq_no = 'RFQ-2611-003';
+select pg_temp.err($q$select public.crm_rfqdecide('{"rfq_no":"RFQ-2611-003","action":"use","supplier_id":"SUP-0001"}')$q$, 'Non-SOR item needs 3', 'OCCM Non-SOR: told that 3 are needed');
+update public.rfqs set need3 = false where rfq_no = 'RFQ-2611-003';
+select pg_temp.err($q$select public.crm_rfqdecide('{"rfq_no":"RFQ-2611-003","action":"award","supplier_id":"SUP-0001"}')$q$, 'Unknown action', 'no award any more');
+select public.crm_rfqdecide('{"rfq_no":"RFQ-2611-003","action":"use","supplier_id":"SUP-0001","note":"only stockist in Brunei","total_bnd":"710.25"}') as r \gset
+select pg_temp.ok((:'r'::jsonb #>> '{rfq,status}') = 'Priced' and (:'r'::jsonb #>> '{rfq,pick_supplier}') = 'SUP-0001' and (:'r'::jsonb #>> '{rfq,pick_date}') is not null and (:'r'::jsonb #>> '{rfq,pick_by}') is not null
+  and (:'r'::jsonb #>> '{rfq,valid_n}') = '1' and (:'r'::jsonb #>> '{rfq,fx_snapshot,USD,rate}') = '1.29', 'price in use: who, when, how many quotes, exchange rates kept');
+select pg_temp.ok((public.crm_supstats('SUP-0001') ->> 'picked') = '1', 'supplier card: times its price was used');
+select pg_temp.err($q$select public.crm_rfqdecide('{"rfq_no":"RFQ-2611-003","action":"use","supplier_id":"SUP-0001","note":"again"}')$q$, 'reopen it first', 'one price at a time');
+select pg_temp.err($q$select public.crm_rfqstatus('{"rfq_no":"RFQ-2611-003","status":"Short"}')$q$, 'reopen it first', 'status by hand does not undo a price');
+select pg_temp.err($q$select public.crm_rfqstatus('{"rfq_no":"RFQ-2611-003","status":"Awarded"}')$q$, 'must be Short', 'no Awarded status');
+select pg_temp.err($q$select public.crm_savequote('{"rfq_no":"RFQ-2611-003","supplier_id":"SUP-0001","header":{},"lines":[{"line":1,"unit_price":"7"}]}')$q$, 'priced', 'a priced RFQ locks its quotes');
+select public.crm_rfqdecide('{"rfq_no":"RFQ-2611-003","action":"reopen","note":"new quote came"}') as r \gset
+select pg_temp.ok((:'r'::jsonb #>> '{rfq,status}') <> 'Priced' and (:'r'::jsonb #>> '{rfq,pick_supplier}') is null and (:'r'::jsonb #>> '{rfq,pick_total_bnd}') is null, 'reopen takes the price back');
 select public.crm_deletequote(jsonb_build_object('id', (select id from public.quotes where rfq_no = 'RFQ-2611-003' and rev = 2))) as r \gset
 select pg_temp.ok((select rev from public.quotes where rfq_no = 'RFQ-2611-003' and current) = 1, 'deleting rev 2 makes rev 1 current again');
 select public.crm_queueadd('{"source_file":"AI answer","rows":[{"i":"7","data":{"company_name":"Zeta Co","country":"Brunei"},"keys":["name:zeta|BN"]}]}') as r \gset
@@ -218,7 +226,7 @@ select pg_temp.err($q$select public.crm_setsettings('{"key":"connections","value
 select public.crm_setsettings('{"key":"connections","value":{"drive_url":"https://script.google.com/macros/s/AKfycbx-Ab_12/exec"}}') as r \gset
 select pg_temp.ok((public.crm_settings() #>> '{connections,drive_url}') = 'https://script.google.com/macros/s/AKfycbx-Ab_12/exec', 'Drive link stored in the database');
 
--- v3.2.0: tender status Pending, closing list, scoring settings, quote link, rate proposals, delivery, must-pass,
+-- v3.2.0: tender status Pending, closing list, scoring settings, quote link, rate proposals into ASOR, must-pass,
 -- price history, settings (admin is signed in here)
 select pg_temp.ok((select sort from public.lists where list = 'status' and value = 'Pending') = 3 and (select sort from public.lists where list = 'status' and value = 'Submitted') = 4, 'status Pending between Pricing and Submitted');
 insert into public.tenders (arza_no, title, status, closing_date) select 'T' || (900 + g), 'Tender ' || g, case when g = 2 then 'Won' when g = 3 then 'Pending' else 'Pricing' end,
@@ -251,21 +259,56 @@ reset role;
 select set_config('request.uid', '00000000-0000-0000-0000-000000000002', false);
 select public.crm_savequote('{"rfq_no":"RFQ-2611-003","supplier_id":"SUP-0003","header":{"currency":"BND","lead_days":"3","valid":true},"lines":[{"line":1,"unit_price":"8.10"},{"line":2,"unit_price":"31"}]}') as r \gset
 select pg_temp.ok((select status from public.rfq_recipients where rfq_no = 'RFQ-2611-003' and supplier_id = 'SUP-0003') = 'Quoted', 'a second supplier quoted');
--- must-pass, award with rate proposals, delivery
+-- must-pass, use this price with rate proposals into ASOR (v5.34.0)
 select public.crm_rfqdecide('{"rfq_no":"RFQ-2611-003","action":"must_pass","must_pass":{"complete":true,"spec":true,"valid":false,"in_time":true,"bogus":true}}') as r \gset
 select pg_temp.ok((:'r'::jsonb #>> '{rfq,must_pass,valid}') = 'false' and not (:'r'::jsonb #> '{rfq,must_pass}') ? 'bogus', 'must-pass checks per RFQ');
-select public.crm_rfqdecide('{"rfq_no":"RFQ-2611-003","action":"award","supplier_id":"SUP-0003","award_by":"Hj Ahmad","total_bnd":"1402.00","saving_bnd":"120.5","scores":[{"supplier_id":"SUP-0003","score":88}],
-  "proposals":[{"line":1,"res_code":"M01","description":"Cement OPC 50kg","unit":"bags","ml_unit":"bag","ml_price":"7.50","new_price":"8.104"},{"line":2,"res_code":"bad code","new_price":"1"}]}') as r \gset
-select pg_temp.ok((:'r'::jsonb #>> '{rfq,award_total_bnd}') = '1402.00' and (:'r'::jsonb #>> '{rfq,scores,0,score}') = '88', 'award keeps total, saving and scores');
-select pg_temp.ok((select count(*) from public.rate_proposals where rfq_no = 'RFQ-2611-003') = 1 and (select new_price from public.rate_proposals where rfq_no = 'RFQ-2611-003') = 8.10, 'one rate proposal (bad code skipped, rounded)');
-select id as pid from public.rate_proposals where rfq_no = 'RFQ-2611-003' \gset
-select public.crm_ratedecide(jsonb_build_object('id', :pid, 'decision', 'Accepted', 'note', 'written to Res')) as r \gset
+insert into pricing.resources (code, grp, name, unit, price, conf, price_date, source) values ('ZR1', 'Test', 'Cement 50 kg bag', 'bag', 7.50, 'C', '2026-01-05', 'old price'), ('ZR2', 'Test', 'Binding wire', 'kg', 30, 'C', '2026-01-05', 'old price');
+insert into pricing.suppliers (id, name, sort) values ('ZS-1', (select upper(name) || '.' from public.suppliers where supplier_id = 'SUP-0003'), 1);
+update public.rfq_items set unit = 'bags', res_code = 'ZR1' where rfq_no = 'RFQ-2611-003' and line = 1;
+update public.rfq_items set unit = 'roll', res_code = 'ZR2' where rfq_no = 'RFQ-2611-003' and line = 2;
+select public.crm_rfqdecide('{"rfq_no":"RFQ-2611-003","action":"use","supplier_id":"SUP-0003","note":"best lead time","total_bnd":"1402.00","saving_bnd":"120.5","scores":[{"supplier_id":"SUP-0003","score":88}],
+  "proposals":[{"line":1,"res_code":"zr1","new_price":"8.104","quotes":[{"supplier_id":"SUP-0001","landed":"7.6"},{"supplier_id":"SUP-0003","landed":"8.104"}]},{"line":2,"res_code":"NOCODE","new_price":"1"},{"line":2,"res_code":"ZR2","new_price":"31"}]}') as r \gset
+select pg_temp.ok((:'r'::jsonb #>> '{rfq,pick_total_bnd}') = '1402.00' and (:'r'::jsonb #>> '{rfq,scores,0,score}') = '88', 'the price keeps total, saving and scores');
+select pg_temp.ok((select count(*) from public.rate_proposals where rfq_no = 'RFQ-2611-003') = 2 and (select new_price = 8.10 and ml_price = 7.50 and ml_unit = 'bag' from public.rate_proposals where rfq_no = 'RFQ-2611-003' and line = 1), 'rate proposals: ASOR price and unit from ASOR, unknown code skipped');
+select id as pid from public.rate_proposals where rfq_no = 'RFQ-2611-003' and line = 1 \gset
+select id as pid2 from public.rate_proposals where rfq_no = 'RFQ-2611-003' and line = 2 \gset
+select pg_temp.err(format('select public.crm_ratedecide(%L)', jsonb_build_object('id', :pid2, 'decision', 'Accepted')), 'per roll, ZR2 is per kg', 'a price per roll never becomes a price per kg');
+select public.crm_ratedecide(jsonb_build_object('id', :pid, 'decision', 'Accepted')) as r \gset
 select pg_temp.ok((:'r'::jsonb #>> '{proposal,status}') = 'Accepted' and (:'r'::jsonb #>> '{proposal,decided_by}') = 'Qs Person', 'rate proposal accepted');
+select pg_temp.ok((select price = 8.10 and conf = 'B' and source ~ 'RFQ-2611-003' from pricing.resources where code = 'ZR1'), 'Accept writes the price to ASOR, Conf. B with 2 suppliers');
+select pg_temp.ok((select count(*) = 2 and count(*) filter (where status = 'Adopted' and price = 8.10 and supplier_id = 'ZS-1') = 1 and count(*) filter (where price = 7.6 and price_quoted = 7 and data ->> 'Price basis' ~ 'Landed') = 1 from pricing.quotes where data ->> 'RFQ' = 'RFQ-2611-003'),
+  'both quotes of the line are in ASOR; the supplier is matched by name, a new one is added');
+select pg_temp.ok((select old_price = 7.50 and new_price = 8.10 from pricing.log where code = 'ZR1' order by id desc limit 1), 'the change is in the ASOR price log');
+select pg_temp.err(format('select public.crm_ratedecide(%L)', jsonb_build_object('id', :pid, 'decision', 'Accepted')), 'already accepted', 'accepted once');
+select public.crm_ratedecide(jsonb_build_object('id', :pid, 'decision', 'Proposed')) as r \gset
+select pg_temp.ok((select price = 7.50 and conf = 'C' and price_date = '2026-01-05' and source = 'old price' from pricing.resources where code = 'ZR1') and not exists (select 1 from pricing.quotes where data ->> 'RFQ' = 'RFQ-2611-003' and status = 'Adopted'), 'Undo puts the old ASOR price back');
+select public.crm_ratedecide(jsonb_build_object('id', :pid, 'decision', 'Accepted')) as r \gset
+select pg_temp.ok((select count(*) from pricing.quotes where data ->> 'RFQ' = 'RFQ-2611-003') = 2, 'a second Accept updates the same two quotes');
+update pricing.resources set price = 9 where code = 'ZR1';
+select pg_temp.err(format('select public.crm_ratedecide(%L)', jsonb_build_object('id', :pid, 'decision', 'Proposed')), 'was changed after', 'Undo never overwrites a newer ASOR price');
 select pg_temp.ok(jsonb_array_length(public.crm_rateprops('{"status":"Accepted"}') -> 'proposals') = 1, 'rate proposals listed by status');
-select pg_temp.err($q$select public.crm_rfqdecide('{"rfq_no":"RFQ-2611-003","action":"delivery","quality":"9"}')$q$, '1 \(poor\)', 'quality 1-5');
-select public.crm_rfqdecide('{"rfq_no":"RFQ-2611-003","action":"delivery","delivered_on":"2026-11-20","on_time":true,"quality":"4"}') as r \gset
-select pg_temp.ok((public.crm_supstats('SUP-0003') ->> 'on_time') = '1' and (public.crm_supstats('SUP-0003') ->> 'quality') = '4.0' and (public.crm_supstats('SUP-0003') ->> 'awards') = '1', 'scorecard: award, on time, quality');
-select pg_temp.ok(jsonb_array_length(public.crm_quoteprices('{"q":"cement"}') -> 'rows') >= 2 and (public.crm_quoteprices('{"q":"cement opc"}') #>> '{rows,0,awarded}') is not null, 'price history by words');
+select pg_temp.ok(exists (select 1 from jsonb_array_elements(public.crm_prcodes()) x where x ->> 'code' = 'ZR1' and (x ->> 'price')::numeric = 9 and x ->> 'unit' = 'bag'), 'ASOR codes for the RFQ pages');
+-- an EXW quote with no freight typed is never a price
+update public.quotes set incoterm = 'EXW' where rfq_no = 'RFQ-2611-003' and supplier_id = 'SUP-0003';
+update public.rate_proposals set status = 'Proposed', prev = null where id = :pid;
+select pg_temp.err(format('select public.crm_ratedecide(%L)', jsonb_build_object('id', :pid, 'decision', 'Accepted')), 'price is EXW, not landed', 'EXW without freight cannot be accepted');
+update public.quotes set incoterm = null where rfq_no = 'RFQ-2611-003' and supplier_id = 'SUP-0003';
+update public.rate_proposals set status = 'Accepted' where id = :pid;
+-- tender won: its quotes to renew
+update public.tenders set status = 'Won' where arza_no = 'T902';
+select pg_temp.ok((select x -> 'renew' from jsonb_array_elements(public.crm_rfqs() -> 'rfqs') x where x ->> 'rfq_no' = 'RFQ-2611-003') = 'null'::jsonb, 'no tender won: nothing to renew');
+update public.rfqs set arza_no = 'T902' where rfq_no = 'RFQ-2611-003';
+select pg_temp.ok((select jsonb_array_length(x -> 'renew') = 1 and x #>> '{renew,0,supplier_id}' = 'SUP-0003' and x #>> '{renew,0,no_validity}' = 'true' from jsonb_array_elements(public.crm_rfqs() -> 'rfqs') x where x ->> 'rfq_no' = 'RFQ-2611-003'), 'won tender: the chosen quote is listed to renew');
+select public.crm_rfqclick('{"rfq_no":"RFQ-2611-003","supplier_id":"SUP-0003","action":"renew"}') as r \gset
+select pg_temp.ok((select x #>> '{renew,0,asked}' from jsonb_array_elements(public.crm_rfqs() -> 'rfqs') x where x ->> 'rfq_no' = 'RFQ-2611-003') is not null, 'asked to renew: date kept');
+select pg_temp.err($q$select public.crm_rfqdecide('{"rfq_no":"RFQ-2611-003","action":"renew","supplier_id":"SUP-0003","validity":"2020-01-01"}')$q$, 'in the past', 'renewed date must be ahead');
+select public.crm_rfqdecide(jsonb_build_object('rfq_no', 'RFQ-2611-003', 'action', 'renew', 'supplier_id', 'SUP-0003', 'validity', (public.crm_today() + 60)::text, 'note', 'by email')) as r \gset
+select pg_temp.ok((select validity = public.crm_today() + 60 and notes ~ 'price confirmed' from public.quotes where rfq_no = 'RFQ-2611-003' and supplier_id = 'SUP-0003' and current)
+  and (select valid_until = public.crm_today() + 60 from pricing.quotes where data ->> 'RFQ supplier' = 'SUP-0003'), 'renewed: new date on the RFQ quote and in ASOR, price stays');
+update public.rfqs set arza_no = null where rfq_no = 'RFQ-2611-003';
+select pg_temp.ok((public.crm_supstats('SUP-0003') ->> 'picked') = '1' and not (public.crm_supstats('SUP-0003') ? 'quality'), 'scorecard: price used, no delivery rating');
+select pg_temp.ok(jsonb_array_length(public.crm_quoteprices('{"q":"cement"}') -> 'rows') >= 2 and (public.crm_quoteprices('{"q":"cement opc"}') #>> '{rows,0,picked}') is not null, 'price history by words');
+delete from pricing.quotes where data ->> 'RFQ' = 'RFQ-2611-003'; delete from pricing.suppliers where id = 'ZS-1' or name in (select name from public.suppliers); delete from pricing.log where code in ('ZR1', 'ZR2'); delete from pricing.resources where code in ('ZR1', 'ZR2');
 select pg_temp.ok(jsonb_array_length(public.crm_quoteprices('{"q":"cement -none zzz"}') -> 'rows') = 0, 'price history: all words must match');
 select set_config('request.uid', '00000000-0000-0000-0000-000000000001', false);
 
@@ -326,13 +369,14 @@ select pg_temp.ok((select count(*) from public.value_log) = 1, 'admin deletes a 
 select pg_temp.err($q$select public.crm_setjson('{"key":"perf","value":{"start_date":"2026-13-40"}}')$q$, 'date|start date', 'bad start date refused');
 select public.crm_setjson('{"key":"perf","value":{"start_date":"2026-09-28"}}') as r \gset
 select pg_temp.ok((public.crm_settings() #>> '{perf,start_date}') = '2026-09-28', 'start date saved');
--- savings: awarded RFQ without savings -> bell count, then the savings action
-select pg_temp.ok((public.crm_dashboard() #>> '{kpi,rfq_no_savings}')::int >= 1, 'awarded RFQ without savings counted');
+update public.rfqs set pick_total_bnd = null where rfq_no = 'RFQ-2611-003';
+-- savings: priced RFQ without savings -> bell count, then the savings action
+select pg_temp.ok((public.crm_dashboard() #>> '{kpi,rfq_no_savings}')::int >= 1, 'priced RFQ without savings counted');
 select pg_temp.err($q$select public.crm_rfqdecide('{"rfq_no":"RFQ-2611-003","action":"savings","total_bnd":""}')$q$, 'No landed total', 'savings need figures');
 select public.crm_rfqdecide('{"rfq_no":"RFQ-2611-003","action":"savings","total_bnd":"1402.00","median_bnd":"1550.25","valid_n":"3","ml_budget_bnd":"1500","ml_quoted_bnd":"1380.5","ml_lines":"2"}') as r \gset
 select pg_temp.ok((:'r'::jsonb #>> '{rfq,median_bnd}') = '1550.25' and (:'r'::jsonb #>> '{rfq,valid_n}') = '3' and (:'r'::jsonb #>> '{rfq,ml_lines}') = '2', 'savings recorded on the RFQ');
-select pg_temp.ok((select count(*) from public.rfqs where status = 'Awarded' and median_bnd is null) = (public.crm_dashboard() #>> '{kpi,rfq_no_savings}')::int, 'bell count follows');
-select pg_temp.err($q$select public.crm_rfqdecide('{"rfq_no":"RFQ-2611-002","action":"savings","total_bnd":"1","median_bnd":"1"}')$q$, 'not awarded', 'savings only on awarded RFQs');
+select pg_temp.ok((select count(*) from public.rfqs where status = 'Priced' and pick_total_bnd is null) = (public.crm_dashboard() #>> '{kpi,rfq_no_savings}')::int, 'bell count follows');
+select pg_temp.err($q$select public.crm_rfqdecide('{"rfq_no":"RFQ-2611-002","action":"savings","total_bnd":"1","median_bnd":"1"}')$q$, 'no price in use', 'savings only on priced RFQs');
 -- tender record gaps for the bell
 insert into public.tenders (arza_no, title, status, closing_date, our_sum) values ('T980', 'Late result', 'Submitted', now() - interval '45 days', 100), ('T981', 'Won no sum', 'Won', now() - interval '60 days', 200);
 select pg_temp.ok((public.crm_dashboard() #>> '{kpi,awaiting_result}')::int >= 1 and (public.crm_dashboard() #>> '{kpi,won_no_contract}')::int >= 1, 'bell counts: result overdue, won without contract sum');
@@ -342,7 +386,7 @@ delete from public.tenders where arza_no in ('T980', 'T981');
 set role authenticated;
 select pg_temp.ok((select count(*) from public.suppliers) = 3, 'authenticated reads suppliers through RLS');
 select pg_temp.ok((select count(*) from public.rfqs) = 3, 'authenticated reads RFQs through RLS');
-select pg_temp.ok((select count(*) from public.rate_proposals) = 1, 'authenticated reads the new tables');
+select pg_temp.ok((select count(*) from public.rate_proposals) = 2, 'authenticated reads the new tables');
 select pg_temp.ok((select count(*) from public.value_log) = 1, 'authenticated reads the value log');
 select pg_temp.ok(jsonb_array_length(public.crm_procdata() -> 'suppliers') = 3, 'authenticated may call crm_procdata');
 select pg_temp.err($q$insert into public.suppliers (supplier_id, name, country) values ('SUP-9999', 'x', 'BN')$q$, 'permission denied', 'no direct writes');

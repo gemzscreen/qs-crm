@@ -1,7 +1,7 @@
 /*
  * QS CRM v3.3.0 — QS Performance (value ledger) calculations.
  * Measures the QS function against the 8 KPIs of the ARZA contract (clause 12), from the tender register,
- * the RFQs, the masterlist rate proposals and the manual value log. Month and cumulative (from the start date).
+ * the RFQs, the rate proposals and the manual value log. Month and cumulative (from the start date).
  * Pure functions: data in, figures out. Works in the browser (global Perf) and in Node (module.exports).
  * RFQ reply rate / response time reuse Procure.rfqKpis (pass it as opts.procure in Node).
  */
@@ -87,26 +87,26 @@
     };
   }
 
-  // procurement: awarded RFQs (by award date). Saving vs median of the quotes that pass, and vs the masterlist budget of the ML-coded lines
+  // procurement: RFQs with a price in use (by the date it was chosen). Saving vs median of the quotes that pass, and vs the ASOR budget of the coded lines
   function rfqPart(R, w, P) {
-    var aw = R.filter(function (r) { return r.status === 'Awarded' && inWin(r.award_date, w); });
+    var aw = R.filter(function (r) { return r.status === 'Priced' && inWin(r.pick_date, w); });
     var rows = aw.map(function (r) {
-      var a = num(r.award_total_bnd), md = num(r.median_bnd), mb = num(r.ml_budget_bnd), mq = num(r.ml_quoted_bnd);
-      return { rfq_no: r.rfq_no, title: r.title, award_date: d10(r.award_date), awarded: a, median: md, valid_n: r.valid_n,
+      var a = num(r.pick_total_bnd), md = num(r.median_bnd), mb = num(r.ml_budget_bnd), mq = num(r.ml_quoted_bnd);
+      return { rfq_no: r.rfq_no, title: r.title, pick_date: d10(r.pick_date), price: a, median: md, valid_n: r.valid_n,
         vsMedian: a != null && md != null ? md - a : null, vsMedianPct: a != null && md ? (md - a) / md : null,
         mlBudget: mb, mlQuoted: mq, mlLines: r.ml_lines, vsMl: mb != null && mq != null && r.ml_lines ? mb - mq : null, vsMlPct: mb && mq != null && r.ml_lines ? (mb - mq) / mb : null,
-        missing: md == null, days: r.rfq_date && r.award_date ? Math.round((Date.parse(d10(r.award_date)) - Date.parse(d10(r.rfq_date))) / 864e5) : null };
+        missing: a == null, days: r.rfq_date && r.pick_date ? Math.round((Date.parse(d10(r.pick_date)) - Date.parse(d10(r.rfq_date))) / 864e5) : null };
     });
     var sent = R.filter(function (r) { return r.status !== 'Cancelled' && inWin(r.rfq_date, w); });
     var k = P && P.rfqKpis ? P.rfqKpis(sent) : null;
     var withMed = rows.filter(function (x) { return x.vsMedian != null; }), withMl = rows.filter(function (x) { return x.vsMl != null; });
-    return { awarded: rows.length, rows: rows, awardedBnd: sum(rows, function (x) { return x.awarded; }),
+    return { priced: rows.length, rows: rows, pricedBnd: sum(rows, function (x) { return x.price; }),
       savingMedian: sum(withMed, function (x) { return x.vsMedian; }), savingMedianBase: sum(withMed, function (x) { return x.median; }),
       savingMl: sum(withMl, function (x) { return x.vsMl; }), mlBudget: sum(withMl, function (x) { return x.mlBudget; }), mlQuoted: sum(withMl, function (x) { return x.mlQuoted; }),
       missing: rows.filter(function (x) { return x.missing; }).map(function (x) { return x.rfq_no; }),
       rfqs: sent.length, replyRate: k ? k.replyRate : null, validRate: k ? k.validRate : null, contacted: k ? k.contacted : null,
       goalRate: k ? k.rfqSuccess : null, medianResponseHours: k ? k.medianResponseHours : null,
-      medianDaysToAward: median(rows.map(function (x) { return x.days; })) };
+      medianDaysToPrice: median(rows.map(function (x) { return x.days; })) };
   }
 
   function dbPart(D, w) {
@@ -135,7 +135,7 @@
       ['Submitted tenders with a submission date', t.due - t.noDate.length, t.due],
       ['Decided tenders with the winning sum recorded', t.resultsRecorded, t.decided],
       ['Won tenders with a contract sum', t.wonList.filter(function (x) { return x.contract != null; }).length, t.won],
-      ['Awarded RFQs with savings recorded', r.awarded - r.missing.length, r.awarded],
+      ['RFQs with a price in use and its savings recorded', r.priced - r.missing.length, r.priced],
       ['Value-log entries with evidence', v.n - v.noEvidence, v.n],
       ['Value-log entries verified', v.verified, v.n]
     ].map(function (c) { return { label: c[0], ok: c[1], of: c[2], rate: ratio(c[1], c[2]) }; });
@@ -177,14 +177,14 @@
     return { month: month, label: W.month.label, start: start, kpis: KPIS, costs: costPart(data.costs), m: part(data, rfqs, W.month, P), c: part(data, rfqs, W.cum, P), trend: trend };
   }
 
-  // savings of an awarded RFQ, from the scored comparison (Procure.scoreQuotes) and the masterlist budget check
-  // row = the awarded row of the comparison; cmp = scoreQuotes result; bc = Procure.budgetCheck(items, res, row.L) or null
+  // savings of the price in use, from the scored comparison (Procure.scoreQuotes) and the ASOR budget check
+  // row = the chosen row of the comparison; cmp = scoreQuotes result; bc = Procure.budgetCheck(items, res, row.L) or null
   function rfqSavings(cmp, row, bc) {
     var tot = (cmp && cmp.rows || []).filter(function (x) { return x.pass && x.L && x.L.total_bnd != null; }).map(function (x) { return x.L.total_bnd; });
-    var awarded = row && row.L && row.L.total_bnd != null ? row.L.total_bnd : null;
-    if (awarded == null || !tot.length) return null;
+    var used = row && row.L && row.L.total_bnd != null ? row.L.total_bnd : null;
+    if (used == null || !tot.length) return null;
     var ml = bc && bc.priced ? bc.lines.filter(function (l) { return l.quoted != null; }) : [];
-    return { total_bnd: awarded.toFixed(2), median_bnd: median(tot).toFixed(2), valid_n: tot.length,
+    return { total_bnd: used.toFixed(2), median_bnd: median(tot).toFixed(2), valid_n: tot.length,
       ml_budget_bnd: ml.length ? sum(ml, function (l) { return l.budget; }).toFixed(2) : '', ml_quoted_bnd: ml.length ? sum(ml, function (l) { return l.quoted; }).toFixed(2) : '', ml_lines: ml.length || '' };
   }
 
