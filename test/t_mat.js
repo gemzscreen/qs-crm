@@ -8,18 +8,6 @@ eq(M.ikey('m01', 'Cement', 'bag'), 'M01', 'masterlist code upper-cased');
 eq(M.ikey('', '  River   Sand ', 'M3'), 'X:river sand|m3', 'description + unit, spaces and case ignored');
 eq(M.ikey('Cement', 'Cement', 'bag'), 'X:cement|bag', 'a word is not a code');
 
-// landed PO lines from an awarded quote: MYR quote, freight + duty + local charges spread by goods value
-const items = [{ line: 1, description: 'Steel section 100x50', short: 'RHS 100x50x3', qty: 100, unit: 'm', res_code: 'm93' }, { line: 2, description: 'Bolts M16', qty: 200, unit: 'No' }, { line: 3, description: 'Not priced', qty: 5, unit: 'No' }];
-const quote = { currency: 'MYR', freight: 100, insurance: 0, duty_pct: 0, clearing_bnd: 50, delivery_bnd: 0, lines: [{ line: 1, unit_price: 30 }, { line: 2, unit_price: 1 }] };
-const L = P.landed(quote, items, { MYR: { rate: 0.3 } });
-const PL = M.linesFromAward(items, L);
-eq(PL.length, 2, 'unpriced line left out');
-eq(PL[0], { line: 1, code: 'M93', description: 'RHS 100x50x3', unit: 'm', qty: 100, unit_price: 9.75 }, 'goods 900 + 3/3.2 of extras 80 = 975 over 100 m -> 9.75');
-eq(PL[1].unit_price, 0.325, 'bolts: goods 60 + 5 = 65 over 200 -> 0.325');
-const tot = PL.reduce((s, l) => s + l.qty * l.unit_price, 0);
-eq(Math.round(tot * 100) / 100, Math.round(L.total_bnd * 100) / 100, 'PO total = awarded landed total (B$1,040)');
-eq(M.linesFromAward(items, { total_bnd: null }), [], 'no landed total (FX missing) -> no lines');
-
 // PO sums
 const po = { status: 'Part delivered', lines: [{ line: 1, description: 'A', unit: 'bag', qty: 100, delivered: 60, unit_price: 12.5 }, { line: 2, description: 'B', unit: 'm3', qty: 10, delivered: 10, unit_price: 30 }] };
 const S = M.poSum(po);

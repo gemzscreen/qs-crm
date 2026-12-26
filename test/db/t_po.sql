@@ -29,13 +29,14 @@ select pg_temp.err($q$select public.crm_mat('{"store":"MAIN"}')$q$, 'main store 
 select pg_temp.as_user(6);
 select pg_temp.err(format('select public.crm_mat(%L)', jsonb_build_object('store', :'pj')), 'No access', 'Procurement cannot open project stores');
 
--- ---------- PO from an awarded RFQ: Procurement drafts, cannot issue ----------
-select public.crm_posave(jsonb_build_object('rfq_no', 'RFQ-2611-003', 'store', :'pj', 'required_date', pg_temp.d(5),
+-- ---------- v5.33.0: an RFQ makes no purchase order; Procurement cannot draft one ----------
+select pg_temp.err(format('select public.crm_posave(%L)', jsonb_build_object('rfq_no', 'RFQ-2611-003', 'store', :'pj', 'supplier_id', 'SUP-0001',
+  'lines', '[{"code":"M93","description":"Sample steel section","unit":"kg","qty":"50","unit_price":"2"}]'::jsonb)), 'only QS, or the project manager', 'Procurement cannot draft a PO, with or without an RFQ no.');
+select pg_temp.ok(not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'purchase_orders' and column_name = 'rfq_no'), 'purchase orders have no link to an RFQ');
+select pg_temp.as_user(2);
+select public.crm_posave(jsonb_build_object('store', :'pj', 'supplier_id', 'SUP-0001', 'required_date', pg_temp.d(5),
   'lines', '[{"code":"M93","description":"Sample steel section","unit":"kg","qty":"50","unit_price":"2"}]'::jsonb)) as r \gset
-select pg_temp.ok((:'r'::jsonb ->> 'po_no') = :'pj' || '-PO-001' and (select po_ref from public.rfqs where rfq_no = 'RFQ-2611-003') = :'pj' || '-PO-001'
-  and (select supplier_id from public.purchase_orders where po_no = :'pj' || '-PO-001') = 'SUP-0001', 'Procurement drafts P04-PO-001 from the award (supplier from the award, RFQ PO ref filled)');
-select pg_temp.err(format('select public.crm_postatus(%L)', jsonb_build_object('po_no', :'pj' || '-PO-001', 'to', 'Issued')), 'No access|Read-only', 'Procurement cannot issue');
-select pg_temp.err($q$select public.crm_posave('{"rfq_no":"RFQ-2611-002","store":"MAIN","lines":[{"description":"A","unit":"No","qty":"1","unit_price":"1"}]}')$q$, 'not awarded', 'only awarded RFQs');
+select pg_temp.ok((:'r'::jsonb ->> 'po_no') = :'pj' || '-PO-001' and (select supplier_id from public.purchase_orders where po_no = :'pj' || '-PO-001') = 'SUP-0001', 'QS drafts P04-PO-001 with a supplier of the register');
 
 -- ---------- direct POs by the project manager ----------
 select pg_temp.as_user(4);
@@ -110,14 +111,14 @@ select public.crm_postatus(jsonb_build_object('po_no', :'pj' || '-PO-003', 'to',
 select pg_temp.ok((select status from public.purchase_orders where po_no = :'pj' || '-PO-003') = 'Part delivered', 'reopened: back to Part delivered');
 select pg_temp.err(format('select public.crm_postatus(%L)', jsonb_build_object('po_no', :'pj' || '-PO-002', 'to', 'Cancelled', 'note', 'x x x')), 'without deliveries', 'delivered PO cannot be cancelled');
 select public.crm_podelete(jsonb_build_object('po_no', :'pj' || '-PO-001')) as r \gset
-select pg_temp.ok(not exists (select 1 from public.purchase_orders where po_no = :'pj' || '-PO-001') and (select po_ref from public.rfqs where rfq_no = 'RFQ-2611-003') is null, 'draft deleted; RFQ PO ref cleared');
+select pg_temp.ok(not exists (select 1 from public.purchase_orders where po_no = :'pj' || '-PO-001'), 'draft deleted');
 
--- ---------- full delivery of an RFQ PO fills the RFQ delivery date ----------
+-- ---------- the next PO keeps counting ----------
 select pg_temp.as_user(2);
-select public.crm_posave(jsonb_build_object('rfq_no', 'RFQ-2611-003', 'store', :'pj', 'required_date', pg_temp.d(2), 'lines', '[{"description":"Sample item from RFQ","unit":"No","qty":"2","unit_price":"5"}]'::jsonb)) ->> 'po_no' as po4 \gset
+select public.crm_posave(jsonb_build_object('store', :'pj', 'supplier_id', 'SUP-0001', 'required_date', pg_temp.d(2), 'lines', '[{"description":"Sample item from RFQ","unit":"No","qty":"2","unit_price":"5"}]'::jsonb)) ->> 'po_no' as po4 \gset
 select public.crm_postatus(jsonb_build_object('po_no', :'po4', 'to', 'Issued')) is not null as x \gset
 select public.crm_podeliver(jsonb_build_object('po_no', :'po4', 'date', pg_temp.d(0), 'lines', '[{"line":1,"qty":"2"}]'::jsonb)) is not null as x \gset
-select pg_temp.ok(:'po4' = :'pj' || '-PO-004' and (select delivered_on = public.crm_today() and delivery_on_time from public.rfqs where rfq_no = 'RFQ-2611-003'), 'numbers keep going (PO-004); RFQ delivery recorded on time');
+select pg_temp.ok(:'po4' = :'pj' || '-PO-004' and (select status = 'Delivered' from public.purchase_orders where po_no = :'po4'), 'numbers keep going (PO-004); fully delivered');
 
 -- ---------- bell, settings ----------
 update public.purchase_orders set required_date = public.crm_today() - 3 where po_no = :'pj' || '-PO-003';
