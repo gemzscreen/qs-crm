@@ -357,4 +357,20 @@ if (have('aircon.json')) {
   eq(sups.map(s => s.fields.zone).sort().join(''), '333333344444444444555', 'aircon zones');
 } else console.log('(skipped aircon fixture tests: test/fixtures/aircon.json not found)');
 
+// v5.32.0: ASOR suppliers bring their materials (made-up suppliers)
+[['PL', 'Brass pipe elbow C x C, 1/2" (15mm)'], ['EL', 'Industrial plug 16A 4P'], ['EL', '2.5mm2 PVC cable'], ['HV', 'AC pipe insulation sleeve 3/8" thk'], ['FP', 'Conventional smoke detector'], ['FP', 'Fire alarm panel c/w battery'],
+  ['SV', 'Unblock and clean manhole by high pressure jetting'], ['MW', 'MS flat bar 25 x 3mm'], ['CS', 'Chain saw 18 in'], ['HW', 'Self-drilling screw 25mm'], ['CS', 'Screw driver 200mm'], ['DW', 'Meranti single door frame'],
+  ['BW', 'AAC block 100mm'], ['TI', 'Floor tile 300 x 300'], ['CC', 'Cement 50kg/bag'], ['', 'Something else']].forEach(x => eq(P.itemCategory(x[1]), x[0], 'item: ' + x[1]));
+eq(P.itemCategories(Array(12).fill('LED tube 18W').concat(['Basin tap', 'Floor tile'])), ['EL'], 'one stray item in a long list is no category');
+const AS = { id: 'CS-0901', name: 'Sample Hardware Sdn Bhd', country: 'Brunei', specialty: '', contact: 'not in doc', email: 'not in doc', phone: 'Tel 2400001; Fax 2400002; H/P 8700003', location: 'Unit 1, Gadong', items: ['LED tube 18W', 'Industrial plug 16A 4P', 'Basin tap'] };
+const AR = P.toSupplier(P.asorRow(AS, '2026-12-26'));
+eq(AR.categories.map(c => c.code), ['EL', 'PL'], 'ASOR supplier: categories from its items');
+eq([AR.fields.specialty, AR.fields.found_by, AR.fields.address, AR.fields.zone], ['LED tube 18W; Industrial plug 16A 4P; Basin tap', 'ASOR', 'Unit 1, Gadong', 1], 'ASOR supplier: materials, found by, address, zone');
+eq(AR.contacts.map(c => [c.name, c.email, c.phone, c.whatsapp]), [['', '', '+6738700003', '+6738700003'], ['', '', '+6732400001', '']], 'ASOR supplier: no fax, no "not in doc"');
+eq(P.asorRow(Object.assign({}, AS, { specialty: 'Lamps', phone: '#ERROR!' }), '2026-12-26').specialty, 'Lamps', 'ASOR supplier: its own specialty is kept');
+const long = P.asorRow(Object.assign({}, AS, { items: Array.from({ length: 200 }, (_, i) => 'LED tube number ' + i) }), '2026-12-26').specialty;
+ok(long.length < 960 && /; and \d+ more$/.test(long), 'ASOR supplier: a long list is cut');
+eq([P.asorKnown(AS, []), P.asorKnown(AS, [{ name: 'X', country: 'BN', notes: 'ASOR CS-0901' }]), P.asorKnown(AS, [{ name: 'X', country: 'BN', notes: 'ASOR supplier CS-0901, 3 lines' }]), P.asorKnown(AS, [{ name: 'X', country: 'BN', notes: 'ASOR CS-09012' }]),
+  P.asorKnown(AS, [{ name: 'Sample Hardware', country: 'BN' }]), P.asorKnown(AS, [{ name: 'Sample Hardware', country: 'MY' }])], [false, true, true, false, true, false], 'ASOR supplier already in RFQ');
+
 dnsP.then(() => { console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0); });

@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.31.1
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.32.0
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -960,7 +960,7 @@ select l, v, o, lb from (values
   ('supplier_type','Manufacturer',1,null),('supplier_type','Exporter',2,null),('supplier_type','Stockist',3,null),('supplier_type','Dealer',4,null),
   ('supplier_type','Fabricator',5,null),('supplier_type','Sub-con',6,null),('supplier_type','Service',7,null),
   ('found_by','Claude',1,null),('found_by','Gemini',2,null),('found_by','Google',3,null),('found_by','Referral',4,null),
-  ('found_by','Marketplace',5,null),('found_by','Walk-in',6,null),('found_by','Other',7,null),
+  ('found_by','Marketplace',5,null),('found_by','Walk-in',6,null),('found_by','Other',7,null),('found_by','ASOR',8,null),
   ('rfq_status','Draft',1,null),('rfq_status','Sent',2,null),('rfq_status','Chasing',3,null),('rfq_status','Comparison',4,'3 or more valid quotes'),
   ('rfq_status','Short',5,'goal guard on'),('rfq_status','Approval sent',6,null),('rfq_status','Awarded',7,null),('rfq_status','Cancelled',8,null),
   ('recipient_status','Not contacted',1,null),('recipient_status','Emailed',2,null),('recipient_status','WhatsApp sent',3,null),
@@ -10887,12 +10887,15 @@ begin
   end loop;
   return crm_out(jsonb_build_object('linked', n, 'unit_differs', mis));
 end $$;
-/* the ASOR suppliers for the RFQ review queue (names and contacts only) */
+/* the ASOR suppliers for the RFQ review queue: names, contacts and the items they quoted (v5.32.0; no prices), newest first, 200 at most */
 create or replace function public.crm_prsups(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
 begin
   perform crm_needs('pricing', 'read'); perform crm_needs('rfq', 'write');
   return coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name, 'country', s.country, 'specialty', s.specialty, 'contact', s.contact, 'email', s.email, 'phone', s.phone,
-    'location', s.data ->> 'Location / where to buy (town, branch, address)', 'website', s.data ->> 'Website') order by s.sort, s.id) from pricing.suppliers s), '[]');
+    'location', coalesce(s.data ->> 'Location / where to buy (town, branch, address)', s.data ->> 'Location / where to buy'), 'website', s.data ->> 'Website',
+    'items', coalesce((select jsonb_agg(i.item order by i.d desc nulls last, i.item) from (select coalesce(nullif(btrim(r.name), ''), btrim(q.item)) item, max(q.quote_date) d
+      from pricing.quotes q left join pricing.resources r on r.code = q.code where q.supplier_id = s.id and coalesce(nullif(btrim(r.name), ''), btrim(q.item), '') <> ''
+      group by 1 order by 2 desc nulls last, 1 limit 200) i), '[]')) order by s.sort, s.id) from pricing.suppliers s), '[]');
 end $$;
 
 /* set-up check (admin): gaps that weaken pricing, claims, reports or security. One row per check: {area, level warn | info | ok, title, detail, items, go} */

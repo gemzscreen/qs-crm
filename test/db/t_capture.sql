@@ -55,6 +55,9 @@ select pg_temp.ok((public.crm_prlink(jsonb_build_object('links', jsonb_build_arr
 select pg_temp.ok((select code = 'AU2' and public.crm_prwhy(q) = 'price is FOB Shenzhen, not landed on site' from pricing.quotes q where id = (select r #>> '{rows,2,quote_id}' from sv)), 'a FOB price is still not a price to site');
 select pg_temp.err('select public.crm_prlink(''{"links":[{"id":"C-00001","code":"NOPE"}]}''::jsonb)', 'Resource NOPE not found', 'unknown resource refused');
 select pg_temp.ok((select jsonb_array_length(public.crm_prsups('{}'))) = (select count(*) from pricing.suppliers), 'ASOR suppliers for the RFQ queue');
+select pg_temp.ok((select bool_and(jsonb_array_length(x -> 'items') = (select count(distinct coalesce(nullif(btrim(r.name), ''), btrim(q.item))) from pricing.quotes q left join pricing.resources r on r.code = q.code where q.supplier_id = x ->> 'id'))
+  and sum(jsonb_array_length(x -> 'items')) > 0 from jsonb_array_elements(public.crm_prsups('{}')) x), 'each ASOR supplier comes with the items it quoted');
+select pg_temp.ok(public.crm_prsups('{}')::text !~ '"(price|amount)"', 'no prices go to the RFQ queue');
 select pg_temp.as_user(3);
 select pg_temp.err('select public.crm_prcapture((select j from cap))', 'cannot change', 'Management cannot capture');
 select pg_temp.err('select public.crm_prlink(''{"links":[{"id":"C-00001","code":""}]}''::jsonb)', 'cannot change', 'Management cannot match quotes');
