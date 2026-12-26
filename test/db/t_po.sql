@@ -1,6 +1,6 @@
 -- v4.4.1 POs, deliveries & inventory: PO from an awarded RFQ (Procurement draft) and direct, approval above the limit, partial deliveries,
 -- weighted-average stock cost, issue / transfer / adjust / undo, material needs, bell, RLS (no prices / costs for Project engineers).
--- Runs after t_qty.sql (project P04 "Sample RC drain": pm 4, site 5; RFQ-2611-003 awarded to SUP-0001 from t_proc.sql). Synthetic data only.
+-- Runs after t_qty.sql (project P04 "Sample RC drain": pm 4, site 5; RFQ-2611-003 priced from SUP-0001 from t_proc.sql). Synthetic data only.
 \set QUIET on
 create or replace function pg_temp.ok(c boolean, msg text) returns void language plpgsql as $$
 begin if c is not true then raise exception 'FAIL: %', msg; end if; raise notice 'ok  %', msg; end $$;

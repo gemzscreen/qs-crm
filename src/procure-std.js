@@ -5,7 +5,7 @@
  * message templates.
  * v3.1.0: material categories (standards §3), discovery import rows -> supplier records + contacts.
  * v3.1.2: import templates, item lists (MR), RFQ texts that fit the link, reminders, chase list, discovery prompt, RFQ KPIs.
- * v3.1.3: AI answers pasted as tables, FX, landed cost in B$, quote comparison, masterlist budget check.
+ * v3.1.3: AI answers pasted as tables, FX, landed cost in B$, quote comparison, ASOR budget check.
  * v3.2.0: weighted scoring + must-pass, reliability, reply-rate learning, rate proposals, validity alerts, monthly KPIs, saved prompts, goal guard.
  * Works in the browser (global Procure) and in Node (module.exports). No dependencies.
  */
@@ -118,7 +118,7 @@
     var left = daysBetween(rfqDate, requiredDate);
     return leadDays > left ? 'lead time ' + leadDays + ' d > ' + left + ' d available' : '';
   }
-  // Goal guard: >= 3 valid quotes. Widen when no supplier in the allowed zones, or < 3 valid quotes
+  // Goal guard (v5.34.0: only for RFQs that need 3 quotes, OCCM Non-SOR). Widen when no supplier in the allowed zones, or < 3 valid quotes
   // after the 2nd reminder. Returns the zones to add next (next zones, then zone 5), or [] if goal met.
   function goalGuard(state) {
     var used = state.zonesUsed || [], valid = state.validQuotes || 0;
@@ -350,8 +350,7 @@
     wa_full: 'Good day, this is {{sender}}, Quantity Surveyor of ARZA SDN BHD (Brunei). Request for quotation {{rfq_no}}:\n{{items_wa}}\n{{qty_wa}} - please send your {{ask_wa}} by {{deadline}}. Thank you.',
     reminder1: 'Good day, this is {{sender}} of ARZA SDN BHD (Brunei). Kindly reminding you of our {{rfq_no}} for {{short_desc}} sent on {{sent_date}}. May we have your quotation by {{deadline}}? Thank you.',
     reminder2: 'Good day, this is {{sender}} of ARZA SDN BHD (Brunei). Final reminder for our {{rfq_no}} ({{short_desc}}). We will close the comparison on {{close_date}}. If you cannot quote, a short "regret" reply is appreciated. Thank you.',
-    thanks: 'Good day, this is {{sender}} of ARZA SDN BHD (Brunei). Thank you for your quotation for {{rfq_no}}. We are pleased to inform you that it has been accepted; our procurement team will contact you with the purchase order. Thank you.',
-    regret: 'Good day, this is {{sender}} of ARZA SDN BHD (Brunei). Thank you for your quotation for {{rfq_no}}. This time the order has been placed with another supplier. We appreciate your time and will keep you in our list for future requirements. Thank you.'
+    renew: 'Good day, this is {{sender}} of ARZA SDN BHD (Brunei). We refer to {{quote_txt}} for our {{rfq_no}} ({{short_desc}}). Kindly confirm that your prices still stand and extend the quote validity to {{new_date}}. If any price has changed, please send your revised quotation. Thank you.'
   };
   function fill(t, v) { return t.replace(/\{\{(\w+)\}\}/g, function (m, k) { return v[k] != null && v[k] !== '' ? String(v[k]) : m; }); }
   function itemsText(items, wa) {
@@ -663,7 +662,7 @@
     line: ['Line no. (optional)', 1], description: ['Item (required)', 'SS304 round tube 25.4mm OD x 1.5mm, hairline, 6m'],
     spec_brand: ['Specification / brand / standard', 'ASTM A554, SS304'], qty: ['Quantity (blank = ask MOQ + price at MOQ)', 120],
     unit: ['Unit', 'lengths'], required_date: ['Required on site (YYYY-MM-DD)', '2026-12-15'],
-    category: ['Category code (optional - guessed from the description)', 'MW'], res_code: ['Masterlist resource code (optional)', ''],
+    category: ['Category code (optional - guessed from the description)', 'MW'], res_code: ['ASOR resource code (optional)', ''],
     only_overseas: ['Y if only made overseas (e.g. China)', ''], notes: ['Notes', '']
   };
   function num(v) { if (v == null || v === '') return null; var n = +String(v).replace(/[, ]/g, ''); return isFinite(n) ? n : null; }
@@ -730,6 +729,13 @@
     var w = buildWhatsApp(kind, rfq, sup, extra), subject = (kind === 'reminder2' ? 'Final reminder: ' : 'Reminder: ') + fill(T.subject, vars(rfq, sup));
     var body = 'Dear ' + (sup.greeting || 'Sir/Madam') + ',\n\n' + w.text.replace(/^Good day, this is [^.]*\. /, 'Good day. ') + '\n';
     return { subject: subject, body: body, link: sup.email ? composeLink(sup.email, subject, body) : '' };
+  }
+  // v5.34.0: ask a supplier to confirm the price and extend the validity (the tender was won). q: {quote_ref, quote_date}; newDate: YYYY-MM-DD
+  function buildRenew(rfq, sup, q, newDate) {
+    q = q || {};
+    var w = buildWhatsApp('renew', rfq, sup, { quote_txt: 'your quotation' + (q.quote_ref ? ' ' + q.quote_ref : '') + (q.quote_date ? ' dated ' + longDate(q.quote_date) : ''), new_date: longDate(newDate) });
+    var subject = 'Price confirmation: ' + fill(T.subject, vars(rfq, sup)), body = 'Dear ' + (sup.greeting || 'Sir/Madam') + ',\n\n' + w.text.replace(/^Good day, this is [^.]*\. /, 'Good day. ') + '\n';
+    return { text: w.text, wa: w.link, subject: subject, body: body, email: sup.email ? composeLink(sup.email, subject, body) : '' };
   }
   // what to chase for one recipient now: reminder1 | reminder2 | noreply | '' (and when it was due)
   var CHASE_OPEN = ['Emailed', 'WhatsApp sent', 'Reminder 1', 'Reminder 2'];
@@ -875,7 +881,7 @@
     return { rows: rows, valid: ok.length, goalMet: ok.length >= 3, best: best ? best.q.supplier_id : '', lowLine: lowLine,
       saving: best && hi != null ? hi - best.L.total_bnd : null };
   }
-  // masterlist Res tab (via Apps Script) -> {code: {name, unit, price, conf}}
+  // masterlist Res tab -> {code: {name, unit, price, conf}} (Labour rates page only; RFQs use codeIndex)
   function resIndex(res) {
     var out = {}; if (!res || !res.head) return out;
     var h = res.head.map(function (x) { return String(x).toLowerCase(); }), ci = function (re) { for (var i = 0; i < h.length; i++) if (re.test(h[i])) return i; return -1; };
@@ -883,16 +889,21 @@
     (res.rows || []).forEach(function (r) { var c = String(r[cC] || '').trim(), p = num(r[cP]); if (/^[A-Z]{1,3}\d{1,4}[a-z]?$/.test(c) && p != null) out[c] = { name: String(r[cN] || ''), unit: String(r[cU] || ''), price: p, conf: String(r[cF] || '') }; });
     return out;
   }
-  // budget from the masterlist (items with a res_code and a quantity) vs a quote's landed total for the same lines
+  // v5.34.0: ASOR resources (crm_prcodes) -> {code: {name, unit, price, conf, date}}, with a price only
+  function codeIndex(list) {
+    var out = {}; (list || []).forEach(function (r) { if (r && r.code && r.price != null && +r.price > 0) out[r.code] = { name: r.name || '', unit: r.unit || '', price: +r.price, conf: r.conf || '', date: r.date || '' }; });
+    return out;
+  }
+  // budget from ASOR (items with a res_code and a quantity) vs a quote's landed total for the same lines
   function budgetCheck(items, resIdx, Lq) {
-    var lines = [], budget = 0, quoted = 0, n = 0;
+    var lines = [], budget = 0, pbudget = 0, quoted = 0, n = 0;
     (items || []).forEach(function (it) {
       var r = it.res_code && resIdx[it.res_code], qty = num(it.qty); if (!r || qty == null) return;
       var ql = Lq && Lq.lines.filter(function (x) { return x.line === it.line; })[0];
       lines.push({ line: it.line, code: it.res_code, ml_price: r.price, ml_unit: r.unit, conf: r.conf, budget: r.price * qty, quoted: ql && ql.amount_bnd != null ? ql.amount_bnd : null });
-      budget += r.price * qty; if (ql && ql.amount_bnd != null) { quoted += ql.amount_bnd; n++; }
+      budget += r.price * qty; if (ql && ql.amount_bnd != null) { quoted += ql.amount_bnd; pbudget += r.price * qty; n++; }
     });
-    return { lines: lines, budget: budget, quoted: quoted, covered: lines.length, priced: n, diff: n ? quoted - budget : null };
+    return { lines: lines, budget: budget, quoted: quoted, covered: lines.length, priced: n, pbudget: pbudget, diff: n ? quoted - pbudget : null }   // v5.34.0: only the lines this quote priced are compared;
   }
   function money(v, d) { if (v == null || isNaN(v)) return '—'; d = d == null ? 2 : d; var s = (+v).toFixed(d).split('.'); s[0] = s[0].replace(/\B(?=(\d{3})+(?!\d))/g, ','); return s.join('.'); }
 
@@ -923,17 +934,12 @@
     if (dep && +dep[1] < 100) s = Math.max(20, s - Math.round(+dep[1] * 0.4));
     return Math.max(0, Math.min(100, s));
   }
-  // supplier history (crm_supstats) -> 0-100; no history = 50 (neutral)
+  // supplier history (crm_supstats) -> 0-100: how often it answers (v5.34.0: no delivery rating any more); under 2 contacts = 50 (neutral)
   function reliability(st) {
-    st = st || {}; var parts = [];
-    if ((+st.contacted || 0) >= 2) parts.push([0.4, (+st.responded || 0) / st.contacted]);
-    if (+st.delivered > 0) parts.push([0.35, (+st.on_time || 0) / st.delivered]);
-    if (st.quality != null && st.quality !== '') parts.push([0.25, (+st.quality - 1) / 4]);
-    if (!parts.length) return 50;
-    var w = 0, v = 0; parts.forEach(function (p) { w += p[0]; v += p[0] * p[1]; });
-    return Math.round(v / w * 100);
+    st = st || {}; if ((+st.contacted || 0) < 2) return 50;
+    return Math.round(Math.min(1, (+st.responded || 0) / st.contacted) * 100);
   }
-  // weighted scoring over compareQuotes; must-pass checks decide who may be recommended
+  // weighted scoring over compareQuotes; must-pass checks decide who may be proposed
   // opts: {fx, today, required_date, scoring (scoringOf), stats {supplier_id: crm_supstats}}
   function scoreQuotes(items, quotes, opts) {
     opts = opts || {}; var sc = opts.scoring || scoringOf(), cmp = compareQuotes(items, quotes, opts), today = opts.today || iso(new Date());
@@ -972,7 +978,7 @@
   function categoryRates(rfqs) {
     var out = {};
     (rfqs || []).forEach(function (r) {
-      if (['Chasing', 'Comparison', 'Short', 'Approval sent', 'Awarded'].indexOf(r.status) < 0) return;
+      if (['Chasing', 'Comparison', 'Short', 'Priced'].indexOf(r.status) < 0) return;
       var rec = (r.recipients || []).filter(function (x) { return x.status !== 'Not contacted'; }), v = rec.filter(function (x) { return x.status === 'Quoted' && x.valid_quote; }).length;
       (r.categories || []).forEach(function (c) { var o = out[c] || (out[c] = { contacted: 0, valid: 0, rfqs: 0 }); o.contacted += rec.length; o.valid += v; o.rfqs++; });
     });
@@ -986,17 +992,22 @@
     if (!best) return { target: contactTarget(0, 0), basis: '' };
     return { target: contactTarget(best.rate, best.contacted), basis: best.cat + ' ' + Math.round(best.rate * 100) + '% valid quotes over ' + best.contacted + ' contacts', cat: best.cat, rate: best.rate };
   }
-  // awarded quote -> masterlist rate proposals (landed B$ per unit; freight, duty and local costs shared by line value)
-  function proposalsFrom(row, items, resIdx) {
-    if (!row || !row.L || row.L.total_bnd == null) return [];
-    var L = row.L, extra = (L.freight_bnd || 0) + (L.duty_bnd || 0) + (L.local_bnd || 0), out = [];
+  // landed B$ per unit of one line: its price with a share of freight, duty and local costs by line value; null when it cannot be worked out
+  function lineLanded(row, lineNo) {
+    var L = row && row.L; if (!L || L.total_bnd == null) return null;
+    var l = L.lines.filter(function (x) { return x.line === lineNo; })[0]; if (!l || l.amount_bnd == null || !l.qty) return null;
+    var extra = (L.freight_bnd || 0) + (L.duty_bnd || 0) + (L.local_bnd || 0);
+    return (l.amount_bnd + extra * (L.goods_bnd ? l.amount_bnd / L.goods_bnd : 0)) / l.qty;
+  }
+  // the chosen quote -> ASOR rate proposals. rows = every quote of the comparison: their landed prices go along, so Accept saves them all in ASOR
+  function proposalsFrom(row, items, resIdx, rows) {
+    var out = [];
     (items || []).forEach(function (it) {
-      var code = String(it.res_code || '').trim(), l = L.lines.filter(function (x) { return x.line === it.line; })[0];
-      if (!code || !l || l.amount_bnd == null || !l.qty) return;
-      var share = L.goods_bnd ? l.amount_bnd / L.goods_bnd : 0, r = (resIdx || {})[code] || null, unit = String(it.unit || '');
-      var lu = (l.amount_bnd + extra * share) / l.qty;
+      var code = String(it.res_code || '').trim(), lu = code ? lineLanded(row, it.line) : null; if (lu == null) return;
+      var r = (resIdx || {})[code] || null, unit = String(it.unit || '');
       out.push({ line: it.line, res_code: code, description: it.description, unit: unit, ml_unit: r ? r.unit : '', ml_price: r ? r.price : null,
-        new_price: Math.round(lu * 100) / 100, unit_match: !r || !r.unit || normUnit(r.unit) === normUnit(unit), change: r && r.price ? lu / r.price - 1 : null });
+        new_price: Math.round(lu * 100) / 100, unit_match: !r || !r.unit || normUnit(r.unit) === normUnit(unit), change: r && r.price ? lu / r.price - 1 : null,
+        quotes: (rows || [row]).filter(function (x) { return x.q.valid !== false; }).map(function (x) { var v = lineLanded(x, it.line); return v == null ? null : { supplier_id: x.q.supplier_id, landed: Math.round(v * 10000) / 10000 }; }).filter(Boolean) });
     });
     return out;
   }
@@ -1004,26 +1015,35 @@
   // open RFQs whose earliest valid quote runs out within `days` (crm_rfqs valid_until)
   function validityAlerts(rfqs, today, days) {
     today = today || iso(new Date()); var lim = iso(addDays(today, days == null ? 7 : days));
-    return (rfqs || []).filter(function (r) { return r.valid_until && ['Awarded', 'Cancelled'].indexOf(r.status) < 0 && r.valid_until <= lim; })
+    return (rfqs || []).filter(function (r) { return r.valid_until && ['Priced', 'Cancelled'].indexOf(r.status) < 0 && r.valid_until <= lim; })
       .map(function (r) { return { rfq_no: r.rfq_no, title: r.title, valid_until: r.valid_until, days_left: daysBetween(today, r.valid_until), expired: r.valid_until < today }; })
       .sort(function (a, b) { return a.valid_until < b.valid_until ? -1 : 1; });
   }
+  // v5.34.0: quotes of won tenders to renew (crm_rfqs renew): run out within `days` or already expired; soonest first
+  function renewList(rfqs, today, days) {
+    today = today || iso(new Date()); var lim = iso(addDays(today, days == null ? 30 : days)), out = [];
+    (rfqs || []).forEach(function (r) { (r.renew || []).forEach(function (q) { if (!q.validity || q.validity > lim) return;
+      out.push({ rfq_no: r.rfq_no, title: r.title, short_desc: r.short_desc, project: r.project, arza_no: r.arza_no, q: q, days_left: daysBetween(today, q.validity), expired: q.validity < today }); }); });
+    return out.sort(function (a, b) { return a.q.validity < b.q.validity ? -1 : a.q.validity > b.q.validity ? 1 : 0; });
+  }
+  // v5.34.0: does this RFQ need 3 quotes? Only an OCCM Non-SOR item does; a tender or pricing job can go on with 1 or 2 and a note
+  function needs3(text) { return /\boccm\b|\bnon[\s-]*s?sor\b/i.test(String(text || '')); }
   function addDays(d, n) { d = stripTime(toDate(d)); d.setDate(d.getDate() + n); return d; }
   // monthly KPI report: RFQs dated in month 'YYYY-MM'; baseline {minutes_per_rfq, reply_rate, quotes_per_rfq, suppliers_per_rfq}
   function monthKpis(rfqs, month, baseline) {
     var R = (rfqs || []).filter(function (r) { return String(r.rfq_date || '').slice(0, 7) === month && r.status !== 'Cancelled'; }), k = rfqKpis(R), b = baseline || {};
-    var sent = R.filter(function (r) { return r.status !== 'Draft'; }), aw = R.filter(function (r) { return r.status === 'Awarded'; });
-    var d2a = aw.filter(function (r) { return r.award_date; }).map(function (r) { return daysBetween(r.rfq_date, r.award_date); }).sort(function (a, b) { return a - b; });
+    var sent = R.filter(function (r) { return r.status !== 'Draft'; }), aw = R.filter(function (r) { return r.status === 'Priced'; });
+    var d2a = aw.filter(function (r) { return r.pick_date; }).map(function (r) { return daysBetween(r.rfq_date, r.pick_date); }).sort(function (a, b) { return a - b; });
     var cats = {};
     R.forEach(function (r) { (r.categories || []).forEach(function (c) { var o = cats[c] || (cats[c] = { rfqs: 0, contacted: 0, responded: 0, valid: 0 }); o.rfqs++;
       (r.recipients || []).forEach(function (x) { if (x.status === 'Not contacted') return; o.contacted++; if (RESPONDED.indexOf(x.status) >= 0) o.responded++; if (x.status === 'Quoted' && x.valid_quote) o.valid++; }); }); });
     var sup = {};
-    R.forEach(function (r) { (r.recipients || []).forEach(function (x) { if (x.status === 'Not contacted') return; var o = sup[x.supplier_id] || (sup[x.supplier_id] = { supplier_id: x.supplier_id, name: x.name || x.supplier_id, contacted: 0, responded: 0, valid: 0, awards: 0 });
-      o.contacted++; if (RESPONDED.indexOf(x.status) >= 0) o.responded++; if (x.status === 'Quoted' && x.valid_quote) o.valid++; if (r.status === 'Awarded' && r.award_supplier === x.supplier_id) o.awards++; }); });
-    var out = { month: month, rfqs: R.length, sent: sent.length, awarded: aw.length, contacted: k.contacted, perRfq: sent.length ? k.contacted / sent.length : 0,
+    R.forEach(function (r) { (r.recipients || []).forEach(function (x) { if (x.status === 'Not contacted') return; var o = sup[x.supplier_id] || (sup[x.supplier_id] = { supplier_id: x.supplier_id, name: x.name || x.supplier_id, contacted: 0, responded: 0, valid: 0, picked: 0 });
+      o.contacted++; if (RESPONDED.indexOf(x.status) >= 0) o.responded++; if (x.status === 'Quoted' && x.valid_quote) o.valid++; if (r.status === 'Priced' && r.pick_supplier === x.supplier_id) o.picked++; }); });
+    var out = { month: month, rfqs: R.length, sent: sent.length, priced: aw.length, contacted: k.contacted, perRfq: sent.length ? k.contacted / sent.length : 0,
       replyRate: k.replyRate, validRate: k.validRate, quotesPerRfq: sent.length ? k.valid / sent.length : 0, goalMet: k.rfqsOk, goalRate: k.rfqSuccess,
-      medianResponseHours: k.medianResponseHours, medianDaysToAward: d2a.length ? d2a[Math.floor((d2a.length - 1) / 2)] : null,
-      awardedBnd: aw.reduce(function (s, r) { return s + (+r.award_total_bnd || 0); }, 0), savingBnd: aw.reduce(function (s, r) { return s + (+r.saving_bnd || 0); }, 0),
+      medianResponseHours: k.medianResponseHours, medianDaysToPrice: d2a.length ? d2a[Math.floor((d2a.length - 1) / 2)] : null,
+      pricedBnd: aw.reduce(function (s, r) { return s + (+r.pick_total_bnd || 0); }, 0), savingBnd: aw.reduce(function (s, r) { return s + (+r.saving_bnd || 0); }, 0),
       byCategory: Object.keys(cats).sort().map(function (c) { var o = cats[c]; o.code = c; o.name = categoryName(c); o.replyRate = o.contacted ? o.responded / o.contacted : 0; o.validRate = o.contacted ? o.valid / o.contacted : 0; return o; }),
       topSuppliers: Object.keys(sup).map(function (s) { return sup[s]; }).sort(function (a, b) { return b.valid - a.valid || b.responded - a.responded; }).slice(0, 10),
       baseline: b, vs: {} };
@@ -1046,10 +1066,10 @@
     var fmt = base.slice(base.indexOf('Rules:'));
     return body.trim() + '\n\n' + fmt;
   }
-  // RFQ short of quotes? (v3.5 goal guard) state: {status, deadline, recipients[], validQuotes}
+  // RFQ short of quotes? (goal guard; v5.34.0: only when it needs three) state: {need3, status, deadline, recipients[], validQuotes}
   function shortOfQuotes(state, today) {
     today = today || iso(new Date()); var rec = state.recipients || [], v = state.validQuotes || 0;
-    if (v >= 3 || ['Draft', 'Awarded', 'Cancelled', 'Approval sent'].indexOf(state.status) >= 0) return { short: false, valid: v };
+    if (!state.need3 || v >= 3 || ['Draft', 'Priced', 'Cancelled'].indexOf(state.status) >= 0) return { short: false, valid: v };
     var waiting = rec.filter(function (x) { return CHASE_OPEN.indexOf(x.status) >= 0 && x.status !== 'Reminder 2'; }).length;
     var reasons = [];
     if (state.deadline && state.deadline < today) reasons.push('quote deadline ' + state.deadline + ' has passed');
@@ -1084,7 +1104,7 @@
     parseTable: parseTable, CURRENCIES: CURRENCIES, fxRate: fxRate, landed: landed, compareQuotes: compareQuotes, resIndex: resIndex, budgetCheck: budgetCheck, money: money, num: num,
     SCORING_DEFAULT: SCORING_DEFAULT, MUST: MUST, scoringOf: scoringOf, paymentDays: paymentDays, paymentScore: paymentScore, reliability: reliability, scoreQuotes: scoreQuotes,
     categoryRates: categoryRates, targetFor: targetFor, proposalsFrom: proposalsFrom, normUnit: normUnit, validityAlerts: validityAlerts, addDays: addDays,
-    monthKpis: monthKpis, daysBetween: daysBetween, promptFrom: promptFrom, shortOfQuotes: shortOfQuotes
+    monthKpis: monthKpis, daysBetween: daysBetween, promptFrom: promptFrom, shortOfQuotes: shortOfQuotes, needs3: needs3, renewList: renewList, buildRenew: buildRenew, codeIndex: codeIndex, lineLanded: lineLanded
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Procure = api;

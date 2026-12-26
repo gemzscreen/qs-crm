@@ -84,10 +84,13 @@ const rfqS = { rfq_no: 'RFQ-2611-099', title: 'Test item', short_desc: 'test ite
 const eS = P.buildEmail(rfqS, { zone: 1, email: 'a@b.com' });
 eq(eS.subject, 'RFQ-2611-099 - Test item - ARZA SDN BHD', 'subject template');
 ok(/in B\$ for the quantities/.test(eS.body) && /Thursday, 12 November 2026/.test(eS.body), 'local body + long date');
-['wa_follow', 'wa_full', 'reminder1', 'reminder2', 'thanks', 'regret'].forEach(t => {
+['wa_follow', 'wa_full', 'reminder1', 'reminder2'].forEach(t => {
   const x = P.buildWhatsApp(t, rfqS, { zone: 4, whatsapp: '+8613100001111', email: 'a@b.com' }, { sent_date: P.longDate('2026-11-08'), close_date: P.longDate('2026-11-14') });
   ok(!/\{\{/.test(x.text) && /^https:\/\/wa\.me\/8613100001111\?text=/.test(x.link), 'template filled: ' + t);
 });
+const rn = P.buildRenew(rfqS, { zone: 1, email: 'a@b.com', whatsapp: '+6738111111' }, { quote_ref: 'Q-9', quote_date: '2026-11-05' }, '2027-02-26');
+ok(!/\{\{/.test(rn.text) && /your quotation Q-9 dated Thursday, 5 November 2026/.test(rn.text) && /validity to Friday, 26 February 2027/.test(rn.body) && /^Price confirmation: /.test(rn.subject) && rn.email && rn.wa, 'renew text: quotation, date and new validity');
+ok(!P.TEMPLATES.thanks && !P.TEMPLATES.regret, 'no thank-you or regret texts (v5.34.0)');
 
 /* ----- v3.1.0: categories, discovery rows, supplier records ----- */
 eq(P.CATEGORIES.length, 23, '23 categories');
@@ -220,11 +223,11 @@ eq([SQ3.rows[1].pass, SQ3.cheapest], [true, 'SUP-0004'], 'RFQ must-pass ticks ov
 eq(P.scoringOf({ price: '70', lead: 30 }, null).price, 70, 'scoringOf takes saved weights');
 eq(['COD', '30 days credit', 'Net 60', '', '50% deposit, balance before delivery', 'tbc'].map(P.paymentDays), [0, 30, 60, null, 0, null], 'payment terms -> credit days');
 eq([P.paymentScore('COD'), P.paymentScore('30 days'), P.paymentScore('90 days'), P.paymentScore('30% deposit, balance 30 days'), P.paymentScore('')], [40, 70, 100, 58, 50], 'payment score');
-eq([P.reliability({}), P.reliability({ contacted: 10, responded: 5 }), P.reliability({ contacted: 10, responded: 10, delivered: 1, on_time: 0 }), P.reliability(ST['SUP-0005'])], [50, 50, 53, 100], 'reliability 0-100');
+eq([P.reliability({}), P.reliability({ contacted: 10, responded: 5 }), P.reliability({ contacted: 10, responded: 9 }), P.reliability({ contacted: 1, responded: 1 })], [50, 50, 90, 50], 'reliability = how often it answers');
 const RR = P.categoryRates([
   { status: 'Comparison', categories: ['HV'], recipients: [{ status: 'Quoted', valid_quote: true }, { status: 'Quoted', valid_quote: true }, { status: 'Emailed' }, { status: 'No reply' }, { status: 'Declined' }, { status: 'Not contacted' }] },
   { status: 'Sent', categories: ['HV'], recipients: [{ status: 'Emailed' }, { status: 'Emailed' }] },
-  { status: 'Awarded', categories: ['HV', 'EL'], recipients: [{ status: 'Quoted', valid_quote: true }, { status: 'No reply' }] }]);
+  { status: 'Priced', categories: ['HV', 'EL'], recipients: [{ status: 'Quoted', valid_quote: true }, { status: 'No reply' }] }]);
 eq([RR.HV.contacted, RR.HV.valid, RR.EL.contacted, +RR.HV.rate.toFixed(3)], [7, 3, 2, 0.429], 'reply-rate learning per category (RFQs past chasing only)');
 eq(P.targetFor(['HV', 'EL'], RR), { target: 7, basis: 'HV 43% valid quotes over 7 contacts', cat: 'HV', rate: 3 / 7 }, 'contact target from history');
 eq(P.targetFor(['XX'], RR), { target: 10, basis: '' }, 'no history: contact 10');
@@ -236,25 +239,31 @@ eq([lfull.tooLong, !!lfit.attach, lfit.body === lfull.body], [false, false, true
 const ITr = [{ line: 1, qty: 100, unit: 'bags', res_code: 'M09', description: 'Cement' }, { line: 2, qty: null, unit: 'pcs', description: 'Tie' }];
 const PR = P.proposalsFrom(SQ.rows[1], ITr, RI);
 eq(PR.map(x => [x.res_code, x.new_price, x.ml_price, x.unit_match]), [['M09', 10.39, 8.5, true]], 'rate proposal: landed B$ per unit incl. share of freight, duty, local');
+eq(P.proposalsFrom(SQ.rows[1], ITr, RI, SQ.rows)[0].quotes.map(q => q.supplier_id).indexOf(SQ.rows[1].q.supplier_id) >= 0 && P.proposalsFrom(SQ.rows[1], ITr, RI, SQ.rows)[0].quotes.length > 1, true, 'the landed prices of all quotes go along to ASOR');
+eq(P.codeIndex([{ code: 'M09', name: 'Cement', unit: 'bag', price: '8.5', conf: 'B' }, { code: 'M10', price: null }]), { M09: { name: 'Cement', unit: 'bag', price: 8.5, conf: 'B', date: '' } }, 'ASOR codes: only those with a price');
 eq(P.proposalsFrom(SQ.rows[2], ITr, RI), [], 'no proposal without a landed total');
 eq([P.normUnit('Bags'), P.normUnit('m²'), P.normUnit('nos'), P.normUnit('No.')], ['bag', 'm2', 'no', 'no'], 'unit normalising');
-eq(P.validityAlerts([{ rfq_no: 'A', status: 'Comparison', valid_until: '2026-11-12' }, { rfq_no: 'B', status: 'Awarded', valid_until: '2026-11-10' }, { rfq_no: 'C', status: 'Sent', valid_until: '2026-12-30' }, { rfq_no: 'D', status: 'Comparison', valid_until: '2026-11-01' }], '2026-11-09', 7)
+eq(P.validityAlerts([{ rfq_no: 'A', status: 'Comparison', valid_until: '2026-11-12' }, { rfq_no: 'B', status: 'Priced', valid_until: '2026-11-10' }, { rfq_no: 'C', status: 'Sent', valid_until: '2026-12-30' }, { rfq_no: 'D', status: 'Comparison', valid_until: '2026-11-01' }], '2026-11-09', 7)
   .map(x => [x.rfq_no, x.days_left, x.expired]), [['D', -8, true], ['A', 3, false]], 'quote validity alerts');
 const MK = P.monthKpis([
-  { rfq_no: 'R1', rfq_date: '2026-11-02', status: 'Awarded', award_date: '2026-11-09', award_supplier: 'S1', award_total_bnd: 1000, saving_bnd: 120, categories: ['HV'],
+  { rfq_no: 'R1', rfq_date: '2026-11-02', status: 'Priced', pick_date: '2026-11-09', pick_supplier: 'S1', pick_total_bnd: 1000, saving_bnd: 120, categories: ['HV'],
     recipients: [{ supplier_id: 'S1', name: 'One', status: 'Quoted', valid_quote: true, emailed_at: '2026-11-02 09:00', replied_at: '2026-11-02 13:00' }, { supplier_id: 'S2', status: 'Quoted', valid_quote: true, emailed_at: '2026-11-02 09:00', replied_at: '2026-11-03 09:00' }, { supplier_id: 'S3', status: 'No reply', emailed_at: '2026-11-02 09:00' }, { supplier_id: 'S4', status: 'Quoted', valid_quote: true, emailed_at: '2026-11-02 09:00', replied_at: '2026-11-02 10:00' }] },
   { rfq_no: 'R2', rfq_date: '2026-11-05', status: 'Chasing', categories: ['EL'], recipients: [{ supplier_id: 'S1', status: 'Reminder 1', emailed_at: '2026-11-05 09:00' }, { supplier_id: 'S5', status: 'Not contacted' }] },
-  { rfq_no: 'R3', rfq_date: '2026-10-30', status: 'Awarded', award_total_bnd: 9999, categories: ['HV'], recipients: [] }], '2026-11', { reply_rate: 0.3, quotes_per_rfq: 1 });
-eq([MK.rfqs, MK.sent, MK.awarded, MK.contacted, MK.awardedBnd, MK.savingBnd, MK.replyRate, MK.goalMet, MK.medianDaysToAward, MK.medianResponseHours], [2, 2, 1, 5, 1000, 120, 0.6, 1, 7, 4], 'monthly KPIs');
+  { rfq_no: 'R3', rfq_date: '2026-10-30', status: 'Priced', pick_total_bnd: 9999, categories: ['HV'], recipients: [] }], '2026-11', { reply_rate: 0.3, quotes_per_rfq: 1 });
+eq([MK.rfqs, MK.sent, MK.priced, MK.contacted, MK.pricedBnd, MK.savingBnd, MK.replyRate, MK.goalMet, MK.medianDaysToPrice, MK.medianResponseHours], [2, 2, 1, 5, 1000, 120, 0.6, 1, 7, 4], 'monthly KPIs');
 eq([MK.byCategory.map(c => c.code), +MK.vs.replyRate.toFixed(2), MK.vs.quotesPerRfq, MK.topSuppliers[0].supplier_id], [['EL', 'HV'], 0.3, 0.5, 'S1'], 'monthly KPIs: categories, vs baseline, top supplier');
 const PI = [{ description: 'Copper pipe 3/8"', qty: 20, unit: 'coils', category: 'HV' }];
 const pf = P.promptFrom('Find {count} {category} suppliers in {zones} for RFQ {rfq}:\n{items}\nSkip: {exclude}', { rfq_no: 'RFQ-2611-010', title: 'Pipe' }, PI, { zones: [1, 2], exclude: ['Kiulap Aircon'], count: 8 });
 ok(/^Find 8 HV .* suppliers in Brunei.*for RFQ RFQ-2611-010:\n1\. Copper pipe 3\/8" - 20 coils\nSkip: Kiulap Aircon/.test(pf) && /Answer as a table \(CSV\)/.test(pf), 'saved prompt filled + answer format appended');
 eq(P.promptFrom('', { rfq_no: 'X' }, PI, {}), P.discoveryPrompt({ rfq_no: 'X' }, PI, {}), 'no saved prompt = standard prompt');
-const sg = P.shortOfQuotes({ status: 'Chasing', deadline: '2026-11-05', validQuotes: 1, recipients: [{ status: 'Quoted', zone: 1 }, { status: 'Reminder 2', zone: 1 }, { status: 'No reply', zone: 1 }] }, '2026-11-09');
+const sg = P.shortOfQuotes({ need3: true, status: 'Chasing', deadline: '2026-11-05', validQuotes: 1, recipients: [{ status: 'Quoted', zone: 1 }, { status: 'Reminder 2', zone: 1 }, { status: 'No reply', zone: 1 }] }, '2026-11-09');
 eq([sg.short, sg.need, sg.reasons.length, sg.nextZones], [true, 2, 2, [2]], 'goal guard: short, widen to Borneo');
-eq(P.shortOfQuotes({ status: 'Sent', deadline: '2026-11-20', validQuotes: 1, recipients: [{ status: 'Quoted', zone: 1 }, { status: 'Emailed', zone: 1 }, { status: 'Emailed', zone: 2 }] }, '2026-11-09').short, false, 'goal guard: still possible');
-eq(P.shortOfQuotes({ status: 'Sent', deadline: '2026-11-20', validQuotes: 0, recipients: [{ status: 'Emailed', zone: 1 }, { status: 'Declined', zone: 1 }] }, '2026-11-09').reasons, ['even if everyone still waiting quotes, only 1 valid quote possible'], 'goal guard: too few suppliers');
+eq(P.shortOfQuotes({ need3: true, status: 'Sent', deadline: '2026-11-20', validQuotes: 1, recipients: [{ status: 'Quoted', zone: 1 }, { status: 'Emailed', zone: 1 }, { status: 'Emailed', zone: 2 }] }, '2026-11-09').short, false, 'goal guard: still possible');
+eq(P.shortOfQuotes({ need3: true, status: 'Sent', deadline: '2026-11-20', validQuotes: 0, recipients: [{ status: 'Emailed', zone: 1 }, { status: 'Declined', zone: 1 }] }, '2026-11-09').reasons, ['even if everyone still waiting quotes, only 1 valid quote possible'], 'goal guard: too few suppliers');
+eq(P.shortOfQuotes({ status: 'Chasing', deadline: '2026-11-05', validQuotes: 1, recipients: [{ status: 'No reply', zone: 1 }] }, '2026-11-09').short, false, 'tender or pricing job: no warning under 3 quotes (v5.34.0)');
+eq(['FM-OCCM-0099 test wall', 'Non-SOR item: block', 'non SSOR door', 'T99 Sample tender', 'sorting'].map(P.needs3), [true, true, true, false, false], 'which RFQs need 3 quotes');
+eq(P.renewList([{ rfq_no: 'A', renew: [{ supplier_id: 'S1', validity: '2026-12-01' }] }, { rfq_no: 'B', renew: null }, { rfq_no: 'C', renew: [{ supplier_id: 'S2', validity: '2026-11-01' }, { supplier_id: 'S3', validity: '2027-06-01' }] }], '2026-11-09', 30)
+  .map(x => [x.rfq_no, x.q.supplier_id, x.days_left, x.expired]), [['C', 'S2', -8, true], ['A', 'S1', 22, false]], 'won tenders: quotes to renew, soonest first');
 
 
 // DNS-over-HTTPS with a fake fetch (Google fails -> Cloudflare)

@@ -29,10 +29,10 @@ const D = {
   ]
 };
 const R = [
-  { rfq_no: 'RFQ-2611-001', status: 'Awarded', rfq_date: '2026-11-02', award_date: '2026-11-09', award_total_bnd: 1402, median_bnd: 1550.25, valid_n: 3, ml_budget_bnd: 1500, ml_quoted_bnd: 1380.5, ml_lines: 2,
+  { rfq_no: 'RFQ-2611-001', status: 'Priced', rfq_date: '2026-11-02', pick_date: '2026-11-09', pick_total_bnd: 1402, median_bnd: 1550.25, valid_n: 3, ml_budget_bnd: 1500, ml_quoted_bnd: 1380.5, ml_lines: 2,
     recipients: [{ supplier_id: 'A', status: 'Quoted', valid_quote: true, emailed_at: '2026-11-02 09:00', replied_at: '2026-11-02 13:00' }, { supplier_id: 'B', status: 'No reply', emailed_at: '2026-11-02 09:00' }] },
-  { rfq_no: 'RFQ-2611-002', status: 'Awarded', rfq_date: '2026-11-03', award_date: '2026-11-13', award_total_bnd: 800, recipients: [] },
-  { rfq_no: 'RFQ-2610-001', status: 'Awarded', rfq_date: '2026-10-10', award_date: '2026-10-20', award_total_bnd: 500, median_bnd: 450, valid_n: 2, recipients: [] }
+  { rfq_no: 'RFQ-2611-002', status: 'Priced', rfq_date: '2026-11-03', pick_date: '2026-11-13', pick_total_bnd: 800, recipients: [] },
+  { rfq_no: 'RFQ-2610-001', status: 'Priced', rfq_date: '2026-10-10', pick_date: '2026-10-20', pick_total_bnd: 500, median_bnd: 450, valid_n: 2, recipients: [] }
 ];
 
 eq(Perf.windows('2026-11', '2026-10-01'), { month: { from: '2026-11-01', to: '2026-11-30', label: 'November 2026' }, cum: { from: '2026-10-01', to: '2026-11-30', label: 'since 2026-10-01 to 2026-11-30' } }, 'month + cumulative windows');
@@ -56,12 +56,12 @@ eq([m.within5, m.resultsRecorded], [2, 3], 'bids within 5% of the winner; result
 eq(m.rationalized.map(x => [x.arza_no, Math.round(x.diff * 100) / 100]), [['T1', -0.05]], 'tendered vs rationalized contract');
 
 const r = K.m.rfq;
-eq([r.awarded, r.awardedBnd, r.missing], [2, 2202, ['RFQ-2611-002']], 'awarded RFQs in the month; one without savings data');
+eq([r.priced, r.pricedBnd, r.missing], [2, 2202, []], 'priced RFQs in the month; both with their total');
 near(r.savingMedian, 148.25, 'saving vs median of valid quotes');
-near(r.savingMl, 119.5, 'saving vs masterlist budget (ML lines)');
-eq([r.rows[0].days, r.medianDaysToAward], [7, 8.5], 'cycle time RFQ date → award');
+near(r.savingMl, 119.5, 'saving vs ASOR budget (coded lines)');
+eq([r.rows[0].days, r.medianDaysToPrice], [7, 8.5], 'cycle time RFQ date → price in use');
 eq([r.rfqs, r.contacted, r.replyRate], [2, 2, 0.5], 'reply rate reuses Procure.rfqKpis');
-eq(K.c.rfq.savingMedian, 98.25, 'cumulative saving includes a negative one (award above the median)');
+eq(K.c.rfq.savingMedian, 98.25, 'cumulative saving includes a negative one (price above the median)');
 
 eq([K.m.db.accepted, K.m.db.rejected, K.m.db.pending, K.m.db.quotePrices, K.m.db.suppliers, K.c.db.accepted], [1, 1, 1, 6, 40, 2], 'pricing database upkeep');
 const v = K.m.value;
@@ -70,13 +70,13 @@ eq([K.c.value.collections, K.c.value.by['Claim/collection received'].verifiedAmo
 near(K.m.totals.savings, 12348.75, 'headline savings = RFQ vs median + VE + cost savings');
 eq([K.m.totals.contractWon, K.m.totals.hours, K.m.totals.winRate], [125000, 8.5, 0.5], 'headline totals');
 const cc = K.m.compliance;
-eq(cc.checks.map(x => [x.ok, x.of]), [[3, 4], [3, 4], [1, 2], [1, 2], [2, 3], [1, 3]], 'record completeness checks');
-near(cc.rate, 0.6111, 'completeness rate 11 of 18');
+eq(cc.checks.map(x => [x.ok, x.of]), [[3, 4], [3, 4], [1, 2], [2, 2], [2, 3], [1, 3]], 'record completeness checks');
+near(cc.rate, 0.6667, 'completeness rate 12 of 18');
 eq(K.trend.map(x => x.month), ['2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11'], 'six-month trend');
 eq([K.trend[5].won, K.trend[3].won, K.trend[4].rfqSaving], [2, 1, -50], 'trend values (September shows T6 even before the start date)');
 eq(K.kpis.length, 8, 'eight contract KPIs');
 
-// savings at award from a scored comparison
+// savings of the price in use from a scored comparison
 const IT = [{ line: 1, qty: 10, unit: 'bags', res_code: 'M09' }, { line: 2, qty: 5, unit: 'pcs' }];
 const fx = { USD: { rate: 1.3 } };
 const qs = [
@@ -85,9 +85,9 @@ const qs = [
   { supplier_id: 'S3', currency: 'BND', valid: true, lines: [{ line: 1, unit_price: 7 }, { line: 2, unit_price: 30 }] }];
 const C = P.scoreQuotes(IT, qs, { fx, today: '2026-11-19' });
 const row = C.rows.find(x => x.q.supplier_id === 'S1'), bc = P.budgetCheck(IT, { M09: { price: 8.5, unit: 'bag' } }, row.L);
-eq(Perf.rfqSavings(C, row, bc), { total_bnd: '180.00', median_bnd: '200.00', valid_n: 3, ml_budget_bnd: '85.00', ml_quoted_bnd: '80.00', ml_lines: 1 }, 'savings at award: median of 3 passing quotes, masterlist on the ML line');
-eq(Perf.rfqSavings(C, row, null).ml_lines, '', 'no masterlist: savings vs median only');
-eq(Perf.rfqSavings(C, null, null), null, 'no awarded row: nothing to record');
+eq(Perf.rfqSavings(C, row, bc), { total_bnd: '180.00', median_bnd: '200.00', valid_n: 3, ml_budget_bnd: '85.00', ml_quoted_bnd: '80.00', ml_lines: 1 }, 'savings: median of 3 passing quotes, ASOR on the coded line');
+eq(Perf.rfqSavings(C, row, null).ml_lines, '', 'no ASOR code: savings vs median only');
+eq(Perf.rfqSavings(C, null, null), null, 'no chosen row: nothing to record');
 
 // v5.24.0: money received (payments + value log, nothing twice) and KPI 5 on live projects
 const V = (d, no, a) => ({ kind: 'Claim/collection received', entry_date: d, arza_no: no, amount_bnd: a }), W = { from: '2026-11-01', to: '2026-11-30' };

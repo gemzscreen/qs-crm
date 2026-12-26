@@ -53,7 +53,7 @@ Tender register, priced BQs, rationalized revisions, bid results and as-built re
 Roles (v4.0, one matrix in `crm_perms()` in schema.sql — the database enforces it, the app shows only what the role may open):
 **Admin** — users, settings, everything · **QS** — all changes · **Management** (`viewer`) — reads everything incl. money, verifies value-log entries ·
 **Project manager** (`pm`) — reads Tenders, Contract, BQ Library, Masterlist; changes his own projects (v4.1); no RFQs or QS Performance ·
-**Project engineer** (`site`) — his own projects only, never any amount · **Procurement** (`proc`) — RFQs, Suppliers, Review queue; awards only with the boss's approval document.
+**Project engineer** (`site`) — his own projects only, never any amount · **Procurement** (`proc`) — RFQs, Suppliers, Review queue.
 Everyone can change their password by clicking their name (top right). Forgot password sends a reset link by email.
 
 ## Free plan notes
@@ -84,5 +84,5 @@ Everyone can change their password by clicking their name (top right). Forgot pa
 - **BQ Library**: every priced BQ line across tenders with rate history (min / median / avg / max / latest, won vs lost, by client, chart).
 - **Masterlist**: the pricing masterlist Google Sheet, read only (Rates + Resources), with History links into the BQ Library.
 - Reports and charts; activity log with the user's name; read-only mode from an .xlsx copy.
-- **RFQ (v3.1.2)**: New RFQ (fill-in item table / paste / import), supplier shortlist by category + urgency zones, send list with one-click Roundcube Email + WhatsApp (click log), chase today, statuses, RFQ PDF, RFQ reports.
-- **Procurement (v3.1.0)**: supplier database (SUP-0001…, contacts, categories, sourcing zones, verification), review queue for AI-found suppliers (offline + DNS checks, duplicates, approve / merge / reject), one-click Email (Roundcube) / WhatsApp / Call, Excel export; Company & settings (letterhead + logo, approval addressee, public holidays).
+- **RFQ (v3.1.2)**: New RFQ (fill-in item table / paste / import), supplier shortlist by category + urgency zones, send list with one-click Roundcube Email + WhatsApp (click log), chase today, statuses, RFQ PDF, RFQ reports. Price inquiry only (v5.33.0, v5.34.0): the comparison ends with *Use this price*; Accept in Rate proposals writes the price and its quotes to ASOR; quotes of won tenders are listed to renew.
+- **Procurement (v3.1.0)**: supplier database (SUP-0001…, contacts, categories, sourcing zones, verification), review queue for AI-found suppliers (offline + DNS checks, duplicates, approve / merge / reject), one-click Email (Roundcube) / WhatsApp / Call, Excel export; Company & settings (letterhead + logo, comparison addressee, public holidays).

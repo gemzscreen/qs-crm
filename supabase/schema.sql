@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.33.0
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.34.0
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -217,7 +217,7 @@ end $$;
 -- Change who may do what HERE (and nowhere else): the app reads the same list through crm_me / crm_list (me.perms).
 -- Areas: dash · tender (Tenders, Contract, Tender reports) · library (BQ Library, Masterlist) · rfq (RFQs, Suppliers, Review queue)
 --        rates (Quote prices, Rate proposals) · perf (QS Performance, value log) · project (v4.1+) · config (RFQ settings, exchange rates) · log
--- Actions: read · write · plus rfq.award, rfq.manage (reopen / savings), rfq.report (RFQ reports), perf.verify,
+-- Actions: read · write · plus rfq.manage (savings), rfq.report (RFQ reports), perf.verify,
 --          project.readall / writeall (all projects, not only assigned ones), project.money (amounts on projects),
 --          project.create (add existing project / term contract), project.manage (header, status, team - on projects the user may write),
 --          project.claim (v4.2: certify work orders, monthly claims, payments, SOR and recurring items - QS / admin).
@@ -225,7 +225,7 @@ end $$;
 create or replace function public.crm_perms() returns table (role text, area text, action text) language sql immutable as $$
   select r, a, x from (values
     ('qs', 'dash', 'read'), ('qs', 'tender', 'read'), ('qs', 'tender', 'write'), ('qs', 'library', 'read'), ('qs', 'library', 'write'),
-    ('qs', 'rfq', 'read'), ('qs', 'rfq', 'write'), ('qs', 'rfq', 'award'), ('qs', 'rfq', 'manage'), ('qs', 'rfq', 'report'),
+    ('qs', 'rfq', 'read'), ('qs', 'rfq', 'write'), ('qs', 'rfq', 'manage'), ('qs', 'rfq', 'report'),
     ('qs', 'rates', 'read'), ('qs', 'rates', 'write'), ('qs', 'perf', 'read'), ('qs', 'perf', 'write'), ('qs', 'perf', 'verify'),
     ('qs', 'project', 'read'), ('qs', 'project', 'readall'), ('qs', 'project', 'write'), ('qs', 'project', 'writeall'), ('qs', 'project', 'money'),
     ('qs', 'project', 'create'), ('qs', 'project', 'manage'), ('qs', 'project', 'claim'),
@@ -236,14 +236,14 @@ create or replace function public.crm_perms() returns table (role text, area tex
     ('pm', 'dash', 'read'), ('pm', 'tender', 'read'), ('pm', 'library', 'read'),
     ('pm', 'project', 'read'), ('pm', 'project', 'readall'), ('pm', 'project', 'write'), ('pm', 'project', 'money'), ('pm', 'project', 'manage'), ('pm', 'log', 'read'),
     ('site', 'dash', 'read'), ('site', 'project', 'read'), ('site', 'project', 'write'),
-    ('proc', 'rfq', 'read'), ('proc', 'rfq', 'write'), ('proc', 'rfq', 'award'),
+    ('proc', 'rfq', 'read'), ('proc', 'rfq', 'write'),
     -- v5.0.0: rate library (pricing schema). QS / admin change prices; the others look them up; prv = Pricing viewer (rate library only)
     ('qs', 'pricing', 'read'), ('qs', 'pricing', 'write'), ('viewer', 'pricing', 'read'), ('pm', 'pricing', 'read'), ('proc', 'pricing', 'read'),
     ('prv', 'pricing', 'read')
   ) m(r, a, x)
   union all
   select 'admin', a, x from (values ('dash', 'read'), ('tender', 'read'), ('tender', 'write'), ('library', 'read'), ('library', 'write'),
-    ('rfq', 'read'), ('rfq', 'write'), ('rfq', 'award'), ('rfq', 'manage'), ('rfq', 'report'), ('rates', 'read'), ('rates', 'write'),
+    ('rfq', 'read'), ('rfq', 'write'), ('rfq', 'manage'), ('rfq', 'report'), ('rates', 'read'), ('rates', 'write'),
     ('perf', 'read'), ('perf', 'write'), ('perf', 'verify'), ('project', 'read'), ('project', 'readall'), ('project', 'write'), ('project', 'writeall'),
     ('project', 'money'), ('project', 'create'), ('project', 'manage'), ('project', 'claim'), ('config', 'write'), ('log', 'read'), ('users', 'write'),
     ('pricing', 'read'), ('pricing', 'write')) m(a, x)
@@ -859,7 +859,7 @@ begin
         'won_no_contract', count(*) filter (where status = 'Won' and contract_sum is null),
         'value_no_evidence', (select count(*) from value_log where coalesce(evidence, '') = ''),
         'value_to_verify', (select count(*) from value_log where not verified and recorded_by is distinct from auth.uid()),
-        'rfq_no_savings', (select count(*) from rfqs where status = 'Awarded' and median_bnd is null),
+        'rfq_no_savings', (select count(*) from rfqs where status = 'Priced' and pick_total_bnd is null),
         'submitted', count(*) filter (where status = 'Submitted'),
         'submitted_value', coalesce(sum(our_sum) filter (where status = 'Submitted'), 0),
         'won', count(*) filter (where status = 'Won'), 'lost', count(*) filter (where status = 'Lost'),
@@ -961,8 +961,8 @@ select l, v, o, lb from (values
   ('supplier_type','Fabricator',5,null),('supplier_type','Sub-con',6,null),('supplier_type','Service',7,null),
   ('found_by','Claude',1,null),('found_by','Gemini',2,null),('found_by','Google',3,null),('found_by','Referral',4,null),
   ('found_by','Marketplace',5,null),('found_by','Walk-in',6,null),('found_by','Other',7,null),('found_by','ASOR',8,null),
-  ('rfq_status','Draft',1,null),('rfq_status','Sent',2,null),('rfq_status','Chasing',3,null),('rfq_status','Comparison',4,'3 or more valid quotes'),
-  ('rfq_status','Short',5,'goal guard on'),('rfq_status','Approval sent',6,null),('rfq_status','Awarded',7,null),('rfq_status','Cancelled',8,null),
+  ('rfq_status','Draft',1,null),('rfq_status','Sent',2,null),('rfq_status','Chasing',3,null),('rfq_status','Comparison',4,'enough valid quotes to compare'),
+  ('rfq_status','Short',5,'goal guard on'),('rfq_status','Priced',6,'a price is in use'),('rfq_status','Cancelled',8,null),
   ('recipient_status','Not contacted',1,null),('recipient_status','Emailed',2,null),('recipient_status','WhatsApp sent',3,null),
   ('recipient_status','Reminder 1',4,null),('recipient_status','Reminder 2',5,null),('recipient_status','Replied',6,'responded'),
   ('recipient_status','Quoted',7,'responded'),('recipient_status','Declined',8,'responded'),('recipient_status','No reply',9,null),('recipient_status','Bounced',10,null)
@@ -1396,40 +1396,50 @@ create table if not exists public.rfqs (
   urgency text not null default 'RESTOCK' check (urgency in ('SUPER URGENT', 'URGENT', 'NORMAL', 'NEEDED SOON', 'RESTOCK')),
   deadline date, delivery_place text, qty_mode text not null default 'firm' check (qty_mode in ('firm', 'moq')),
   short_desc text, certs text, notes text,
-  status text not null default 'Draft' check (status in ('Draft', 'Sent', 'Chasing', 'Comparison', 'Short', 'Approval sent', 'Awarded', 'Cancelled')),
+  status text not null default 'Draft' check (status in ('Draft', 'Sent', 'Chasing', 'Comparison', 'Short', 'Priced', 'Cancelled')),
   status_note text, sent_at timestamptz,
   created_at timestamptz default now(), updated_at timestamptz default now(), created_by uuid, updated_by uuid
 );
--- v3.1.3: recommendation / approval / award
-alter table public.rfqs add column if not exists recommended_supplier text;
-alter table public.rfqs add column if not exists recommendation text;
-alter table public.rfqs add column if not exists approval_sent_at timestamptz;
 alter table public.rfqs add column if not exists fx_snapshot jsonb;
-alter table public.rfqs add column if not exists award_supplier text;
-alter table public.rfqs add column if not exists award_by text;
-alter table public.rfqs add column if not exists award_date date;
-alter table public.rfqs add column if not exists po_ref text;
-alter table public.rfqs add column if not exists award_note text;
--- v3.2.0: must-pass checks per RFQ, scores + totals kept at award, delivery rating
+-- v3.2.0: must-pass checks per RFQ, scores kept with the chosen price
 alter table public.rfqs add column if not exists must_pass jsonb;
 alter table public.rfqs add column if not exists scores jsonb;
-alter table public.rfqs add column if not exists award_total_bnd numeric;
 alter table public.rfqs add column if not exists saving_bnd numeric;
-alter table public.rfqs add column if not exists delivered_on date;
-alter table public.rfqs add column if not exists delivery_on_time boolean;
-alter table public.rfqs add column if not exists delivery_quality int;
-alter table public.rfqs add column if not exists delivery_note text;
--- v3.3.0: savings at award - median landed total of the quotes that pass, and the masterlist budget of the lines with an ML code
+-- v3.3.0: savings - median landed total of the quotes that pass, and the ASOR budget of the lines with a resource code
 alter table public.rfqs add column if not exists median_bnd numeric;
 alter table public.rfqs add column if not exists valid_n int;
 alter table public.rfqs add column if not exists ml_budget_bnd numeric;
 alter table public.rfqs add column if not exists ml_quoted_bnd numeric;
 alter table public.rfqs add column if not exists ml_lines int;
-do $$ begin
-  if not exists (select 1 from pg_constraint where conname = 'rfqs_delivery_quality_chk') then
-    alter table public.rfqs add constraint rfqs_delivery_quality_chk check (delivery_quality between 1 and 5);
+/* v5.34.0: an RFQ ends with "Use this price" (status Priced), not with an award: ARZA asks prices, it does not order from here. The award columns
+   become pick_*; approval, PO reference and delivery rating go. A column goes only when nothing was ever typed in it */
+do $$
+declare x record; used boolean;
+begin
+  for x in select * from (values ('award_supplier', 'pick_supplier'), ('award_by', 'pick_by'), ('award_date', 'pick_date'), ('award_note', 'pick_note'), ('award_total_bnd', 'pick_total_bnd')) v(a, b) loop
+    if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'rfqs' and column_name = x.a)
+      and not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'rfqs' and column_name = x.b) then
+      execute format('alter table public.rfqs rename column %I to %I', x.a, x.b);
+    end if;
+  end loop;
+  for x in select column_name c from information_schema.columns where table_schema = 'public' and table_name = 'rfqs'
+      and column_name in ('award_doc', 'award_by_role', 'po_ref', 'approval_sent_at', 'recommended_supplier', 'recommendation', 'delivered_on', 'delivery_on_time', 'delivery_quality', 'delivery_note') loop
+    execute format('select exists (select 1 from public.rfqs where %I is not null)', x.c) into used;
+    if used then raise notice 'rfqs.% holds data: kept, not used any more', x.c; else execute format('alter table public.rfqs drop column %I', x.c); end if;
+  end loop;
+  if exists (select 1 from pg_constraint where conname = 'rfqs_status_check' and conrelid = 'public.rfqs'::regclass and pg_get_constraintdef(oid) like '%Awarded%') then
+    alter table public.rfqs drop constraint rfqs_status_check;
+    update public.rfqs set status = case status when 'Awarded' then 'Priced' else 'Comparison' end where status in ('Awarded', 'Approval sent');
+    alter table public.rfqs add constraint rfqs_status_check check (status in ('Draft', 'Sent', 'Chasing', 'Comparison', 'Short', 'Priced', 'Cancelled'));
   end if;
 end $$;
+alter table public.rfqs add column if not exists pick_supplier text;
+alter table public.rfqs add column if not exists pick_by text;
+alter table public.rfqs add column if not exists pick_date date;
+alter table public.rfqs add column if not exists pick_note text;
+alter table public.rfqs add column if not exists pick_total_bnd numeric;
+alter table public.rfqs add column if not exists need3 boolean not null default false;   -- OCCM Non-SOR item: three valid quotes are needed. Tenders and pricing jobs may go on with one or two and a note
+delete from public.lists where list = 'rfq_status' and value in ('Approval sent', 'Awarded');
 create table if not exists public.rfq_items (
   id bigint generated by default as identity primary key,
   rfq_no text not null references public.rfqs (rfq_no) on update cascade on delete cascade,
@@ -1461,10 +1471,7 @@ create or replace function public.crm_supstats(p_id text) returns jsonb language
     'valid', count(*) filter (where valid_quote), 'last', crm_ftz(max(coalesce(replied_at, whatsapp_at, emailed_at))),
     'reply_h', round((avg(extract(epoch from replied_at - least(coalesce(emailed_at, whatsapp_at), coalesce(whatsapp_at, emailed_at))) / 3600)
       filter (where replied_at is not null and coalesce(emailed_at, whatsapp_at) is not null and replied_at >= least(coalesce(emailed_at, whatsapp_at), coalesce(whatsapp_at, emailed_at))))::numeric, 1),
-    'awards', (select count(*) from rfqs where award_supplier = p_id and status = 'Awarded'),
-    'delivered', (select count(*) from rfqs where award_supplier = p_id and delivered_on is not null),
-    'on_time', (select count(*) from rfqs where award_supplier = p_id and delivery_on_time),
-    'quality', (select round(avg(delivery_quality), 1) from rfqs where award_supplier = p_id and delivery_quality is not null))
+    'picked', (select count(*) from rfqs where pick_supplier = p_id and status = 'Priced'))
   from rfq_recipients where supplier_id = p_id
 $$;
 create or replace function public.crm_rfqget(p_no text) returns public.rfqs language plpgsql stable security definer set search_path = public as $$
@@ -1474,13 +1481,10 @@ begin
   if not found then raise exception 'RFQ % not found', coalesce(p_no, '(blank)'); end if;
   return r;
 end $$;
--- v4.0.0: the boss's approval document behind an award (required when Procurement records the award) and who recorded it
-alter table public.rfqs add column if not exists award_doc text;
-alter table public.rfqs add column if not exists award_by_role text;
 create or replace function public.crm_rfqj(r public.rfqs) returns jsonb language sql stable security definer set search_path = public as $$
   select to_jsonb(r) - 'created_by' - 'updated_by' || jsonb_build_object('rfq_date', crm_fd(r.rfq_date), 'required_date', crm_fd(r.required_date), 'deadline', crm_fd(r.deadline),
     'sent_at', crm_ftz(r.sent_at), 'created_at', crm_ftz(r.created_at), 'updated_at', crm_ftz(r.updated_at),
-    'approval_sent_at', crm_ftz(r.approval_sent_at), 'award_date', crm_fd(r.award_date), 'delivered_on', crm_fd(r.delivered_on),
+    'pick_date', crm_fd(r.pick_date),
     'created_by_name', (select coalesce(nullif(display_name, ''), full_name, email) from profiles where id = r.created_by))
 $$;
 create or replace function public.crm_recj(x public.rfq_recipients) returns jsonb language sql stable security definer set search_path = public as $$
@@ -1488,13 +1492,14 @@ create or replace function public.crm_recj(x public.rfq_recipients) returns json
     'phone', coalesce(x.phone, ''), 'status', x.status, 'valid_quote', x.valid_quote, 'emailed_at', crm_ftz(x.emailed_at), 'whatsapp_at', crm_ftz(x.whatsapp_at),
     'reminder1_at', crm_ftz(x.reminder1_at), 'reminder2_at', crm_ftz(x.reminder2_at), 'replied_at', crm_ftz(x.replied_at), 'note', coalesce(x.note, ''))
 $$;
-/* RFQ status from its recipients: Draft until the first contact; Sent; Chasing after a reminder; Comparison at >= 3 valid quotes.
-   Short / Approval sent / Awarded / Cancelled are set by hand and kept. */
+/* RFQ status from its recipients: Draft until the first contact; Sent; Chasing after a reminder; Comparison at 3 valid quotes, or (v5.34.0, unless the RFQ needs three)
+   at 1 or 2 once nobody is left to answer. Short / Priced / Cancelled are set by hand and kept. */
 create or replace function public.crm_rfqauto(p_no text) returns void language plpgsql security definer set search_path = public as $$
 declare r rfqs := crm_rfqget(p_no); st text;
 begin
-  if r.status in ('Short', 'Approval sent', 'Awarded', 'Cancelled') then return; end if;
+  if r.status in ('Short', 'Priced', 'Cancelled') then return; end if;
   select case when count(*) filter (where status = 'Quoted' and valid_quote) >= 3 then 'Comparison'
+              when not r.need3 and count(*) filter (where status = 'Quoted' and valid_quote) > 0 and count(*) filter (where status in ('Emailed', 'WhatsApp sent', 'Reminder 1', 'Reminder 2', 'Replied')) = 0 then 'Comparison'
               when count(*) filter (where reminder1_at is not null or reminder2_at is not null) > 0 then 'Chasing'
               when count(*) filter (where status <> 'Not contacted') > 0 then 'Sent' else 'Draft' end into st
   from rfq_recipients where rfq_no = r.rfq_no;
@@ -1502,6 +1507,12 @@ begin
   where rfq_no = r.rfq_no and (status is distinct from st or (st <> 'Draft' and sent_at is null));
 end $$;
 
+/* the RFQ's tender was won and its project still runs (or was not opened yet) */
+create or replace function public.crm_rfqwon(r public.rfqs) returns boolean language plpgsql stable security definer set search_path = public as $$
+begin
+  return r.status <> 'Cancelled' and exists (select 1 from tenders t where t.arza_no = r.arza_no and t.status = 'Won')
+    and not exists (select 1 from projects j where j.arza_no = r.arza_no and j.status in ('Completed', 'Archived', 'Cancelled'));
+end $$;
 /* register: every RFQ with its recipients (small; the browser builds the chase list and the RFQ reports from it) */
 create or replace function public.crm_rfqs(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
 begin
@@ -1510,6 +1521,12 @@ begin
       'items_n', (select count(*) from rfq_items i where i.rfq_no = r.rfq_no),
       'quotes_n', (select count(*) from quotes q where q.rfq_no = r.rfq_no and q.current),
       'valid_until', (select crm_fd(min(q.validity)) from quotes q where q.rfq_no = r.rfq_no and q.current and q.valid and q.validity is not null),
+      -- v5.34.0: the tender was won and its project is not finished: the chosen quote (or every valid one while none is chosen) must still hold
+      'renew', case when crm_rfqwon(r) then coalesce((select jsonb_agg(jsonb_build_object('supplier_id', q.supplier_id, 'name', s.name, 'zone', s.zone, 'email', coalesce(x.email, ''), 'whatsapp', coalesce(x.whatsapp, ''),
+          'quote_ref', coalesce(q.quote_ref, ''), 'quote_date', crm_fd(q.quote_date), 'validity', crm_fd(coalesce(q.validity, q.quote_date + 30)), 'no_validity', q.validity is null,
+          'asked', (select crm_ftz(max(c.at)) from rfq_clicks c where c.rfq_no = r.rfq_no and c.supplier_id = q.supplier_id and c.action = 'renew' and c.at >= q.updated_at)) order by s.name)
+        from quotes q join suppliers s on s.supplier_id = q.supplier_id left join rfq_recipients x on x.rfq_no = q.rfq_no and x.supplier_id = q.supplier_id
+        where q.rfq_no = r.rfq_no and q.current and q.valid and (r.pick_supplier is null or r.pick_supplier = q.supplier_id)), '[]') end,
       'categories', coalesce((select jsonb_agg(distinct i.category) from rfq_items i where i.rfq_no = r.rfq_no and i.category is not null), '[]'),
       'recipients', coalesce((select jsonb_agg(crm_recj(x) || jsonb_build_object('name', s.name, 'country', s.country) order by x.priority nulls last, x.zone, s.name)
         from rfq_recipients x join suppliers s on s.supplier_id = x.supplier_id where x.rfq_no = r.rfq_no), '[]'))
@@ -1567,13 +1584,13 @@ begin
     insert into rfqs (rfq_no, title, rfq_date, created_by) values (v_no, btrim(h ->> 'title'), d, me.id);
   else
     old := crm_rfqget(v_no);
-    if old.status in ('Awarded', 'Cancelled') then raise exception '% is % - it cannot be changed', old.rfq_no, lower(old.status); end if;
+    if old.status in ('Priced', 'Cancelled') then raise exception '% is % - it cannot be changed%', old.rfq_no, lower(old.status), case when old.status = 'Priced' then ' (reopen it first)' else '' end; end if;
   end if;
   update rfqs set title = btrim(h ->> 'title'), project = nullif(btrim(coalesce(h ->> 'project', '')), ''), arza_no = nullif(btrim(coalesce(h ->> 'arza_no', '')), ''),
     mr_ref = nullif(btrim(coalesce(h ->> 'mr_ref', '')), ''), rfq_date = d, required_date = req, urgency = coalesce(nullif(h ->> 'urgency', ''), 'RESTOCK'),
     deadline = nullif(h ->> 'deadline', '')::date, delivery_place = nullif(btrim(coalesce(h ->> 'delivery_place', '')), ''),
     qty_mode = case when h ->> 'qty_mode' in ('firm', 'moq') then h ->> 'qty_mode' else 'firm' end, short_desc = nullif(btrim(coalesce(h ->> 'short_desc', '')), ''),
-    certs = nullif(btrim(coalesce(h ->> 'certs', '')), ''), notes = nullif(btrim(coalesce(h ->> 'notes', '')), ''), updated_at = now(), updated_by = me.id
+    certs = nullif(btrim(coalesce(h ->> 'certs', '')), ''), notes = nullif(btrim(coalesce(h ->> 'notes', '')), ''), need3 = coalesce((h ->> 'need3')::boolean, need3), updated_at = now(), updated_by = me.id
   where rfq_no = v_no returning * into r;
   delete from rfq_items where rfq_no = v_no;
   insert into rfq_items (rfq_no, line, description, short, spec_brand, qty, unit, required_date, category, res_code, only_overseas, notes)
@@ -1582,7 +1599,7 @@ begin
     nullif(btrim(coalesce(x ->> 'res_code', '')), ''), coalesce((x ->> 'only_overseas')::boolean, false), nullif(btrim(coalesce(x ->> 'notes', '')), '')
   from jsonb_array_elements(its) with ordinality y(x, o);
   perform crm_log('rfq', v_no, case when isnew then 'New RFQ ' || v_no || ' - ' || r.title || ' (' || jsonb_array_length(its) || ' item' || case when jsonb_array_length(its) = 1 then '' else 's' end
-    || ', ' || r.urgency || coalesce(', deadline ' || crm_fd(r.deadline), '') || ')' else 'Updated ' || v_no || ' - ' || r.title || ' (' || jsonb_array_length(its) || ' items)' end);
+    || ', ' || r.urgency || coalesce(', deadline ' || crm_fd(r.deadline), '') || case when r.need3 then ', OCCM Non-SOR: 3 quotes needed' else '' end || ')' else 'Updated ' || v_no || ' - ' || r.title || ' (' || jsonb_array_length(its) || ' items)' end);
   return crm_out(jsonb_build_object('rfq_no', v_no, 'rfq', crm_rfqj(r)));
 end $$;
 
@@ -1590,7 +1607,7 @@ end $$;
 create or replace function public.crm_setrecipients(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public set timezone to 'Asia/Brunei' as $$
 declare me profiles := crm_needs('rfq', 'write'); r rfqs := crm_rfqget(p ->> 'rfq_no'); x jsonb; s suppliers; nadd int := 0; ndel int := 0; names text[] := '{}'; st text;
 begin
-  if r.status in ('Awarded', 'Cancelled') then raise exception '% is % - the send list cannot change', r.rfq_no, lower(r.status); end if;
+  if r.status in ('Priced', 'Cancelled') then raise exception '% is % - the send list cannot change', r.rfq_no, lower(r.status); end if;
   for x in select * from jsonb_array_elements(coalesce(p -> 'add', '[]')) loop
     s := crm_sup(x ->> 'supplier_id');
     if s.status = 'Blacklisted' then raise exception '% % is blacklisted', s.supplier_id, s.name; end if;
@@ -1621,7 +1638,7 @@ end $$;
 create or replace function public.crm_rfqclick(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public set timezone to 'Asia/Brunei' as $$
 declare me profiles := crm_needs('rfq', 'write'); r rfqs := crm_rfqget(p ->> 'rfq_no'); a text := coalesce(p ->> 'action', ''); x rfq_recipients; resp boolean;
 begin
-  if a not in ('email', 'whatsapp', 'reminder1', 'reminder2', 'call', 'thanks', 'regret') then raise exception 'Unknown action %', a; end if;
+  if a not in ('email', 'whatsapp', 'reminder1', 'reminder2', 'call', 'renew') then raise exception 'Unknown action %', a; end if;
   if r.status = 'Cancelled' then raise exception '% is cancelled', r.rfq_no; end if;
   select * into x from rfq_recipients where rfq_no = r.rfq_no and supplier_id = upper(p ->> 'supplier_id') for update;
   if not found then raise exception '% is not on the send list of %', p ->> 'supplier_id', r.rfq_no; end if;
@@ -1672,21 +1689,22 @@ begin
   return crm_out(jsonb_build_object('recipient', crm_recj(x), 'rfq_status', (select status from rfqs where rfq_no = r.rfq_no)));
 end $$;
 
-/* RFQ status by hand: Short (goal guard), Approval sent, Awarded, Cancelled - or back to automatic (status 'auto') */
+/* RFQ status by hand: Short (goal guard), Cancelled - or back to automatic (status 'auto'). Priced comes from Use this price (crm_rfqdecide) */
 create or replace function public.crm_rfqstatus(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
 declare me profiles := crm_needs('rfq', 'write'); r rfqs := crm_rfqget(p ->> 'rfq_no'); st text := coalesce(p ->> 'status', ''); note text := btrim(coalesce(p ->> 'note', ''));
 begin
-  if st not in ('auto', 'Short', 'Approval sent', 'Awarded', 'Cancelled') then raise exception 'Status must be Short, Approval sent, Awarded, Cancelled or auto'; end if;
+  if st not in ('auto', 'Short', 'Cancelled') then raise exception 'Status must be Short, Cancelled or auto'; end if;
+  if r.status = 'Priced' and st <> 'Cancelled' then raise exception '% has a price in use - reopen it first', r.rfq_no; end if;
   if st = 'Cancelled' and length(note) < 3 then raise exception 'Give the reason for cancelling'; end if;
-  update rfqs set status = case when st = 'auto' then 'Draft' else st end, status_note = nullif(note, ''), updated_at = now(), updated_by = me.id where rfq_no = r.rfq_no;
+  update rfqs set status = case when st = 'auto' then 'Draft' else st end, status_note = nullif(note, ''), pick_supplier = case when st = 'auto' then null else pick_supplier end, updated_at = now(), updated_by = me.id where rfq_no = r.rfq_no;
   if st = 'auto' then perform crm_rfqauto(r.rfq_no); end if;
   perform crm_log('rfq', r.rfq_no, r.rfq_no || ': status ' || r.status || ' -> ' || (select status from rfqs where rfq_no = r.rfq_no) || coalesce(' - ' || nullif(note, ''), ''));
   return crm_out(jsonb_build_object('rfq', crm_rfqj(crm_rfqget(r.rfq_no))));
 end $$;
 
 -- =====================================================================================================
--- v3.1.3: quotes (one per supplier per RFQ, revisions kept), FX table, recommendation / approval / award
--- Landed cost, comparison and the approval pack are computed in the browser (src/procure-std.js: landed, compareQuotes).
+-- v3.1.3: quotes (one per supplier per RFQ, revisions kept), FX table, the chosen price (v5.34.0)
+-- Landed cost and the comparison are computed in the browser (src/procure-std.js: landed, compareQuotes).
 -- =====================================================================================================
 
 create table if not exists public.quotes (
@@ -1710,7 +1728,7 @@ create table if not exists public.quote_lines (
   primary key (quote_id, line)
 );
 
--- FX (B$ per 1 unit) — checked 9 Nov 2026 from public mid-market rates; confirm before an approval pack (Admin Settings › RFQ settings)
+-- FX (B$ per 1 unit) — checked 9 Nov 2026 from public mid-market rates; confirm before comparing (Admin Settings › RFQ settings)
 insert into public.settings (key, value) values ('fx', '{"USD":{"rate":1.2813,"date":"2026-11-06","source":"exchange-rates.org mid-market - confirm"},"MYR":{"rate":0.3118,"date":"2026-11-09","source":"allratestoday.com mid-market - confirm"},"CNY":{"rate":0.1889,"date":"2026-11-09","source":"allratestoday.com mid-market - confirm"}}')
 on conflict (key) do nothing;
 
@@ -1727,7 +1745,7 @@ create or replace function public.crm_savequote(p jsonb default '{}') returns js
 declare me profiles := crm_needs('rfq', 'write'); r rfqs := crm_rfqget(p ->> 'rfq_no'); s suppliers := crm_sup(p ->> 'supplier_id'); h jsonb := coalesce(p -> 'header', '{}');
   q quotes; v_id bigint := nullif(p ->> 'id', '')::bigint; v_rev int; bad text; n int; rc rfq_recipients;
 begin
-  if r.status in ('Awarded', 'Cancelled') then raise exception '% is % - quotes cannot change', r.rfq_no, lower(r.status); end if;
+  if r.status in ('Priced', 'Cancelled') then raise exception '% is % - quotes cannot change', r.rfq_no, lower(r.status); end if;
   select * into rc from rfq_recipients where rfq_no = r.rfq_no and supplier_id = s.supplier_id;
   if not found then raise exception '% is not on the send list of % - add it first', s.supplier_id, r.rfq_no; end if;
   if coalesce(h ->> 'currency', 'BND') !~ '^[A-Z]{3}$' then raise exception 'Currency must be a 3-letter code (BND, USD, MYR …)'; end if;
@@ -1759,7 +1777,8 @@ begin
     delivery_bnd = coalesce(nullif(h ->> 'delivery_bnd', '')::numeric, 0), lead_days = nullif(h ->> 'lead_days', '')::numeric::int,
     validity = nullif(h ->> 'validity', '')::date, payment_terms = nullif(btrim(coalesce(h ->> 'payment_terms', '')), ''),
     brand_origin = nullif(btrim(coalesce(h ->> 'brand_origin', '')), ''), notes = nullif(btrim(coalesce(h ->> 'notes', '')), ''),
-    file_link = coalesce(case when btrim(coalesce(h ->> 'file_link', '')) ~* '^https?://' then btrim(h ->> 'file_link') end, file_link),   -- v3.2.1: web links only file_name = coalesce(nullif(btrim(coalesce(h ->> 'file_name', '')), ''), file_name),
+    file_link = coalesce(case when btrim(coalesce(h ->> 'file_link', '')) ~* '^https?://' then btrim(h ->> 'file_link') end, file_link),   -- v3.2.1: web links only
+    file_name = coalesce(nullif(btrim(coalesce(h ->> 'file_name', '')), ''), file_name),
     valid = coalesce((h ->> 'valid')::boolean, true), updated_at = now(), updated_by = me.id
   where id = q.id returning * into q;
   delete from quote_lines where quote_id = q.id;
@@ -1781,7 +1800,7 @@ begin
   select * into q from quotes where id = nullif(p ->> 'id', '')::bigint;
   if not found then raise exception 'Quote not found'; end if;
   r := crm_rfqget(q.rfq_no);
-  if r.status in ('Awarded', 'Cancelled') then raise exception '% is % - quotes cannot change', r.rfq_no, lower(r.status); end if;
+  if r.status in ('Priced', 'Cancelled') then raise exception '% is % - quotes cannot change', r.rfq_no, lower(r.status); end if;
   delete from quotes where id = q.id;
   update quotes set current = true where id = (select id from quotes where rfq_no = q.rfq_no and supplier_id = q.supplier_id order by rev desc limit 1);
   perform crm_log('rfq', q.rfq_no, 'Deleted quote ' || q.rfq_no || '/' || q.supplier_id || '/' || q.rev);
@@ -1806,88 +1825,75 @@ begin
   return crm_out(jsonb_build_object('fx', out));
 end $$;
 
-/* recommendation / approval sent / award: p {rfq_no, action recommend|approval_sent|award|reopen, supplier_id, reason, award_by, award_date, po_ref, note, fx} */
+/* v5.34.0: the price ARZA uses from this RFQ. p {rfq_no, action, ...}
+   use        supplier_id, note (needed with fewer than 3 valid quotes), total_bnd, saving_bnd, median_bnd, ml_*, scores, fx, proposals [{line, res_code, new_price, quotes: [{supplier_id, landed}]}]
+   reopen     take the choice back; savings: work the savings figures out again; must_pass: the checks of this RFQ
+   renew      supplier_id, validity, note: the supplier confirmed the same price until a new date (works on a priced RFQ too) */
 create or replace function public.crm_rfqdecide(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public set timezone to 'Asia/Brunei' as $$
-declare a text := coalesce(p ->> 'action', '');
-  -- v4.0.0: Procurement may award (with the boss's approval document); reopen and savings stay with QS / admin
-  me profiles := crm_needs('rfq', case when a = 'award' then 'award' when a in ('reopen', 'savings') then 'manage' else 'write' end);
-  r rfqs := crm_rfqget(p ->> 'rfq_no'); s suppliers; msg text; doc text := nullif(btrim(coalesce(p ->> 'award_doc', '')), '');
+declare a text := coalesce(p ->> 'action', ''); me profiles := crm_needs('rfq', case when a = 'savings' then 'manage' else 'write' end);
+  r rfqs := crm_rfqget(p ->> 'rfq_no'); s suppliers; q quotes; msg text; nt text := nullif(btrim(coalesce(p ->> 'note', '')), ''); nv int; d date; n int;
 begin
   if r.status = 'Cancelled' then raise exception '% is cancelled', r.rfq_no; end if;
-  if a in ('recommend', 'award') then
+  if a in ('use', 'renew') then
     s := crm_sup(p ->> 'supplier_id');
-    if not exists (select 1 from quotes where rfq_no = r.rfq_no and supplier_id = s.supplier_id) then raise exception '% has no quote on %', s.supplier_id, r.rfq_no; end if;
+    select * into q from quotes where rfq_no = r.rfq_no and supplier_id = s.supplier_id and current;
+    if not found then raise exception '% has no quote on %', s.supplier_id, r.rfq_no; end if;
   end if;
-  if a = 'recommend' then
-    if r.status = 'Awarded' then raise exception '% is already awarded', r.rfq_no; end if;
-    update rfqs set recommended_supplier = s.supplier_id, recommendation = nullif(btrim(coalesce(p ->> 'reason', '')), ''), updated_at = now(), updated_by = me.id where rfq_no = r.rfq_no;
-    msg := 'Recommended ' || s.supplier_id || ' ' || s.name || coalesce(' - ' || nullif(btrim(p ->> 'reason'), ''), '');
-  elsif a = 'approval_sent' then
-    if r.status = 'Awarded' then raise exception '% is already awarded', r.rfq_no; end if;
-    if r.recommended_supplier is null then raise exception 'Choose the recommended supplier first'; end if;
-    update rfqs set status = 'Approval sent', approval_sent_at = now(), fx_snapshot = coalesce(p -> 'fx', (select value from settings where key = 'fx')), updated_at = now(), updated_by = me.id where rfq_no = r.rfq_no;
-    msg := 'Approval pack sent (recommended ' || r.recommended_supplier || ')';
-  elsif a = 'award' then
-    if length(btrim(coalesce(p ->> 'award_by', ''))) < 2 then raise exception 'Who approved it? (e.g. the boss''s name)'; end if;
-    if doc is not null and doc ~* '^[a-z][a-z0-9+.-]*:' and doc !~* '^https?://' then raise exception 'The approval document must be a web link (https://...) or a reference'; end if;
-    if doc is null and not crm_can(me.role, 'rfq', 'manage') then
-      raise exception 'Attach the boss''s approval (upload it or paste the link / memo ref) - Procurement awards need documented approval';
+  if a = 'use' then
+    if r.status = 'Priced' then raise exception '% already has a price in use - reopen it first', r.rfq_no; end if;
+    select count(*) into nv from quotes where rfq_no = r.rfq_no and current and valid;
+    if nv < 3 and length(coalesce(nt, '')) < 3 then
+      raise exception '% has % valid quote(s)%: write a note saying why this price is used', r.rfq_no, nv, case when r.need3 then ' and an OCCM Non-SOR item needs 3' else '' end;
     end if;
-    if length(coalesce(doc, '')) > 500 then raise exception 'The approval document link is too long'; end if;
-    update rfqs set status = 'Awarded', award_supplier = s.supplier_id, award_by = btrim(p ->> 'award_by'), award_doc = doc, award_by_role = me.role, award_date = coalesce(nullif(p ->> 'award_date', '')::date, current_date),
-      po_ref = nullif(btrim(coalesce(p ->> 'po_ref', '')), ''), award_note = nullif(btrim(coalesce(p ->> 'note', '')), ''),
-      recommended_supplier = coalesce(recommended_supplier, s.supplier_id),
-      award_total_bnd = nullif(p ->> 'total_bnd', '')::numeric, saving_bnd = nullif(p ->> 'saving_bnd', '')::numeric,
-      median_bnd = crm_n(p -> 'median_bnd'), valid_n = crm_n(p -> 'valid_n')::int, ml_budget_bnd = crm_n(p -> 'ml_budget_bnd'),
-      ml_quoted_bnd = crm_n(p -> 'ml_quoted_bnd'), ml_lines = crm_n(p -> 'ml_lines')::int,
+    update rfqs set status = 'Priced', pick_supplier = s.supplier_id, pick_by = coalesce(nullif(me.display_name, ''), me.full_name, me.email), pick_date = current_date, pick_note = nt,
+      fx_snapshot = coalesce(p -> 'fx', (select value from settings where key = 'fx')), pick_total_bnd = crm_n(p -> 'total_bnd'), saving_bnd = crm_n(p -> 'saving_bnd'),
+      median_bnd = crm_n(p -> 'median_bnd'), valid_n = nv, ml_budget_bnd = crm_n(p -> 'ml_budget_bnd'), ml_quoted_bnd = crm_n(p -> 'ml_quoted_bnd'), ml_lines = crm_n(p -> 'ml_lines')::int,
       scores = case when jsonb_typeof(p -> 'scores') = 'array' then p -> 'scores' else scores end, updated_at = now(), updated_by = me.id where rfq_no = r.rfq_no;
-    -- v3.2.0: awarded prices of items with a masterlist code -> rate proposals (accepted / rejected on Pricing › Rate proposals)
+    -- the prices of items with an ASOR code -> rate proposals (accepted or rejected on Pricing > Rate proposals)
     delete from rate_proposals where rfq_no = r.rfq_no and status = 'Proposed';
-    insert into rate_proposals (rfq_no, line, res_code, description, unit, ml_unit, ml_price, new_price, supplier_id, created_by)
-    select r.rfq_no, (x ->> 'line')::int, upper(btrim(x ->> 'res_code')), left(x ->> 'description', 300), left(x ->> 'unit', 20), left(x ->> 'ml_unit', 20),
-      nullif(x ->> 'ml_price', '')::numeric, round((x ->> 'new_price')::numeric, 2), s.supplier_id, me.id
+    insert into rate_proposals (rfq_no, line, res_code, description, unit, ml_unit, ml_price, new_price, supplier_id, quotes, created_by)
+    select r.rfq_no, i.line, z.code, left(i.description, 300), left(coalesce(i.unit, ''), 20), left(z.unit, 20), z.price, round((x ->> 'new_price')::numeric, 2), s.supplier_id,
+      case when jsonb_typeof(x -> 'quotes') = 'array' then x -> 'quotes' end, me.id
     from jsonb_array_elements(case when jsonb_typeof(p -> 'proposals') = 'array' then p -> 'proposals' else '[]' end) x
-    where coalesce(x ->> 'res_code', '') ~* '^[A-Z]{1,3}\d{1,4}[a-z]?$' and coalesce(x ->> 'new_price', '') ~ '^\d+(\.\d+)?$' and coalesce(x ->> 'line', '') ~ '^\d+$';
-    msg := 'Awarded to ' || s.supplier_id || ' ' || s.name || ' - approved by ' || btrim(p ->> 'award_by') || coalesce(', PO ' || nullif(btrim(p ->> 'po_ref'), ''), '')
-      || coalesce(', approval doc ' || doc, '') || case when me.role = 'proc' then ' (recorded by Procurement)' else '' end
-      || case when r.recommended_supplier is not null and r.recommended_supplier <> s.supplier_id then ' (recommended was ' || r.recommended_supplier || ')' else '' end;
+      join rfq_items i on i.rfq_no = r.rfq_no and i.line::text = x ->> 'line' join pricing.resources z on upper(z.code) = upper(btrim(x ->> 'res_code'))
+    where coalesce(x ->> 'new_price', '') ~ '^\d+(\.\d+)?$' and (x ->> 'new_price')::numeric > 0;
+    get diagnostics n = row_count;
+    msg := 'Price in use: ' || s.supplier_id || ' ' || s.name || case when crm_n(p -> 'total_bnd') is not null then ', landed B$ ' || crm_m(crm_n(p -> 'total_bnd')) else '' end || ', from ' || nv || ' valid quote(s)'
+      || case when n > 0 then ', ' || n || ' price(s) proposed for ASOR' else '' end || coalesce(' - ' || nt, '');
   elsif a = 'reopen' then
-    if r.status <> 'Awarded' and r.status <> 'Approval sent' then raise exception '% is not awarded / sent for approval', r.rfq_no; end if;
-    update rfqs set status = 'Draft', award_supplier = null, award_by = null, award_doc = null, award_by_role = null, award_date = null, po_ref = null, award_note = null, approval_sent_at = null,
-      award_total_bnd = null, saving_bnd = null, median_bnd = null, valid_n = null, ml_budget_bnd = null, ml_quoted_bnd = null, ml_lines = null, delivered_on = null, delivery_on_time = null, delivery_quality = null, delivery_note = null, updated_at = now(), updated_by = me.id where rfq_no = r.rfq_no;
+    if r.status <> 'Priced' then raise exception '% has no price in use', r.rfq_no; end if;
+    update rfqs set status = 'Draft', pick_supplier = null, pick_by = null, pick_date = null, pick_note = null, pick_total_bnd = null, saving_bnd = null, median_bnd = null, valid_n = null,
+      ml_budget_bnd = null, ml_quoted_bnd = null, ml_lines = null, updated_at = now(), updated_by = me.id where rfq_no = r.rfq_no;
     delete from rate_proposals where rfq_no = r.rfq_no and status = 'Proposed';
     perform crm_rfqauto(r.rfq_no);
-    msg := 'Reopened (award / approval cleared)' || coalesce(' - ' || nullif(btrim(p ->> 'note'), ''), '');
+    msg := 'Reopened (no price in use any more)' || coalesce(' - ' || nt, '');
   elsif a = 'savings' then
-    -- v3.3.0: record the savings of an RFQ awarded before v3.3.0 (or after a masterlist change)
-    if r.status <> 'Awarded' then raise exception '% is not awarded yet', r.rfq_no; end if;
+    if r.status <> 'Priced' then raise exception '% has no price in use', r.rfq_no; end if;
     if crm_n(p -> 'total_bnd') is null or crm_n(p -> 'median_bnd') is null then raise exception 'No landed total to compare - check the quotes and the exchange rates'; end if;
-    update rfqs set award_total_bnd = crm_n(p -> 'total_bnd'), median_bnd = crm_n(p -> 'median_bnd'), valid_n = crm_n(p -> 'valid_n')::int,
+    update rfqs set pick_total_bnd = crm_n(p -> 'total_bnd'), median_bnd = crm_n(p -> 'median_bnd'), valid_n = crm_n(p -> 'valid_n')::int,
       saving_bnd = coalesce(crm_n(p -> 'saving_bnd'), saving_bnd), ml_budget_bnd = crm_n(p -> 'ml_budget_bnd'), ml_quoted_bnd = crm_n(p -> 'ml_quoted_bnd'),
       ml_lines = crm_n(p -> 'ml_lines')::int, updated_at = now(), updated_by = me.id where rfq_no = r.rfq_no;
-    msg := 'Savings recorded: awarded B$ ' || to_char(crm_n(p -> 'total_bnd'), 'FM999,999,990.00') || ' vs median of ' || coalesce(p ->> 'valid_n', '?') || ' valid quote(s) B$ '
-      || to_char(crm_n(p -> 'median_bnd'), 'FM999,999,990.00');
-  elsif a = 'delivery' then
-    -- v3.2.0: delivery rating after the award (feeds the supplier scorecard and the reliability score)
-    if r.status <> 'Awarded' then raise exception '% is not awarded yet', r.rfq_no; end if;
-    if coalesce(p ->> 'quality', '') <> '' and (p ->> 'quality') !~ '^[1-5]$' then raise exception 'Quality is 1 (poor) to 5 (excellent)'; end if;
-    update rfqs set delivered_on = coalesce(nullif(p ->> 'delivered_on', '')::date, current_date), delivery_on_time = (p ->> 'on_time')::boolean,
-      delivery_quality = nullif(p ->> 'quality', '')::int, delivery_note = nullif(btrim(coalesce(p ->> 'note', '')), ''), updated_at = now(), updated_by = me.id where rfq_no = r.rfq_no;
-    msg := 'Delivery recorded: ' || crm_fd(coalesce(nullif(p ->> 'delivered_on', '')::date, current_date)) || case when (p ->> 'on_time')::boolean then ', on time' when (p ->> 'on_time')::boolean = false then ', late' else '' end
-      || coalesce(', quality ' || nullif(p ->> 'quality', '') || '/5', '') || coalesce(' - ' || nullif(btrim(p ->> 'note'), ''), '');
+    msg := 'Savings recorded: price used B$ ' || crm_m(crm_n(p -> 'total_bnd')) || ' vs median of ' || coalesce(p ->> 'valid_n', '?') || ' valid quote(s) B$ ' || crm_m(crm_n(p -> 'median_bnd'));
+  elsif a = 'renew' then
+    d := crm_prdate(p ->> 'validity');
+    if d is null then raise exception 'Enter the new valid-until date'; end if;
+    if d < current_date then raise exception 'The new valid-until date is in the past'; end if;
+    update quotes set validity = d, notes = concat_ws(' · ', notes, 'price confirmed ' || to_char(current_date, 'YYYY-MM-DD') || coalesce(': ' || nt, '')), updated_at = now(), updated_by = me.id where id = q.id;
+    update pricing.quotes set valid_until = d, updated_at = now() where data ->> 'RFQ' = r.rfq_no and data ->> 'RFQ supplier' = s.supplier_id and status in ('Logged', 'Adopted') and coalesce(valid_until, quote_date) < d;
+    msg := s.supplier_id || ' ' || s.name || ' confirmed the same price until ' || to_char(d, 'YYYY-MM-DD') || coalesce(' - ' || nt, '');
   elsif a = 'must_pass' then
     if jsonb_typeof(p -> 'must_pass') is distinct from 'object' then raise exception 'Bad must-pass checks'; end if;
     update rfqs set must_pass = (select coalesce(jsonb_object_agg(k, (p -> 'must_pass' ->> k)::boolean), '{}') from unnest(array['complete', 'spec', 'valid', 'in_time']) k where p -> 'must_pass' ? k),
       updated_at = now(), updated_by = me.id where rfq_no = r.rfq_no;
     msg := 'Must-pass checks: ' || coalesce((select string_agg(k, ', ') from unnest(array['complete', 'spec', 'valid', 'in_time']) k where (p -> 'must_pass' ->> k)::boolean), 'none');
-  else raise exception 'Unknown action % (recommend, approval_sent, award, reopen, delivery, must_pass, savings)', a;
+  else raise exception 'Unknown action % (use, reopen, savings, renew, must_pass)', a;
   end if;
   perform crm_log('rfq', r.rfq_no, msg);
   return crm_out(jsonb_build_object('rfq', crm_rfqj(crm_rfqget(r.rfq_no))));
 end $$;
 
 -- =====================================================================================================
--- v3.2.0: tender status Pending; evaluation (weighted scoring, must-pass, delivery rating), masterlist rate proposals, KPI baseline, discovery prompts
+-- v3.2.0: tender status Pending; evaluation (weighted scoring, must-pass), rate proposals, KPI baseline, discovery prompts
 -- v5.33.0: the supplier quote link, the marketplace post log and the mailbox connection are removed (never used)
 -- =====================================================================================================
 insert into public.lists (list, value, sort) values ('status', 'Pending', 3) on conflict do nothing;
@@ -1899,7 +1905,7 @@ where l.list = 'status' and l.value = x.v and l.sort is distinct from x.o;
 alter table public.quotes add column if not exists source text not null default 'qs';
 alter table public.quotes add column if not exists submitted_by text;
 
--- masterlist rate proposals (from awarded quotes; accepted ones are written to the Res tab by the Apps Script file service)
+-- rate proposals: prices in use from RFQs, offered to ASOR (v5.34.0: Accept saves the quotes and the price there; it used to write to the old masterlist sheet)
 create table if not exists public.rate_proposals (
   id bigint generated by default as identity primary key,
   rfq_no text references public.rfqs (rfq_no) on update cascade on delete set null,
@@ -1908,6 +1914,8 @@ create table if not exists public.rate_proposals (
   created_at timestamptz default now(), created_by uuid, decided_at timestamptz, decided_by uuid, decided_name text
 );
 create index if not exists rate_proposals_rfq on public.rate_proposals (rfq_no);
+alter table public.rate_proposals add column if not exists quotes jsonb;   -- v5.34.0: landed B$ per unit of every valid quote on the line [{supplier_id, landed}]
+alter table public.rate_proposals add column if not exists prev jsonb;     -- v5.34.0: the ASOR price before Accept, so Undo can put it back
 -- v5.33.0: what the removed parts left behind. A table goes only when it is empty; with rows it stays, readable and unused
 drop function if exists public.crm_qsubmit(jsonb);
 drop function if exists public.crm_qform(jsonb);
@@ -1937,7 +1945,7 @@ create or replace function public.crm_propj(x public.rate_proposals) returns jso
     'ml_unit', coalesce(x.ml_unit, ''), 'ml_price', x.ml_price, 'new_price', x.new_price, 'supplier_id', x.supplier_id,
     'supplier', (select name from suppliers where supplier_id = x.supplier_id), 'status', x.status, 'note', coalesce(x.note, ''),
     'created_at', crm_ftz(x.created_at), 'decided_at', crm_ftz(x.decided_at), 'decided_by', coalesce(x.decided_name, ''),
-    'award_date', (select crm_fd(award_date) from rfqs where rfq_no = x.rfq_no))
+    'pick_date', (select crm_fd(pick_date) from rfqs where rfq_no = x.rfq_no), 'n', jsonb_array_length(coalesce(x.quotes, '[]')))
 $$;
 /* structured settings (admin): scoring weights + default must-pass checks, RFQ options, KPI baseline, saved discovery prompts */
 create or replace function public.crm_setjson(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
@@ -1998,7 +2006,10 @@ begin
   if d not in ('Accepted', 'Rejected', 'Proposed') then raise exception 'Decision must be Accepted or Rejected'; end if;
   select * into x from rate_proposals where id = nullif(p ->> 'id', '')::bigint for update;
   if not found then raise exception 'Rate proposal not found'; end if;
-  update rate_proposals set status = d, note = coalesce(nullif(btrim(coalesce(p ->> 'note', '')), ''), note),
+  if x.status = d then raise exception 'This price is already %', lower(d); end if;
+  -- v5.34.0: Accept saves the quotes and the price in ASOR; taking an accepted one back restores the ASOR price
+  if d = 'Accepted' then x.prev := crm_rateasor(x, coalesce(p ->> 'note', '')); elsif x.status = 'Accepted' then perform crm_rateundo(x); x.prev := null; end if;
+  update rate_proposals set status = d, prev = x.prev, note = coalesce(nullif(btrim(coalesce(p ->> 'note', '')), ''), note),
     decided_at = case when d = 'Proposed' then null else now() end, decided_by = case when d = 'Proposed' then null else me.id end,
     decided_name = case when d = 'Proposed' then null else coalesce(nullif(me.display_name, ''), me.full_name, me.email) end where id = x.id returning * into x;
   perform crm_log('pricing', x.rfq_no, 'Rate proposal ' || x.res_code || ' B$ ' || coalesce(x.ml_price::text, '?') || ' -> B$ ' || x.new_price || ': ' || d
@@ -2014,7 +2025,7 @@ begin
   return jsonb_build_object('rows', coalesce((select jsonb_agg(z order by z ->> 'date' desc, z ->> 'rfq_no' desc) from (
     select jsonb_build_object('date', crm_fd(coalesce(q.quote_date, r.rfq_date)), 'rfq_no', r.rfq_no, 'line', i.line, 'description', i.description, 'spec_brand', coalesce(i.spec_brand, ''),
       'unit', coalesce(nullif(l.unit, ''), i.unit, ''), 'qty', i.qty, 'res_code', coalesce(i.res_code, ''), 'category', i.category, 'unit_price', l.unit_price, 'currency', q.currency,
-      'supplier_id', q.supplier_id, 'supplier', s.name, 'country', s.country, 'awarded', r.status = 'Awarded' and r.award_supplier = q.supplier_id, 'valid', q.valid, 'brand', coalesce(l.brand, ''),
+      'supplier_id', q.supplier_id, 'supplier', s.name, 'country', s.country, 'picked', r.status = 'Priced' and r.pick_supplier = q.supplier_id, 'valid', q.valid, 'brand', coalesce(l.brand, ''),
       'fx', r.fx_snapshot, 'freight', q.freight + q.insurance, 'duty_pct', q.duty_pct, 'local', q.clearing_bnd + q.delivery_bnd) z
     from quote_lines l join quotes q on q.id = l.quote_id and q.current join rfq_items i on i.rfq_no = q.rfq_no and i.line = l.line
       join rfqs r on r.rfq_no = q.rfq_no join suppliers s on s.supplier_id = q.supplier_id
@@ -10646,6 +10657,75 @@ begin
       group by 1 order by 2 desc nulls last, 1 limit 200) i), '[]')) order by s.sort, s.id) from pricing.suppliers s), '[]');
 end $$;
 
+/* v5.34.0: ASOR resources for the RFQ pages (code, name, unit, price): codes on the items, budget check, rate proposals */
+create or replace function public.crm_prcodes(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  perform crm_needs('pricing', 'read');
+  return coalesce((select jsonb_agg(jsonb_build_object('code', r.code, 'name', r.name, 'unit', r.unit, 'price', r.price, 'conf', r.conf, 'date', crm_fd(r.price_date)) order by r.sort, r.code) from pricing.resources r), '[]');
+end $$;
+/* v5.34.0: Accept on a rate proposal. Every valid quote of that RFQ line is saved in ASOR (once: a second Accept updates it), then the chosen one becomes the
+   price. A = 3 suppliers, B = 1 or 2. An EXW / FOB / CIF quote with no freight or local cost typed is kept as history, never as a price. Returns what was there before */
+create or replace function public.crm_rateasor(x public.rate_proposals, p_note text) returns jsonb language plpgsql security definer set search_path = public as $$
+declare r pricing.resources; rf rfqs; it rfq_items; z record; ps pricing.suppliers; v_id text; pick text; land numeric; v_fx numeric; basis text; ns int; prev jsonb; key jsonb;
+begin
+  select * into r from pricing.resources where upper(code) = upper(x.res_code);
+  if not found then raise exception 'Resource % is not in ASOR any more', x.res_code; end if;
+  rf := crm_rfqget(x.rfq_no); select * into it from rfq_items where rfq_no = x.rfq_no and line = x.line;
+  if not found then raise exception 'Line % of % is gone', x.line, x.rfq_no; end if;
+  if rtrim(crm_unit(coalesce(it.unit, '')), 's') <> rtrim(crm_unit(r.unit), 's') and crm_unit(r.unit) <> '' then   -- bags = bag
+    raise exception 'The RFQ line is per %, % is per %: convert the price and adopt it in ASOR instead', coalesce(nullif(it.unit, ''), '(no unit)'), r.code, r.unit; end if;
+  prev := jsonb_build_object('code', r.code, 'price', r.price, 'conf', r.conf, 'price_date', r.price_date, 'source', r.source);
+  perform pg_advisory_xact_lock(hashtext('crm_prcapture'));
+  for z in select q.*, l.unit_price, l.brand, s.name, s.country, c.name cname, c.email cemail, coalesce(c.phone, c.whatsapp) cphone
+      from quotes q join quote_lines l on l.quote_id = q.id and l.line = x.line join suppliers s on s.supplier_id = q.supplier_id
+      left join lateral (select * from supplier_contacts k where k.supplier_id = s.supplier_id order by k.sort, k.id limit 1) c on true
+      where q.rfq_no = x.rfq_no and q.current and q.valid and l.compliant and l.unit_price > 0 order by q.id loop
+    v_fx := case when z.currency in ('BND', 'SGD') then 1 else crm_prnum(rf.fx_snapshot -> z.currency -> 'rate') end;
+    select crm_prnum(e -> 'landed') into land from jsonb_array_elements(coalesce(x.quotes, '[]')) e where e ->> 'supplier_id' = z.supplier_id limit 1;
+    if z.supplier_id = x.supplier_id then land := x.new_price; end if;
+    if land is null or land <= 0 or v_fx is null then continue; end if;   -- no landed price (no exchange rate): nothing to save
+    basis := case when z.incoterm ~* '^\s*(ex[- ]?works?|exw|fob|cif|cfr|c&f)\M' and z.freight + z.insurance + z.duty_pct + z.clearing_bnd + z.delivery_bnd = 0 then z.incoterm
+      else 'Landed on site (quoted ' || coalesce(nullif(z.incoterm, ''), 'delivered') || ')' end;
+    select * into ps from pricing.suppliers where lower(regexp_replace(name, '[^a-zA-Z0-9]', '', 'g')) = lower(regexp_replace(z.name, '[^a-zA-Z0-9]', '', 'g')) order by sort limit 1;
+    if not found then
+      insert into pricing.suppliers (id, sort, name, country, contact, email, phone)
+      values ('CS-' || lpad((coalesce((select max(substring(id from '^CS-(\d+)$')::int) from pricing.suppliers), 0) + 1)::text, 4, '0'), coalesce((select max(sort) from pricing.suppliers), 0) + 1,
+        z.name, coalesce(z.country, ''), coalesce(z.cname, ''), coalesce(z.cemail, ''), coalesce(z.cphone, '')) returning * into ps;
+    end if;
+    key := jsonb_build_object('RFQ', x.rfq_no, 'RFQ line', x.line, 'RFQ supplier', z.supplier_id);
+    select id into v_id from pricing.quotes where data @> key and quote_date = z.quote_date order by id limit 1;
+    if v_id is null then
+      v_id := 'C-' || lpad((coalesce((select max(substring(id from '^C-(\d+)$')::int) from pricing.quotes), 0) + 1)::text, 5, '0');
+      insert into pricing.quotes (id, sort) values (v_id, coalesce((select max(sort) from pricing.quotes), 0) + 1);
+    end if;
+    update pricing.quotes set supplier_id = ps.id, supplier = ps.name, code = r.code, item = it.description, unit = r.unit, currency = z.currency, price_quoted = z.unit_price, fx = v_fx, price = land,
+      quote_date = z.quote_date, valid_until = z.validity, compliant = true, status = case when status = 'Adopted' then status else 'Logged' end, updated_at = now(),
+      data = data || key || jsonb_strip_nulls(jsonb_build_object('Model / spec', nullif(concat_ws(' ', it.spec_brand, z.brand), ''), 'Price basis', basis, 'Doc ref no.', z.quote_ref, 'Source file / link', coalesce(z.file_link, z.file_name),
+        'Quoted price', z.unit_price, 'Quoted unit', it.unit, 'Captured on', to_char(crm_today(), 'YYYY-MM-DD'), 'Captured by', crm_prme(), 'Price at capture', r.price))
+    where id = v_id;
+    if z.supplier_id = x.supplier_id then pick := v_id; end if;
+  end loop;
+  if pick is null then raise exception 'The chosen quote of % has no price on line %', x.rfq_no, x.line; end if;
+  select count(distinct crm_prsup(q)) into ns from pricing.quotes q where q.code = r.code and crm_prwhy(q) in ('', 'expired') and q.quote_date > crm_today() - 365;
+  perform crm_pradopt(jsonb_build_object('code', r.code, 'price', x.new_price, 'conf', case when ns >= 3 then 'A' when ns >= 1 then 'B' else 'C' end, 'quote_id', pick, 'source', pick || ' ' || (select supplier from pricing.quotes where id = pick) || ' (' || x.rfq_no || ')', 'note', btrim(coalesce(p_note, ''))));
+  return prev || jsonb_build_object('quote_id', pick, 'new', (select jsonb_build_object('price', price, 'source', source) from pricing.resources where code = r.code));
+end $$;
+/* take an accepted proposal back: the ASOR price returns to what it was, unless someone changed it since. The quotes stay as history of what was quoted */
+create or replace function public.crm_rateundo(x public.rate_proposals) returns void language plpgsql security definer set search_path = public as $$
+declare r pricing.resources; v jsonb := x.prev;
+begin
+  perform crm_needs('pricing', 'write');
+  if v is null then return; end if;
+  select * into r from pricing.resources where code = v ->> 'code' for update;
+  if not found then raise exception 'Resource % is not in ASOR any more', v ->> 'code'; end if;
+  if r.price is distinct from crm_prnum(v #> '{new,price}') or r.source is distinct from v #>> '{new,source}' then
+    raise exception 'The ASOR price of % was changed after this was accepted: set the right price in ASOR', r.code; end if;
+  update pricing.resources set price = crm_prnum(v -> 'price'), conf = v ->> 'conf', price_date = (v ->> 'price_date')::date, source = coalesce(v ->> 'source', ''), updated_at = now(), updated_by = crm_prme() where code = r.code;
+  update pricing.quotes set status = 'Logged', updated_at = now() where id = v ->> 'quote_id' and status = 'Adopted';
+  perform crm_prlog(r.code, r.name, r.unit, r.price, crm_prnum(v -> 'price'), 'accept of ' || x.rfq_no || ' taken back', '', 'back to: ' || coalesce(nullif(v ->> 'source', ''), 'no source'));
+  perform crm_prcalc(true, r.code || ' price put back');
+end $$;
+
 /* set-up check (admin): gaps that weaken pricing, claims, reports or security. One row per check: {area, level warn | info | ok, title, detail, items, go} */
 create or replace function public.crm_health(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare me profiles := crm_need(false, true); out jsonb := '[]'; a text[]; n int; m int; d date; t text;
@@ -10698,7 +10778,7 @@ begin
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
   end loop;
   for f in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where n.nspname = 'public' and p.proname in ('crm_prcapture', 'crm_prunlinked', 'crm_prlink', 'crm_prsort', 'crm_prsups', 'crm_health') loop
+           where n.nspname = 'public' and p.proname in ('crm_prcapture', 'crm_prunlinked', 'crm_prlink', 'crm_prsort', 'crm_prsups', 'crm_prcodes', 'crm_health') loop
     execute format('revoke all on function %s from public, anon', f.sig);
     execute format('grant execute on function %s to authenticated', f.sig);
   end loop;

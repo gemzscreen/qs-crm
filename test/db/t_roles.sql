@@ -20,7 +20,7 @@ select pg_temp.ok(public.crm_can('viewer', 'perf', 'verify') and public.crm_can(
 select pg_temp.ok(public.crm_can('pm', 'tender', 'read') and not public.crm_can('pm', 'rfq', 'read') and not public.crm_can('pm', 'rates', 'read') and not public.crm_can('pm', 'perf', 'read'), 'Project manager: no RFQ group, no QS Performance');
 select pg_temp.ok(public.crm_can('pm', 'project', 'write') and not public.crm_can('pm', 'project', 'writeall') and public.crm_can('pm', 'project', 'readall'), 'Project manager reads all projects, writes assigned ones');
 select pg_temp.ok(not exists (select 1 from public.crm_perms() where role = 'site' and (area <> 'project' and area <> 'dash' or action in ('money', 'readall', 'writeall'))), 'Project engineer: own projects only, no money');
-select pg_temp.ok((select jsonb_agg(x order by x) from jsonb_array_elements_text(public.crm_perms_of('proc')) x) = '["pricing.read", "rfq.award", "rfq.read", "rfq.write"]', 'Procurement: RFQ read, write, award + rate library look-up (v5.0.0)');
+select pg_temp.ok((select jsonb_agg(x order by x) from jsonb_array_elements_text(public.crm_perms_of('proc')) x) = '["pricing.read", "rfq.read", "rfq.write"]', 'Procurement: RFQ read, write + rate library look-up (v5.0.0)');
 select pg_temp.ok(public.crm_role_label('proc') = 'Procurement' and public.crm_role_label('site') = 'Project engineer' and public.crm_area_label('rfq') = 'RFQs and suppliers', 'role and area labels');
 select pg_temp.ok(public.crm_log_ok('pm', 'T901') and public.crm_log_ok('pm', 'P01') and not public.crm_log_ok('pm', 'RFQ-2611-003') and not public.crm_log_ok('site', 'T901') and public.crm_log_ok('viewer', 'SUP-0001'), 'activity-log lines per role');
 
@@ -69,7 +69,7 @@ select pg_temp.err($q$select public.crm_rfqs()$q$, 'No access', 'site cannot lis
 select pg_temp.err($q$select public.crm_perf()$q$, 'No access', 'site cannot open QS Performance');
 select pg_temp.err($q$select public.crm_verifyvalue('{"id":1}')$q$, 'Not allowed|Read-only', 'site cannot verify value-log entries');
 
--- Procurement (6): RFQ tab only; award with the boss's approval document
+-- Procurement (6): RFQ tab only
 select pg_temp.as_user(6);
 select pg_temp.ok(public.crm_list() -> 'tenders' = '[]'::jsonb, 'proc: no tenders');
 select pg_temp.err($q$select public.crm_dashboard()$q$, 'No access: Procurement', 'proc has no Dashboard (lands on RFQs)');
@@ -85,25 +85,14 @@ select pg_temp.err($q$select public.crm_setfx('{"fx":{"USD":"1.40"}}')$q$, 'Read
 select pg_temp.err($q$select public.crm_setjson('{"key":"scoring","value":{"price":"100","lead":"0","payment":"0","reliability":"0"}}')$q$, 'Read-only|Not allowed', 'proc cannot change scoring weights');
 select pg_temp.err($q$select public.crm_ratedecide('{"id":1,"decision":"Accepted"}')$q$, 'Read-only|No access', 'proc cannot accept rate proposals');
 select pg_temp.err($q$select public.crm_save('{"fields":{"title":"x"}}')$q$, 'Read-only|No access', 'proc cannot add a tender');
--- reopen is QS / admin only
-select pg_temp.err($q$select public.crm_rfqdecide('{"rfq_no":"RFQ-2611-003","action":"reopen"}')$q$, 'Not allowed: Procurement', 'proc cannot reopen an award');
+-- v5.34.0: Procurement may choose the price and take it back; the savings figures stay with QS / admin
 select pg_temp.err($q$select public.crm_rfqdecide('{"rfq_no":"RFQ-2611-003","action":"savings","total_bnd":"1","median_bnd":"1"}')$q$, 'Not allowed', 'proc cannot record savings');
-select pg_temp.as_user(2);
-select public.crm_rfqdecide('{"rfq_no":"RFQ-2611-003","action":"reopen","note":"v4 test"}') as r \gset
-select pg_temp.ok((:'r'::jsonb #>> '{rfq,status}') <> 'Awarded', 'qs reopens the award');
-select pg_temp.as_user(6);
-select pg_temp.err($q$select public.crm_rfqdecide('{"rfq_no":"RFQ-2611-003","action":"award","supplier_id":"SUP-0001","award_by":"Boss"}')$q$, 'documented approval', 'proc award needs the approval document');
-select pg_temp.err($q$select public.crm_rfqdecide('{"rfq_no":"RFQ-2611-003","action":"award","supplier_id":"SUP-0001","award_by":"Boss","award_doc":"javascript:alert(1)"}')$q$, 'web link', 'approval document link checked');
-select public.crm_rfqdecide('{"rfq_no":"RFQ-2611-003","action":"award","supplier_id":"SUP-0001","award_by":"Boss","award_doc":"https://drive.google.com/file/d/approval1"}') as r \gset
-select pg_temp.ok((:'r'::jsonb #>> '{rfq,status}') = 'Awarded' and (:'r'::jsonb #>> '{rfq,award_doc}') = 'https://drive.google.com/file/d/approval1' and (:'r'::jsonb #>> '{rfq,award_by_role}') = 'proc'
-  and (:'r'::jsonb #>> '{_log,0,detail}') ~ 'approval doc https://drive.google.com/file/d/approval1 \(recorded by Procurement\)', 'proc awards with the boss''s approval document (logged)');
-select public.crm_rfqdecide('{"rfq_no":"RFQ-2611-003","action":"delivery","on_time":true,"quality":"4"}') as r \gset
-select pg_temp.ok((:'r'::jsonb #>> '{rfq,delivery_quality}') = '4', 'proc records the delivery');
-select pg_temp.as_user(2);
-select public.crm_rfqdecide('{"rfq_no":"RFQ-2611-003","action":"reopen","note":"v4 test"}') as r \gset
-select pg_temp.ok((:'r'::jsonb #>> '{rfq,award_doc}') is null, 'reopen clears the approval document');
-select public.crm_rfqdecide('{"rfq_no":"RFQ-2611-003","action":"award","supplier_id":"SUP-0001","award_by":"Boss"}') as r \gset
-select pg_temp.ok((:'r'::jsonb #>> '{rfq,status}') = 'Awarded', 'qs may still award without a document');
+select public.crm_rfqdecide('{"rfq_no":"RFQ-2611-003","action":"reopen","note":"v5.34 test"}') as r \gset
+select pg_temp.ok((:'r'::jsonb #>> '{rfq,status}') <> 'Priced', 'proc reopens an RFQ');
+select public.crm_rfqdecide('{"rfq_no":"RFQ-2611-003","action":"use","supplier_id":"SUP-0001","note":"in stock"}') as r \gset
+select pg_temp.ok((:'r'::jsonb #>> '{rfq,status}') = 'Priced' and (:'r'::jsonb #>> '{rfq,pick_supplier}') = 'SUP-0001', 'proc chooses the price');
+select pg_temp.as_user(3);
+select pg_temp.err($q$select public.crm_rfqdecide('{"rfq_no":"RFQ-2611-003","action":"reopen"}')$q$, 'Read-only|Not allowed|cannot change', 'Management cannot reopen');
 
 -- Management (3): reads all areas
 select pg_temp.as_user(3);
