@@ -2,6 +2,13 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.32.0 — 2026-12-26
+
+- RFQ › Suppliers › From ASOR brings the materials across: the items each supplier quoted in ASOR become its specialty and its material categories, which you check when you approve
+- From ASOR lists only the suppliers that are not in the RFQ list yet, and leaves out fax numbers and unreadable phone numbers
+- Suppliers: Found by has the choice ASOR, so editing a supplier that came from ASOR keeps it
+- Database: run by the Database workflow after merging (crm_prsups changed). No Code.gs change.
+
 ## v5.31.1 — 2026-12-25
 
 - FM claims, Collections, Valuation, Monthly pack, Works dashboard and the Dashboard stay fast when years of claims have item lines. With 48 made-up claims of 1,100 items, Valuation, Collections and the Monthly pack took 13 to 23 seconds and would have failed; they now open within a second. The amounts are the same

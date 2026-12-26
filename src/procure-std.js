@@ -484,13 +484,60 @@
     if (codes.length === parts.length) return codes.filter(function (c, i) { return codes.indexOf(c) === i; });
     return one ? [one] : [];
   }
+  /* v5.32.0: one priced item ("Brass pipe elbow 15mm", "LED tube 18W") -> one code. The words of supplier quotes, read before the words above; first match wins */
+  var ITEM_WORDS = [
+    ['FP', /\b(smoke|heat) detector|fire (alarm|extinguisher|blanket|hose)|extinguisher|hose ?reel|\bmcp\b|(abc|dry) powder|alarm (panel|bell)|\bco2\b/i],
+    ['SV', /^(to )?(inspect|troubleshoot|unblock|clean)|\brewind|re-?programming|\bprogramming\b|\brepairing\b|servic(e|ing) (charge|only)|labour charge|jetting|carpet shampoo|replace \d+ nos/i],
+    ['MW', /\bms (pipe|flat|angle|plate)|flat bar|angle bar/i],
+    ['FF', /acrylic/i],
+    ['EW', /safety fence|chain ?link fence/i],
+    ['HV', /air-?con|aircond|\ba\/?c\b|compressor|refrigerant|\br(22|32|410a?)\b|\bcapacitor|capillary|armaflex|aeroflex|insulation sleeve|copper (coil|tube)|thermostat|coil (sensor|cleaner)|fan motor|air vent|corrosion inhibitor|chiller/i],
+    ['EL', /\bled\b|\blamps?\b|bulb|downlight|floodlight|fluorescent|tube light|\bsocket (outlet|13a)|\d+a\b.*\b(socket|plug|sso)|(socket|plug)\b.*\b\d+a\b|\bsso\b|switch|contactor|relay|\brcbo\b|\bmcc?b\b|cable|trunking|conduit|\bwire \d|soft ?starter|\bplc\b|(volt|am|ampere )meter\b|indicator light|auto fan|ceiling fan|wall fan|battery|sealed lead acid|earth (rod|clamp)|earthing|feeder pillar|terminal connector/i],
+    ['PL', /\bwc\b|toilet|bidet|cistern|basin|\btaps?\b|\bvalve|shower|sanitary|(brass|copper|upvc|pvc) (pipe )?(elbow|socket|tee|fitting|clamp|pipe)|copper pipe|pipe repair clamp|repair clamp|flexible hose|(ss|s\/steel|stainless steel)\)? pipe|pressure tank|pump\b|mechanical seal/i],
+    ['RP', /repair mortar|bonding agent/i],
+    ['PT', /jotun|jota(shield|roof|plast)|\bpaint|emulsion|undercoat|\bprimer|gloss (paint|\d)|durra|sikacoat/i],
+    ['FN', /gypsum|skirting|t-?moulding|drywall (joint|tape)|joint tape|ceiling board/i],
+    ['HW', /\b(screw|nail|wall plug|anchor|bolt|padlock|hinge|hook|chain)s?\b(?!.*\b(saw|driver)\b)/i],
+    ['DW', /\bdoors?\b|door ?frame|lockset|cylinder lock|deadbolt|security ?lock|clear glass|glass panel/i],
+    ['RB', /\b(high tensile|deformed|steel) bar\b|\bt-?(10|12|16|20|25)\b|binding wire|gi wire/i],
+    ['BW', /\baac\b|lightweight block|block tie/i],
+    ['TI', /\btiles?\b/i],
+    ['PH', /generator/i],
+    ['CS', /helmet|coverall|glove|measuring|\btape\b|ladder|mapp gas|welding (rod|tin|torch)|gauge c\/w|clamp meter|test pen|hammer|\bsaw\b|screw ?driver|plier|wrench|scissor|snips|blower|pressure washer|wd-?40|toner|\bink\b|canvas|\bdrum\b|\bmeter pen/i]
+  ];
+  function itemCategory(text) {
+    var s = String(text || ''), i;
+    for (i = 0; i < ITEM_WORDS.length; i++) if (ITEM_WORDS[i][1].test(s)) return ITEM_WORDS[i][0];
+    return categoryCode(s.length > 2 ? s : '');
+  }
+  // the categories of a supplier from the items it quoted, most quoted first. In a long list a category seen once (under a tenth of the items) is left out as a likely misreading
+  function itemCategories(items) {
+    var n = {}, all = 0;
+    (items || []).forEach(function (t) { var c = itemCategory(t); all++; if (c) n[c] = (n[c] || 0) + 1; });
+    return Object.keys(n).filter(function (c) { return n[c] > 1 || n[c] * 10 >= all; }).sort(function (a, b) { return n[b] - n[a] || (a < b ? -1 : 1); });
+  }
+  // a supplier of the price library (crm_prsups) -> discovery row with its materials: own specialty text if there is one, else the items it quoted
+  function asorRow(s, today) {
+    var items = (s.items || []).map(function (t) { return String(t).trim(); }).filter(Boolean), sp = String(s.specialty || '').trim(), left = 0;
+    if (!sp) { items.forEach(function (t) { if (!left && sp.length + t.length < 900) sp += (sp ? '; ' : '') + t; else left++; }); if (left) sp += '; and ' + left + ' more'; }
+    var cats = itemCategories(items), clean = function (v) { v = String(v || '').trim(); return /^(not in doc|#error)/i.test(v) ? '' : v; };
+    // fax numbers are not contacts
+    var phone = clean(s.phone).split(/\s*;\s*/).filter(function (p) { return !/^fax\b/i.test(p); }).join('; ');
+    return discoveryRow({ company_name: s.name, country: s.country, address: clean(s.location), website: clean(s.website), category: cats.length ? cats.join(', ') : categoryCodes(sp).join(', '), specialty: sp,
+      contact_person: clean(s.contact), email: clean(s.email), phone: phone, notes: 'ASOR ' + s.id, found_by: 'ASOR', found_on: today }, { found_on: today });
+  }
+  // already in the RFQ list: brought in from ASOR before (its number is in the notes), or the same name and country
+  function asorKnown(s, suppliers) {
+    var id = new RegExp('\\bASOR (supplier )?' + String(s.id).replace(/[^\w-]/g, '') + '\\b(?!-)'), nm = normName(s.name) + '|' + countryCode(s.country);
+    return (suppliers || []).some(function (x) { return id.test(x.notes || '') || normName(x.name) + '|' + countryCode(x.country) === nm; });
+  }
   function countryName(cc) { return (COUNTRIES[String(cc || '').toUpperCase()] || [cc || ''])[0]; }
-  var FOUND_BY = ['Claude', 'Gemini', 'Google', 'Referral', 'Marketplace', 'Walk-in', 'Other'];
+  var FOUND_BY = ['Claude', 'Gemini', 'Google', 'Referral', 'Marketplace', 'Walk-in', 'ASOR', 'Other'];
   function foundBy(text) {
     var s = String(text || '').toLowerCase(); if (!s) return '';
     if (/claude/.test(s)) return 'Claude'; if (/gemini/.test(s)) return 'Gemini'; if (/google/.test(s)) return 'Google';
     if (/refer/.test(s)) return 'Referral'; if (/alibaba|made-in-china|marketplace|global ?sources|indiamart|platform/.test(s)) return 'Marketplace';
-    if (/walk/.test(s)) return 'Walk-in';
+    if (/walk/.test(s)) return 'Walk-in'; if (/^asor\b/.test(s)) return 'ASOR';
     return 'Other';
   }
   var SUPPLIER_TYPES = ['Manufacturer', 'Exporter', 'Stockist', 'Dealer', 'Fabricator', 'Sub-con', 'Service'];
@@ -1037,7 +1084,7 @@
     ROUNDCUBE: ROUNDCUBE, LINK_MAX: LINK_MAX, composeLink: composeLink, mailtoLink: mailtoLink, waLink: waLink,
     TEMPLATES: T, fill: fill, audienceOf: audienceOf, currencyText: currencyText, buildEmail: buildEmail, buildWhatsApp: buildWhatsApp,
     RECIPIENT_STATUS: RECIPIENT_STATUS, RESPONDED: RESPONDED, VERIFICATION: VERIFICATION, kpis: kpis, contactTarget: contactTarget,
-    CATEGORIES: CATEGORIES, categoryName: categoryName, categoryCode: categoryCode, categoryCodes: categoryCodes, countryName: countryName,
+    CATEGORIES: CATEGORIES, categoryName: categoryName, categoryCode: categoryCode, categoryCodes: categoryCodes, itemCategory: itemCategory, itemCategories: itemCategories, asorRow: asorRow, asorKnown: asorKnown, countryName: countryName,
     FOUND_BY: FOUND_BY, foundBy: foundBy, SUPPLIER_TYPES: SUPPLIER_TYPES, supplierType: supplierType,
     DISCOVERY_COLS: DISCOVERY_COLS, discoveryRow: discoveryRow, contactsOf: contactsOf, toSupplier: toSupplier, supplierAsRow: supplierAsRow,
     autoVerification: autoVerification, dnsTargets: dnsTargets, digits: digits,
