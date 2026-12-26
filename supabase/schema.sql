@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.27.0
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.28.0
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -6017,6 +6017,12 @@ create index if not exists fm_hist_lines_item on public.fm_hist_lines (item_id, 
 create or replace function public.crm_fmitem_label(i public.fm_items) returns text language sql immutable as $$
   select coalesce(nullif(btrim(i.ref), ''), btrim(i.bill || coalesce(' ' || nullif(i.bldg_no, ''), '') || coalesce(' ' || nullif(i.letter, ''), '')))
 $$;
+/* v5.28.0: work rate of a quantity item (quarterly boards, aircon service, roof cleaning): the full rate of every round started, so a place not done or done in part shows as a deduction,
+   as on the submitted Summary Bills (1 of 3 units serviced: a third claimed, two thirds deducted). Blank or 0 and not vacant = not due this month, no work rate. The amount claimed is not touched. */
+create or replace function public.crm_fmqrate(p_rate numeric, p_qty numeric, p_amt numeric, p_vacant boolean) returns numeric language sql immutable as $$
+  select case when p_vacant then round(p_rate * greatest(ceil(coalesce(p_qty, 1)), 1), 2)
+    else greatest(coalesce(p_amt, round(p_rate * coalesce(p_qty, 0), 2)), round(p_rate * case when p_amt > 0 and coalesce(p_qty, 0) = 0 and p_rate > 0 then ceil(round(p_amt / p_rate, 4)) else ceil(coalesce(p_qty, 0)) end, 2)) end
+$$;
 /* one claim line: work rate, claim, deduction (v4.6.4, as MOE measures them)
    items left out of this claim count nothing; vacant / not performed: work rate kept, claimed 0 (full deduction);
    Monthly: rate x done / required; for the bills in round_bills (C1) the % is rounded to 2 d.p. first (70.21%) as MOE does; required 0 = nothing done (0%), blank = 100%;
@@ -6035,6 +6041,7 @@ language sql stable security definer set search_path = public as $$
     from iv),
   v as (select case when not l.inc then 0
                     when i.basis = 'Monthly' then i.rate
+                    when i.basis = 'Quantity' then crm_fmqrate(i.rate, l.qty, l.amt, l.vacant)   -- v5.28.0
                     when l.vacant then 0
                     when l.amt is not null then l.amt
                     when i.basis = 'Lump sum' then round(i.amount * coalesce(l.qty, 0), 2)
@@ -6275,7 +6282,7 @@ begin
     select c.id, i.id, p_month,
       coalesce(pl.inc, i.active) and not exists (select 1 from fm_claim_lines o join fm_claims oc on oc.id = o.claim_id where o.item_id = i.id and o.period = p_month and o.inc and o.claim_id <> c.id)
         and not exists (select 1 from fm_hist_lines h where h.item_id = i.id and h.period = p_month and h.amt > 0),
-      coalesce(pl.vacant, false), case when i.basis = 'Lump sum' then pl.qty end
+      coalesce(pl.vacant, false) and i.basis <> 'Quantity', case when i.basis = 'Lump sum' then pl.qty end
     from fm_items i
       left join lateral (select l.inc, l.vacant, l.qty from fm_claim_lines l where l.item_id = i.id and l.claim_id <> c.id and l.period < p_month order by l.period desc limit 1) pl on true
     where i.arza_no = c.arza_no and (p_bills is null or i.bill = any (p_bills))
@@ -6706,7 +6713,7 @@ language sql stable security definer set search_path = public as $$
     -- the same rules as crm_fmline, written out for whole contracts (test/db/t_fm_5year.sql compares the two); instalments depend on other claims and go through crm_fmline
     cross join (select coalesce((select t.round_bills from fm_terms t where t.arza_no = p_no), '{C1}') rb) t
     cross join lateral (
-      select case when i.basis = 'Monthly' then i.rate when l.vacant then 0 when l.amt is not null then l.amt when i.basis = 'Lump sum' then round(i.amount * coalesce(l.qty, 0), 2) else round(i.rate * coalesce(l.qty, 0), 2) end work_rate,
+      select case when i.basis = 'Monthly' then i.rate when i.basis = 'Quantity' then crm_fmqrate(i.rate, l.qty, l.amt, l.vacant) when l.vacant then 0 when l.amt is not null then l.amt else round(i.amount * coalesce(l.qty, 0), 2) end work_rate,
         case when l.vacant then 0 when l.amt is not null then l.amt
           when i.basis = 'Monthly' then round(i.rate * case when l.req is null then 1 when l.req <= 0 then 0 when i.bill = any (t.rb) then round(least(greatest(coalesce(l.act, l.req), 0) / l.req, 1), 4)
             else least(greatest(coalesce(l.act, l.req), 0) / l.req, 1) end, 2)
@@ -6974,13 +6981,56 @@ begin
   if bad is not null then raise exception 'Claim No. % is not a past claim kept as totals', bad; end if;
   select x ->> 1 into bad from jsonb_array_elements(p -> 'cells') x where not exists (select 1 from fm_items i where i.arza_no = v_no and i.id = (x ->> 1)::bigint) limit 1;
   if bad is not null then raise exception 'BQ item % is not in this FM BQ', bad; end if;
-  delete from fm_hist_lines where claim_id in (select id from fm_claims where arza_no = v_no);
+  -- v5.28.0: only = the claims in the file (one claim workbook); without it the whole 5-year workbook replaces everything
+  delete from fm_hist_lines where claim_id in (select id from fm_claims k where k.arza_no = v_no and (not coalesce((p ->> 'only')::boolean, false) or k.claim_no in (select (x ->> 0)::int from jsonb_array_elements(p -> 'cells') x)));
   insert into fm_hist_lines (claim_id, item_id, period, amt)
     select k.id, (x ->> 1)::bigint, ((x ->> 2) || '-01')::date, sum(round((x ->> 3)::numeric, 2)) from jsonb_array_elements(p -> 'cells') x join fm_claims k on k.arza_no = v_no and k.claim_no = (x ->> 0)::int group by 1, 2, 3;
   get diagnostics n = row_count;
   perform crm_log('project', v_no, 'FM past claims: ' || n || ' item amounts loaded from ' || left(coalesce(p ->> 'file', 'a workbook'), 120));
   return crm_out(jsonb_build_object('n', n, 'claims', (select jsonb_agg(jsonb_build_object('claim_no', k.claim_no, 'gross', k.h_gross, 'items', (select sum(h.amt) from fm_hist_lines h where h.claim_id = k.id)) order by k.claim_no)
     from fm_claims k where k.arza_no = v_no and k.history)));
+end $$;
+/* v5.28.0: a claim workbook -> the lines of a monthly claim. The claim is started if it is not in the CRM yet; a draft or returned claim gets the lines of these bills replaced
+   (other bills stay). Only bills, items, months and amounts of the file; the file itself is not kept. {arza_no, claim_no, period, bills:[...], file, lines:[{item_id, period, vacant, qty, amt, note}]} */
+create or replace function public.crm_fmclaimbook(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public set timezone to 'Asia/Brunei' as $$
+declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles := crm_fmneed(v_no, 'write'); c fm_claims; bl text[]; bad text; g0 numeric; j jsonb; isnew boolean := false; v_file text := left(coalesce(nullif(btrim(p ->> 'file'), ''), 'a workbook'), 120);
+begin
+  if coalesce(p ->> 'claim_no', '') !~ '^\d{1,3}$' then raise exception 'Claim no. must be a whole number'; end if;
+  if coalesce(p ->> 'period', '') !~ '^\d{4}-(0[1-9]|1[0-2])$' then raise exception 'Claim month must be YYYY-MM'; end if;
+  if ((p ->> 'period') || '-01')::date > crm_today() then raise exception 'A claim cannot cover a month that has not started'; end if;
+  if p -> 'lines' is null or jsonb_typeof(p -> 'lines') <> 'array' or jsonb_array_length(p -> 'lines') = 0 then raise exception 'No item amounts to load'; end if;
+  if jsonb_array_length(p -> 'lines') > 20000 then raise exception 'Too many lines (max 20 000)'; end if;
+  bl := crm_fmbills(v_no, p -> 'bills'); if bl is null then raise exception 'Pick at least one bill'; end if;
+  select left(x::text, 100) into bad from jsonb_array_elements(p -> 'lines') x where coalesce(x ->> 'item_id', '') !~ '^\d{1,18}$' or coalesce(x ->> 'period', '') !~ '^\d{4}-(0[1-9]|1[0-2])$' limit 1;
+  if bad is not null then raise exception 'Line not understood: %', bad; end if;
+  select x ->> 'item_id' into bad from jsonb_array_elements(p -> 'lines') x where not exists (select 1 from fm_items i where i.arza_no = v_no and i.id = (x ->> 'item_id')::bigint and i.bill = any (bl)) limit 1;
+  if bad is not null then raise exception 'BQ item % is not in the bills picked', bad; end if;
+  select x ->> 'period' into bad from jsonb_array_elements(p -> 'lines') x where ((x ->> 'period') || '-01')::date > crm_today() limit 1;
+  if bad is not null then raise exception 'A claim cannot cover a month that has not started'; end if;
+  select * into c from fm_claims where arza_no = v_no and claim_no = (p ->> 'claim_no')::int for update;
+  if found then
+    if c.history then raise exception 'Claim No. % is recorded as totals only: load its item amounts instead', c.claim_no; end if;
+    if c.status not in ('Draft', 'Returned') then raise exception 'Claim No. % is %: put it back to draft to change it', c.claim_no, lower(c.status); end if;
+    if to_char(c.period, 'YYYY-MM') <> p ->> 'period' then raise exception 'Claim No. % is for %, not %', c.claim_no, to_char(c.period, 'Mon YYYY'), to_char(((p ->> 'period') || '-01')::date, 'Mon YYYY'); end if;
+    g0 := (crm_fmclaim_tot(c.id) ->> 'gross')::numeric;
+  else
+    insert into fm_claims (arza_no, claim_no, period, created_by, updated_by) values (v_no, (p ->> 'claim_no')::int, ((p ->> 'period') || '-01')::date, me.id, me.id) returning * into c;
+    isnew := true;
+  end if;
+  delete from fm_claim_lines l using fm_items i where l.claim_id = c.id and i.id = l.item_id and i.bill = any (bl);
+  -- every item of the bill and month is on the claim; the ones the workbook does not claim are left out (not In)
+  insert into fm_claim_lines (claim_id, item_id, period, inc)
+    select c.id, i.id, z.pm, false from (select distinct i2.bill, ((x ->> 'period') || '-01')::date pm from jsonb_array_elements(p -> 'lines') x join fm_items i2 on i2.id = (x ->> 'item_id')::bigint) z
+      join fm_items i on i.arza_no = v_no and i.bill = z.bill;
+  -- through the same checks as typing the lines
+  perform crm_fmclaimsave(jsonb_build_object('id', c.id, 'lines', (select jsonb_agg(jsonb_build_object('item_id', x -> 'item_id', 'period', x -> 'period', 'label', x -> 'label', 'inc', true, 'vacant', coalesce(x -> 'vacant', 'false'),
+    'qty', coalesce(x ->> 'qty', ''), 'amt', coalesce(x ->> 'amt', ''), 'req', '', 'act', '', 'note', coalesce(x ->> 'note', ''))) from jsonb_array_elements(p -> 'lines') x)));
+  update fm_claims set book_check = null, updated_at = now(), updated_by = me.id where id = c.id;
+  j := crm_fmclaimj((select z from fm_claims z where z.id = c.id));
+  insert into fm_claim_events (claim_id, on_date, step, rev, amount, note, by_id, by_name) values (c.id, crm_today(), 'Lines from the workbook', c.rev, (j -> 'tot' ->> 'gross')::numeric,
+    v_file || ': bills ' || array_to_string(bl, ', ') || case when isnew then '' else ', gross before B$' || crm_m(g0) end, me.id, crm_actor());
+  perform crm_log('project', v_no, 'FM Claim No. ' || c.claim_no || ': ' || jsonb_array_length(p -> 'lines') || ' lines of ' || array_to_string(bl, ', ') || ' loaded from ' || v_file || ', gross B$' || crm_m((j -> 'tot' ->> 'gross')::numeric));
+  return crm_out(j || jsonb_build_object('is_new', isnew, 'gross_before', g0));
 end $$;
 /* delete a draft (or, admin, a past claim) */
 create or replace function public.crm_fmclaimdelete(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
@@ -8432,7 +8482,7 @@ begin
              'crm_vos', 'crm_vosave', 'crm_vostatus', 'crm_vodelete', 'crm_val', 'crm_valact', 'crm_valalerts',
              'crm_cost', 'crm_costbudget', 'crm_costline', 'crm_costimport', 'crm_fa', 'crm_faact', 'crm_costalerts',
              'crm_fm', 'crm_occmget', 'crm_occmsave', 'crm_occmstatus', 'crm_occmdelete', 'crm_fmalerts',
-             'crm_fmclaims', 'crm_fmbq', 'crm_fmbqimport', 'crm_fmsetup', 'crm_fmclaim', 'crm_fmclaimsave', 'crm_fmladimport', 'crm_fmladset', 'crm_fmatt', 'crm_fmclaimstatus', 'crm_fmclaimdelete', 'crm_fmhold', 'crm_fmdocs', 'crm_fmcheck', 'crm_fmcheckbook', 'crm_fmout', 'crm_fm5', 'crm_fmhist', 'crm_fmbudget', 'crm_fmbudgetsave', 'crm_fmspend', 'crm_pjdash', 'crm_pjmonth', 'crm_pjalerts', 'crm_fmcollect', 'crm_fmclaimnext', 'crm_fmcycle', 'crm_fmweek', 'crm_fmweeksave', 'crm_fmdash', 'crm_fmval', 'crm_fmstore', 'crm_fmbuy', 'crm_fmbuydelete', 'crm_fmissue',
+             'crm_fmclaims', 'crm_fmbq', 'crm_fmbqimport', 'crm_fmsetup', 'crm_fmclaim', 'crm_fmclaimsave', 'crm_fmladimport', 'crm_fmladset', 'crm_fmatt', 'crm_fmclaimstatus', 'crm_fmclaimdelete', 'crm_fmhold', 'crm_fmdocs', 'crm_fmcheck', 'crm_fmcheckbook', 'crm_fmclaimbook', 'crm_fmout', 'crm_fm5', 'crm_fmhist', 'crm_fmbudget', 'crm_fmbudgetsave', 'crm_fmspend', 'crm_pjdash', 'crm_pjmonth', 'crm_pjalerts', 'crm_fmcollect', 'crm_fmclaimnext', 'crm_fmcycle', 'crm_fmweek', 'crm_fmweeksave', 'crm_fmdash', 'crm_fmval', 'crm_fmstore', 'crm_fmbuy', 'crm_fmbuydelete', 'crm_fmissue',
              'crm_occmpricing', 'crm_occmprice', 'crm_occmrev', 'crm_occmrevget', 'crm_sorfind', 'crm_jirasync') loop
     execute format('grant execute on function %s to authenticated', f.sig);
   end loop;

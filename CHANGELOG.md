@@ -2,6 +2,16 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.28.0 — 2026-12-25
+
+- FM claims: Load a claim workbook reads a claim prepared in Excel (Cover Letter, Summary of Claim, Summary Bills, AttachmentA) into the lines of a claim. It shows every bill first, with work rate, deductions and gross beside the figures in the workbook; nothing is saved until you press Load. A claim that is not in the CRM is started as a draft, a draft or returned claim gets the bills you tick replaced, and a claim that is already out is never changed
+- FM claims: places deducted in full (vacant, not done) are read from the Summary Bills, so the work rate and the deduction stay as JPPE sees them. A bill over several months asks for the months. Rows not in the FM BQ, negative amounts and amounts above the rate are listed and not loaded
+- FM claims: after loading, the same file is checked against the claim, and the work request list for the LADs can be loaded with it
+- FM claims: loading the workbook of a past claim keeps its item amounts beside the recorded total; the total does not change
+- FM claims: Claim workbook writes one Excel file in the submitted layout: Cover Letter, Summary of Claim, a Summary Bill for each bill and AttachmentA with the previous and to-date columns, page totals and collections, all linked with formulas and ready to print. The file is named Claim No. x - Rev x
+- FM claims: a quarterly or serviced item (unit Lot) that is not done, or done in part, keeps its full rate as the work rate and shows the rest as a deduction, as on the submitted Summary Bills. The amount claimed does not change; tick Vacant for a place not done
+- FM claims: the printed cover letter says TOTAL PAYABLE AMOUNT for the gross claim and writes the amount in words as on the submitted claims
+
 ## v5.27.0 — Dec 25, 2026
 
 - Takeoff file: As-built and the project Quantities tab read a CSV or Excel list from CostX, PlanSwift, Bluebeam or another program. The app guesses the columns, you check them, and it remembers them
