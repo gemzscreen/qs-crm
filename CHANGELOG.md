@@ -2,6 +2,14 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.29.0 — 2026-12-25
+
+- FM › Manpower & visits › Visit record: job sheets, attendance and inspections for each BQ item and place, with date, sheet number, who did it, pass or fail and a link to the scan. The whole FM team can record, project engineers too: the page shows no amounts
+- Visit record: a page for the month shows every item with what is needed, what is on record and whether it is in order, not complete, failed or without a record. Places not under FM are left out. Quarterly, half-yearly and yearly items look back over their own period
+- Visit record: load a list of job sheets or attendance from Excel (template included). Rows that cannot be used are listed with the reason, and a sheet that is already recorded is not counted twice
+- FM claim check: an item that claims more than its visits or attendance, or whose last visit failed and was not passed again, is an error; for the bills you pick, a claimed item with no visit on record is a warning
+- FM claims: Use the visit record on the Lines tab fills done and required of the monthly items from the record. You check them and save
+
 ## v5.28.0 — 2026-12-25
 
 - FM claims: Load a claim workbook reads a claim prepared in Excel (Cover Letter, Summary of Claim, Summary Bills, AttachmentA) into the lines of a claim. It shows every bill first, with work rate, deductions and gross beside the figures in the workbook; nothing is saved until you press Load. A claim that is not in the CRM is started as a draft, a draft or returned claim gets the bills you tick replaced, and a claim that is already out is never changed
