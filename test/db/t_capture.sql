@@ -132,3 +132,51 @@ select pg_temp.ok((select l = 'warn' and i ? 'T972' from hc where t = 'Open tend
 select pg_temp.ok((select count(*) >= 14 and bool_and(l in ('ok', 'info', 'warn')) and bool_and(d is not null) from hc), 'every check has a level and a detail');
 select pg_temp.as_user(2);
 select pg_temp.err('select public.crm_health(''{}''::jsonb)', 'Only the admin', 'only the admin runs it');
+
+-- v5.35.0: one price sheet to the RFQ and ASOR (crm_rfqsheet)
+reset role; select pg_temp.as_user(2);
+insert into pricing.resources (code, grp, name, unit, price, conf, price_date) values ('ZS1', 'Test', 'Sheet pipe 25mm', 'm', 4, 'C', '2026-01-05');
+select public.crm_saverfq('{"header":{"title":"Sheet test"},"items":[{"description":"UPVC pipe 25mm","qty":"100","unit":"m","res_code":"ZS1"},{"description":"UPVC elbow 25mm","qty":"20","unit":"nos"},{"description":"Solvent cement","qty":"5","unit":"tin"}]}') ->> 'rfq_no' as rno \gset
+select public.crm_savesupplier('{"fields":{"name":"Sheet One Trading","country":"BN","zone":1},"categories":[{"code":"PL"}],"contacts":[{"email":"one@example.com"}],"keys":["name:sheet one trading|BN"]}') #>> '{supplier,supplier_id}' as s1 \gset
+create temp table sh as select jsonb_build_object('rfq_no', :'rno', 'file', 'sheet.xlsx', 'rows', jsonb_build_array(
+  jsonb_build_object('supplier', 'Sheet One Trading', 'sup', :'s1', 'line', '1', 'item', 'PVC pipe 25 mm class D', 'unit', 'm', 'price', 3.5, 'currency', 'B$', 'quote_date', '2026-12-01', 'valid_until', '2027-06-30', 'ref', 'SO-1', 'basis', 'Delivered site'),
+  jsonb_build_object('supplier', 'Sheet One Trading', 'sup', :'s1', 'line', '2', 'item', 'Elbow 25 mm', 'unit', 'pcs', 'price', 0.8, 'quote_date', '2026-12-01', 'valid_until', '2027-06-30', 'ref', 'SO-1', 'no_code', 'test'),
+  jsonb_build_object('supplier', 'Sheet One Trading', 'sup', :'s1', 'line', '3', 'item', 'Solvent cement 1L', 'unit', 'litre', 'price', 6, 'quote_date', '2026-12-01', 'ref', 'SO-1', 'no_code', 'test'),
+  jsonb_build_object('supplier', 'Sheet One Trading', 'sup', :'s1', 'line', 'delivery', 'item', 'Delivery to site', 'unit', 'trip', 'price', 35, 'quote_date', '2026-12-01', 'ref', 'SO-1'),
+  jsonb_build_object('supplier', 'Sheet Two Plastics', 'sup', 'new', 'line', '1', 'country', 'Malaysia', 'item', 'uPVC pipe 25mm', 'unit', 'm', 'price', 10, 'currency', 'RM', 'fx', 0.31, 'quote_date', '2026-12-02', 'ref', 'T-9', 'basis', 'Ex-Works'),
+  jsonb_build_object('supplier', 'Sheet One Trading', 'sup', :'s1', 'line', '', 'item', 'Ball valve 25mm', 'unit', 'nos', 'price', 9, 'quote_date', '2026-12-01', 'ref', 'SO-1', 'no_code', 'test'))) j;
+grant select on sh to public;
+create temp table shp as select public.crm_rfqsheet(j) r from sh;
+select pg_temp.ok((select (r ->> 'saved') = 'false' and (r ->> 'errors')::int = 1 and (r ->> 'ok')::int = 4 from shp), 'sheet check: 4 rows for the RFQ, 1 to fix');
+select pg_temp.ok((select r #>> '{rows,2,rfq,notes,0}' from shp) ~ 'priced per litre, the RFQ line is per tin', 'another unit: the price per RFQ unit is asked for');
+select pg_temp.ok((select r #>> '{rows,0,code}' = 'ZS1' and r #>> '{rows,5,rfq,status}' = 'asor' from shp), 'the RFQ line gives its ASOR code; a row on no line goes to ASOR only');
+select pg_temp.ok(not exists (select 1 from public.quotes where rfq_no = :'rno') and not exists (select 1 from pricing.quotes where item = 'PVC pipe 25 mm class D'), 'checking writes nothing');
+select pg_temp.ok((select public.crm_rfqsheet(jsonb_set(j, '{rows,4,country}', '""')) #>> '{rows,4,rfq,notes,0}' from sh) = 'choose the country of the new supplier', 'a new supplier needs a country');
+select pg_temp.err(format('select public.crm_rfqsheet(%L)', (select j || '{"save":true}' from sh)), '1 row\(s\) still need attention', 'no half save');
+update sh set j = jsonb_set(j, '{rows,2,rfq_price}', '"5.50"') || jsonb_build_object('save', true, 'new_suppliers', jsonb_build_object('Sheet Two Plastics', '{"fields":{"name":"Sheet Two Plastics","country":"MY","zone":3},"categories":[{"code":"PL"}],"contacts":[],"keys":["name:sheet two plastics|MY"]}'::jsonb));
+create temp table shs as select public.crm_rfqsheet(j) r from sh;
+select pg_temp.ok((select (r ->> 'saved') = 'true' and (r ->> 'ok')::int = 5 and (r #>> '{asor,ok}')::int = 6 from shs), 'saved to the RFQ and to ASOR in one go');
+select pg_temp.ok((select count(*) = 1 and max(q.quote_ref) = 'SO-1' and max(q.validity) = '2027-06-30' and max(q.delivery_bnd) = 35 and max(q.incoterm) = 'Delivered site' and max(q.file_name) = 'sheet.xlsx' from public.quotes q where rfq_no = :'rno' and supplier_id = :'s1'), 'one quote for the supplier, with its number, validity and delivery cost');
+select pg_temp.ok((select jsonb_object_agg(l.line, l.unit_price) = '{"1": 3.5, "2": 0.8, "3": 5.50}'::jsonb from public.quote_lines l join public.quotes q on q.id = l.quote_id where q.rfq_no = :'rno' and q.supplier_id = :'s1'), 'its three lines, the third per tin');
+select pg_temp.ok((select count(*) from public.rfq_recipients where rfq_no = :'rno' and status = 'Quoted') = 2 and (select currency = 'MYR' and incoterm = 'Ex-Works' from public.quotes q join public.suppliers s using (supplier_id) where q.rfq_no = :'rno' and s.name = 'Sheet Two Plastics'), 'suppliers land on the send list as Quoted; the new one is in the register');
+select pg_temp.ok((select country = 'Brunei' from pricing.suppliers where name = 'Sheet One Trading') and not exists (select 1 from pricing.quotes where data ->> 'RFQ' = :'rno' and data ? 'Package') and public.crm_unit('Bags') = 'bag', 'ASOR gets the country name of the register, so a Brunei quotation is not taken for an overseas package');
+select pg_temp.ok((select code = 'ZS1' and price = 3.5 and data ->> 'RFQ' = :'rno' and data ->> 'RFQ supplier' = :'s1' from pricing.quotes where item = 'PVC pipe 25 mm class D'), 'the ASOR quote knows its RFQ');
+select pricing_n.n as pq0 from (select count(*) n from pricing.quotes) pricing_n \gset
+select pg_temp.err(format('select public.crm_rfqsheet(%L)', (select j from sh)), 'looks like SUP-', 'a new supplier who is in the register already is named, not added twice');
+update sh set j = jsonb_set(j, '{rows,4,sup}', to_jsonb((select supplier_id from public.suppliers where name = 'Sheet Two Plastics')));
+select public.crm_rfqsheet(j) as r from sh \gset
+select pg_temp.ok((:'r'::jsonb #>> '{asor,duplicates}')::int = 6 and (select count(*) from pricing.quotes) = :pq0 and (select count(*) from public.quotes where rfq_no = :'rno') = 2, 'the same sheet again: nothing twice');
+update sh set j = jsonb_build_object('rfq_no', :'rno', 'file', 'rev.xlsx', 'save', true, 'rows', jsonb_build_array(jsonb_build_object('supplier', 'Sheet One Trading', 'sup', :'s1', 'line', '1', 'item', 'PVC pipe 25 mm class D', 'unit', 'm', 'price', 3.2, 'quote_date', '2026-12-10', 'valid_until', '2027-06-30', 'ref', 'SO-2', 'basis', 'Delivered site')));
+select pg_temp.ok((select public.crm_rfqsheet(j) #>> array['suppliers', :'s1', 'ref'] from sh) = :'rno' || '/' || :'s1' || '/2', 'a new quotation of the same supplier is revision 2');
+-- Use this price + Accept takes the ASOR quotes that came with the sheet
+select public.crm_rfqdecide(jsonb_build_object('rfq_no', :'rno', 'action', 'use', 'supplier_id', :'s1', 'note', 'lowest', 'proposals', jsonb_build_array(jsonb_build_object('line', 1, 'res_code', 'ZS1', 'new_price', '3.20')))) as r \gset
+select count(*) as pq1 from pricing.quotes \gset
+select public.crm_ratedecide(jsonb_build_object('id', id, 'decision', 'Accepted')) as r from public.rate_proposals where rfq_no = :'rno' \gset
+select pg_temp.ok((select price from pricing.resources where code = 'ZS1') = 3.20
+  and (select count(*) from pricing.quotes) = :pq1 and (select status = 'Adopted' and item = 'PVC pipe 25 mm class D' from pricing.quotes where data ->> 'Doc ref no.' = 'SO-2'), 'Accept adopts the quote of the sheet, no second copy');
+select pg_temp.err(format('select public.crm_rfqsheet(%L)', (select j from sh)), 'priced', 'a priced RFQ takes no sheet');
+select pg_temp.as_user(6);
+select pg_temp.err(format('select public.crm_rfqsheet(%L)', (select j from sh)), 'cannot change|Not allowed|Read-only', 'only accounts that may change ASOR load a sheet');
+select pg_temp.as_user(2);
+delete from public.rate_proposals where rfq_no = :'rno'; delete from pricing.quotes where data ->> 'RFQ' = :'rno' or data ->> 'Doc ref no.' in ('SO-1', 'SO-2', 'T-9'); delete from pricing.log where code = 'ZS1'; delete from pricing.resources where code = 'ZS1';
+delete from pricing.suppliers where name like 'Sheet %'; delete from public.rfqs where rfq_no = :'rno'; delete from public.suppliers where name like 'Sheet %';
