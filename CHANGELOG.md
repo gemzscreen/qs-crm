@@ -2,6 +2,14 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.30.0 — 2026-12-25
+
+- OCCM › Method statement & programme: from the priced items, QS CRM proposes the activities in site order, with days from the labour in your build-ups, the daywork hours or your ASOR outputs. Every line can be changed
+- The time for completion is the higher of 30 days or the estimated duration, with Friday and Sunday or your choice of rest days and the public holidays left out. Save can write it into the proposal’s timeline
+- The programme warns when a priced item has no activity, when an activity is not in the pricing any more, and when days rest on an allowance
+- The method statement is written in ten sections you can edit (scope, sequence, manpower, materials, safety, building users, quality, waste and more). Sections you have not edited follow the programme
+- Print or save as PDF with your letterhead, or export to Excel with bars and the TASK and TASKPRED sheets. No rates, costs or margins are shown. Each OCCM revision keeps its own programme
+
 ## v5.29.0 — 2026-12-25
 
 - FM › Manpower & visits › Visit record: job sheets, attendance and inspections for each BQ item and place, with date, sheet number, who did it, pass or fail and a link to the scan. The whole FM team can record, project engineers too: the page shows no amounts

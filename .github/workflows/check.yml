@@ -53,6 +53,8 @@ jobs:
         run: node test/t_fmbook.js
       - name: FM visit record
         run: node test/t_visits.js
+      - name: OCCM method statement and programme
+        run: node test/t_occmplan.js
       - name: Unit tests (projects dashboard)
         run: node test/t_pjdash.js
       - name: Unit tests (tender preparation)

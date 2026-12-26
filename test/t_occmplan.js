@@ -1,0 +1,33 @@
+// v5.30.0 OCCM method statement and programme (src/occmplan.js) — made-up items. node test/t_occmplan.js
+const fs = require('fs'), path = require('path'), O = require('../src/occmplan.js'), P = require('../src/prog.js');
+let pass = 0, fail = 0; const eq = (a, b, m) => { if (JSON.stringify(a) === JSON.stringify(b)) pass++; else { fail++; console.log('FAIL', m, '\n  got ', JSON.stringify(a), '\n  want', JSON.stringify(b)); } };
+eq(['m²', 'Sq.m', 'l.m', 'Nos.', 'Set', 'Hrs', 'man-day', 'kg'].map(O.unitOf), ['m2', 'm2', 'm', 'nos', 'nos', 'hr', 'day', 'kg'], 'units');
+const T = s => O.tradeOf(s).k;
+eq(['Hack off existing floor tiles', 'Take down ceiling boards', 'Remove and replace ceiling boards', 'Supply and lay 300 x 300 floor tiles', 'Two coats of emulsion paint on walls', 'Roof sheeting', 'Half brick wall', 'Cement render to walls', 'Waterproofing membrane', 'LED light fitting', 'Split unit air-conditioner', 'Solid timber door', 'Wash basin', 'uPVC pipe 100mm', 'Site survey', 'Emulsion paint to ceiling', 'Waterproofing to roof slab', 'Floor tiles on concrete floor', 'Roof tiles', 'Acoustic ceiling tiles', 'Paint to steel door'].map(T),
+  ['strip', 'strip', 'ceil', 'tile', 'paint', 'roof', 'brick', 'plas', 'wp', 'elec', 'ac', 'joinery', 'san', 'plumb', 'other', 'paint', 'wp', 'tile', 'roof', 'ceil', 'paint'], 'the trade of an item');
+const out = { TILEHACK_OUT: 10, TILE_OUT: 8, INT_PAINT_OUT: 40, WTILE_OUT: 5 };
+eq([O.workOf({ description: 'Hack off floor tiles', unit: 'm2', qty: 45 }, out), O.workOf({ description: 'Hack off floor tiles', unit: 'nos', qty: 45 }, out), O.workOf({ description: 'Hack off floor tiles', unit: 'm2', qty: 45 }, {})], [{ md: 4.5, basis: '45 m2 at 10 a day' }, null, null], 'days from an output, only in the same unit');
+eq(O.workOf({ description: 'Special sign', unit: 'no', qty: 4, build: [{ ref: 'L1', unit: 'hr', qty: 3 }, { ref: 'L2', unit: 'hr', qty: 6 }, { ref: '', desc: 'Board', unit: 'no', qty: 1 }] }, out), { md: 3, basis: '6 h in the build-up x 4 no' }, 'days from the labour in the build-up: men work side by side');
+const L = [{ kind: 'head', no: '1.0', description: 'FLOOR' }, { kind: 'item', no: '1.1', description: 'Hack off existing floor tiles', unit: 'm2', qty: 45, basis: 'SOR' }, { kind: 'item', no: '1.2', description: 'Lay new floor tiles', unit: 'm2', qty: 45, basis: 'Non-SOR' },
+  { kind: 'item', no: '1.3', description: 'Emulsion paint to walls', unit: 'm2', qty: 60, basis: 'SOR' }, { kind: 'item', no: '1.4', description: 'Special fitting', unit: 'no', qty: 1, basis: 'SOR' },
+  { kind: 'item', no: '2.1', item_ref: 'X1', description: 'Mason', unit: 'hr', qty: 20, basis: 'Daywork' }, { kind: 'item', no: '2.2', item_ref: 'X2', description: 'Labourer', unit: 'hr', qty: 12, basis: 'Daywork' }];
+const A = O.propose(L, { outputs: out });
+eq(A.map(a => [a.code, a.k, a.dur, a.after, a.refs, a.check]), [['A010', 'start', 1, '', [], false], ['A020', 'mat', 7, 'A010', [], true], ['A030', 'strip', 5, 'A010', ['1.1'], false], ['A040', 'tile', 6, 'A030; A020', ['1.2'], false], ['A050', 'paint', 2, 'A040', ['1.3'], false],
+  ['A060', 'other', 1, 'A050', ['1.4'], true], ['A070', 'dw', 3, 'A060', ['2.1', '2.2'], false], ['A080', 'clean', 1, 'A070', [], false], ['A090', 'hand', 1, 'A080', [], false]], 'activities in site order, with days, links and items');
+eq(O.propose(L, { outputs: out, teams: 2, lead: 0 }).map(a => a.dur), [1, 0, 3, 3, 1, 1, 2, 1, 1], 'two teams, no lead time');
+eq(O.propose([], {}).map(a => [a.k, a.after]), [['start', ''], ['mat', 'A010'], ['clean', 'A020'], ['hand', 'A030']], 'nothing priced yet');
+eq(O.propose([{ kind: 'item', no: '1', description: 'Roof sheeting', unit: 'm2', qty: 100, basis: 'SOR' }], { outputs: { ROOF_SHEET_OUT: 5 } }).map(a => [a.k, a.dur]), [['start', 1], ['mat', 2], ['roof', 20], ['rain', 2], ['clean', 1], ['hand', 1]], 'rain allowance on outside work');
+eq(O.links([{ code: 'A030', after: 'a010; A020 SS+2, B1 FF -1' }, { code: 'A040', after: 'after the tiles' }]), { links: [{ pred: 'A010', succ: 'A030', type: 'FS', lag: 0 }, { pred: 'A020', succ: 'A030', type: 'SS', lag: 2 }, { pred: 'B1', succ: 'A030', type: 'FF', lag: -1 }], errors: ['A040: "after the tiles" is not an activity code'] }, 'links as typed');
+// 2027-01-04 is a Monday; Friday and Sunday off. 1 + 7 + 6 + 2 + 1 + 3 + 1 + 1 = 22 working days: Mon 4 Jan -> Tue 2 Feb = 30 calendar days
+const R = O.run(A, '2027-01-04', '0000101', [], P);
+eq([R.wd, R.acts[8].finish, R.est, R.timeline, R.errors], [22, '2027-02-02', 30, 30, []], 'schedule in working days, duration in calendar days');
+const S7 = O.run(A, '2027-01-04', '0000001', [], P); eq([S7.acts[8].finish, S7.est, S7.timeline], ['2027-01-28', 25, 30], 'less than 30 days (only Sunday off): the timeline is 30');
+eq(R.acts.slice(0, 4).map(a => [a.start, a.finish, a.from, a.to]), [['2027-01-04', '2027-01-04', 1, 1], ['2027-01-05', '2027-01-13', 2, 10], ['2027-01-05', '2027-01-11', 2, 8], ['2027-01-14', '2027-01-21', 11, 18]], 'calendar day numbers across the rest days');
+const long = O.run(A.map(a => a.k === 'tile' ? Object.assign({}, a, { dur: 30 }) : a), '2027-01-01', '0000101', ['2027-01-02'], P);
+eq([long.start, long.est, long.timeline, long.timeline > 30], ['2027-01-04', long.est, long.est, true], 'longer than 30 days: the timeline follows the estimate; day 1 skips rest days and holidays');
+eq([O.run([{ code: 'A1', dur: 1, after: 'A2' }, { code: 'A2', dur: 1, after: 'A1' }], '2027-01-04', '0000101', [], P), O.run([{ code: 'A1', dur: 1, after: 'Z9' }], '2027-01-04', '0000101', [], P)].map(x => [x.est, x.errors.length]), [[null, 1], [null, 1]], 'a loop or an unknown code gives no duration');
+eq(O.covers(L.concat([{ kind: 'item', no: '3.1', description: 'New item' }]), A.concat([{ refs: ['9.9'] }])), { missing: ['3.1'], gone: ['9.9'] }, 'items without an activity');
+const M = O.method({ building: 'Block A', scope: 'Floor repairs' }, A, S7), all = M.map(s => s.text).join('\n');
+eq([M.length, /Floor repairs/.test(M[0].text), /1\. Mobilise/.test(M[2].text), /4\. Floor and wall tiling \(items 1\.2\)/.test(M[2].text), /30 calendar days/.test(M[9].text), /25 calendar days/.test(M[9].text), /undefined|NaN|B\$/.test(all)], [10, true, true, true, true, true, false], 'method statement sections');
+const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'); eq(html.indexOf(fs.readFileSync(path.join(__dirname, '..', 'src', 'occmplan.js'), 'utf8').trim()) >= 0, true, 'index.html embeds src/occmplan.js verbatim');
+console.log(`t_occmplan: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
