@@ -27,8 +27,6 @@ jobs:
         run: node scripts/version.mjs check
       - name: Procurement helper tests (src/procure-std.js)
         run: node test/t_procure.js
-      - name: Mailbox job tests (scripts/mailbox.mjs, no network)
-        run: node test/t_mailbox.mjs
       - name: QS Performance calculations (src/perf.js)
         run: node test/t_perf.js
       - name: Term contracts - import readers, aging, letter (src/termc.js)

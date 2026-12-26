@@ -1,5 +1,5 @@
 /*
- * QS CRM v4.4.1 — Purchase orders & stock: PO lines from an awarded quote (landed B$ per unit), PO sums and outstanding quantities,
+ * QS CRM v4.4.1 — Purchase orders & stock: PO sums and outstanding quantities,
  * the material-need list reader (Excel), item keys and PO print rows.
  * Pure functions: data in, figures out. Works in the browser (global Mat) and in Node (module.exports).
  * Stock balances and weighted-average costs are worked out by the database (crm_mat); prices reach only roles with project amounts.
@@ -19,22 +19,6 @@
     return 'X:' + txt(desc).toLowerCase() + '|' + txt(unit).toLowerCase();
   }
 
-  /*
-   * PO lines from an awarded quote: L = Procure.landed(quote, rfq items, fx). Freight, insurance, duty and local charges are spread over
-   * the lines in proportion to their goods value, so the PO total equals the awarded landed total.
-   * -> [{line, code, description, unit, qty, unit_price}] (B$ per unit, 4 decimals); lines without a price are left out.
-   */
-  function linesFromAward(items, L) {
-    if (!L || L.total_bnd == null) return [];
-    var byLine = {}; (L.lines || []).forEach(function (l) { byLine[l.line] = l; });
-    var goods = L.goods_bnd || 0, extra = (L.total_bnd || 0) - goods;
-    return (items || []).map(function (it) {
-      var l = byLine[it.line]; if (!l || l.amount_bnd == null || !l.qty) return null;
-      var share = goods > 0 ? extra * (l.amount_bnd / goods) : 0;
-      return { line: it.line, code: txt(it.res_code).toUpperCase(), description: txt(it.short || it.description), unit: txt(l.unit || it.unit) || 'No',
-        qty: l.qty, unit_price: r4((l.amount_bnd + share) / l.qty) };
-    }).filter(Boolean);
-  }
   /* sums of a PO's lines: ordered value, delivered value / quantity share, outstanding lines */
   function poSum(po) {
     var o = { total: 0, qty: 0, delivered: 0, pct: 0, open: [] };
@@ -93,7 +77,7 @@
     return a;
   }
 
-  var api = { num: num, ikey: ikey, linesFromAward: linesFromAward, poSum: poSum, needRows: needRows, readNeeds: readNeeds, STATUS: STATUS, actions: actions };
+  var api = { num: num, ikey: ikey, poSum: poSum, needRows: needRows, readNeeds: readNeeds, STATUS: STATUS, actions: actions };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Mat = api;
 })(this);

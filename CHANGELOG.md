@@ -2,6 +2,14 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.33.0 — 2026-12-26
+
+- RFQ is for price inquiry only: the supplier quote link, the marketplace post log, the purchase order made from an RFQ and the mailbox connection are removed
+- RFQ emails, WhatsApp messages and reminders no longer mention an online quote. You type in the prices, or upload them
+- Purchase orders of the main store, projects and FM work as before. They are made in Materials, not from an RFQ
+- Admin Settings: the Mailbox card and the quote-link option are gone
+- Database: run by the Database workflow after merging. The tables of the removed parts are deleted only when they are empty (they were, on 26 Dec). No Code.gs change.
+
 ## v5.32.0 — 2026-12-26
 
 - RFQ › Suppliers › From ASOR brings the materials across: the items each supplier quoted in ASOR become its specialty and its material categories, which you check when you approve

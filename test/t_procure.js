@@ -228,16 +228,11 @@ const RR = P.categoryRates([
 eq([RR.HV.contacted, RR.HV.valid, RR.EL.contacted, +RR.HV.rate.toFixed(3)], [7, 3, 2, 0.429], 'reply-rate learning per category (RFQs past chasing only)');
 eq(P.targetFor(['HV', 'EL'], RR), { target: 7, basis: 'HV 43% valid quotes over 7 contacts', cat: 'HV', rate: 3 / 7 }, 'contact target from history');
 eq(P.targetFor(['XX'], RR), { target: 10, basis: '' }, 'no history: contact 10');
-eq([P.quoteLink('https://qs.x/quote.html', 'ab12'), P.quoteLink('https://qs.x/q?a=1', 'cd'), P.quoteLink('x', '')], ['https://qs.x/quote.html?t=ab12', 'https://qs.x/q?a=1&t=cd', ''], 'quote link');
 const RT = P.rfqForTemplates({ rfq_no: 'RFQ-2611-009', title: 'Cement', deadline: '2026-11-12' }, [{ line: 1, description: 'Cement OPC 50kg', qty: 100, unit: 'bags' }], 'Gemar');
-const em = P.buildEmail(RT, { zone: 1, email: 'a@b.com', quote_link: 'https://qs.x/quote.html?t=ab12' });
-ok(/enter your prices online \(no login needed\): https:\/\/qs\.x\/quote\.html\?t=ab12/.test(em.body) && !/online/.test(P.buildEmail(RT, { zone: 1, email: 'a@b.com' }).body), 'RFQ email carries the quote link only when given');
-ok(/Quote online \(no login\): https/.test(P.buildWhatsApp('wa_follow', RT, { zone: 1, whatsapp: '+6738111111', quote_link: 'https://qs.x/quote.html?t=ab12' }).text)
-  && !/Quote online/.test(P.buildWhatsApp('thanks', RT, { zone: 1, quote_link: 'https://x' }).text), 'WhatsApp follow-up carries the link, thank-you does not');
-ok(/Quote online/.test(P.buildReminderEmail('reminder1', RT, { zone: 1, email: 'a@b.com', quote_link: 'https://x' }).body), 'reminder email carries the link');
+ok(!/online|no login/i.test(P.buildEmail(RT, { zone: 1, email: 'a@b.com' }).body + P.buildWhatsApp('wa_follow', RT, { zone: 1, whatsapp: '+6738111111' }).text), 'no online quote link in the texts (v5.33.0)');
 const longRT = P.rfqForTemplates({ rfq_no: 'RFQ-2611-011', title: 'Mixed', deadline: '2026-11-12' }, Array.from({ length: 8 }, (_, i) => ({ line: i + 1, description: 'Stainless steel item number ' + (i + 1) + ' grade 304, 1.2 mm wall', qty: 10, unit: 'pcs' })), 'Gemar');
-const lfull = P.buildEmail(longRT, { zone: 1, email: 'a@b.com' }), lfit = P.buildEmailFit(longRT, { zone: 1, email: 'a@b.com', quote_link: 'https://qs.x/quote.html?t=' + 'f'.repeat(64) });
-eq([lfull.tooLong, lfit.linkDropped, lfit.body === lfull.body], [false, true, true], 'email near the link limit: full RFQ text kept, quote link dropped (WhatsApp has it)');
+const lfull = P.buildEmail(longRT, { zone: 1, email: 'a@b.com' }), lfit = P.buildEmailFit(longRT, { zone: 1, email: 'a@b.com' });
+eq([lfull.tooLong, !!lfit.attach, lfit.body === lfull.body], [false, false, true], 'email near the link limit: full RFQ text kept');
 const ITr = [{ line: 1, qty: 100, unit: 'bags', res_code: 'M09', description: 'Cement' }, { line: 2, qty: null, unit: 'pcs', description: 'Tie' }];
 const PR = P.proposalsFrom(SQ.rows[1], ITr, RI);
 eq(PR.map(x => [x.res_code, x.new_price, x.ml_price, x.unit_match]), [['M09', 10.39, 8.5, true]], 'rate proposal: landed B$ per unit incl. share of freight, duty, local');
@@ -260,8 +255,6 @@ const sg = P.shortOfQuotes({ status: 'Chasing', deadline: '2026-11-05', validQuo
 eq([sg.short, sg.need, sg.reasons.length, sg.nextZones], [true, 2, 2, [2]], 'goal guard: short, widen to Borneo');
 eq(P.shortOfQuotes({ status: 'Sent', deadline: '2026-11-20', validQuotes: 1, recipients: [{ status: 'Quoted', zone: 1 }, { status: 'Emailed', zone: 1 }, { status: 'Emailed', zone: 2 }] }, '2026-11-09').short, false, 'goal guard: still possible');
 eq(P.shortOfQuotes({ status: 'Sent', deadline: '2026-11-20', validQuotes: 0, recipients: [{ status: 'Emailed', zone: 1 }, { status: 'Declined', zone: 1 }] }, '2026-11-09').reasons, ['even if everyone still waiting quotes, only 1 valid quote possible'], 'goal guard: too few suppliers');
-eq([P.rfqRef('Re: rfq-2611-002 - SS304 tubes'), P.rfqRef('hello')], ['RFQ-2611-002', ''], 'RFQ number in a subject');
-eq([P.isBounce('MAILER-DAEMON@mx.ipage.com', 'Undelivered Mail Returned to Sender'), P.isBounce('ann@gamma.com', 'Re: RFQ-2611-002'), P.isBounce('x@y', 'Delivery Status Notification (Failure)')], [true, false, true], 'bounce detection');
 
 
 // DNS-over-HTTPS with a fake fetch (Google fails -> Cloudflare)

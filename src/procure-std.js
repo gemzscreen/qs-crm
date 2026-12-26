@@ -6,7 +6,7 @@
  * v3.1.0: material categories (standards §3), discovery import rows -> supplier records + contacts.
  * v3.1.2: import templates, item lists (MR), RFQ texts that fit the link, reminders, chase list, discovery prompt, RFQ KPIs.
  * v3.1.3: AI answers pasted as tables, FX, landed cost in B$, quote comparison, masterlist budget check.
- * v3.2.0: weighted scoring + must-pass, reliability, reply-rate learning, quote link, rate proposals, validity alerts, monthly KPIs, saved prompts, goal guard, mailbox parsing.
+ * v3.2.0: weighted scoring + must-pass, reliability, reply-rate learning, rate proposals, validity alerts, monthly KPIs, saved prompts, goal guard.
  * Works in the browser (global Procure) and in Node (module.exports). No dependencies.
  */
 (function (root) {
@@ -346,7 +346,6 @@
     terms_L: 'Please also include stock availability, delivery lead time and charges to {{delivery_short}}, payment terms and quote validity.',
     terms_O: 'Please quote FOB (nearest port) and, if possible, CIF Muara Port, Brunei. Please also include production lead time, packing, payment terms, quote validity, and {{certs}}.',
     close: 'Kindly reply by {{deadline}}.',
-    online: 'You may also enter your prices online (no login needed): {{quote_link}}',
     wa_follow: 'Good day, this is {{sender}}, Quantity Surveyor of ARZA SDN BHD (Brunei). We have emailed our {{rfq_no}} to {{supplier_email}} for {{short_desc}}. Kindly check and send your {{ask_short}} by {{deadline}}. Thank you.',
     wa_full: 'Good day, this is {{sender}}, Quantity Surveyor of ARZA SDN BHD (Brunei). Request for quotation {{rfq_no}}:\n{{items_wa}}\n{{qty_wa}} - please send your {{ask_wa}} by {{deadline}}. Thank you.',
     reminder1: 'Good day, this is {{sender}} of ARZA SDN BHD (Brunei). Kindly reminding you of our {{rfq_no}} for {{short_desc}} sent on {{sent_date}}. May we have your quotation by {{deadline}}? Thank you.',
@@ -366,14 +365,13 @@
   function buildEmail(rfq, sup) {
     var a = audienceOf(sup.zone), v = vars(rfq, sup);
     var body = [fill(T['open_' + a], v), itemsText(rfq.items, false), fill(rfq.qtyMode === 'moq' ? T.qty_moq : T.qty_firm, v),
-      fill(T['terms_' + a], v), fill(T.close, v) + (sup.quote_link ? '\n' + fill(T.online, v) : '')].join('\n\n') + '\n';
+      fill(T['terms_' + a], v), fill(T.close, v)].join('\n\n') + '\n';
     var subject = fill(T.subject, v), link = sup.email ? composeLink(sup.email, subject, body) : '';
     return { subject: subject, body: body, link: link, tooLong: link.length > LINK_MAX };
   }
   function buildWhatsApp(kind, rfq, sup, extra) {
     var v = vars(rfq, sup); for (var k in (extra || {})) v[k] = extra[k];
     var text = fill(T[kind], v);
-    if (sup.quote_link && ['wa_follow', 'wa_full', 'reminder1', 'reminder2'].indexOf(kind) >= 0) text += ' Quote online (no login): ' + sup.quote_link;
     return { text: text, link: sup.whatsapp ? waLink(sup.whatsapp, text) : '' };
   }
   function vars(rfq, sup) {
@@ -382,7 +380,7 @@
       rfq_no: rfq.rfq_no, title: rfq.title, short_desc: rfq.short_desc, greeting: sup.greeting || 'Sir/Madam',
       delivery_place: rfq.delivery_place || 'Bandar Seri Begawan, Brunei', delivery_short: rfq.delivery_short || 'Brunei',
       currency: currencyText(sup.zone), certs: rfq.certs || 'mill certificate / material test report',
-      deadline: longDate(rfq.deadline), sender: rfq.sender || 'Gemar', supplier_email: sup.email || '', quote_link: sup.quote_link || '',
+      deadline: longDate(rfq.deadline), sender: rfq.sender || 'Gemar', supplier_email: sup.email || '',
       items_wa: itemsText(rfq.items, true),
       qty_wa: moq ? 'Quantities being finalised' : 'Quantities as above',
       ask_wa: moq ? 'MOQ per item and unit price at MOQ, lead time, delivery to Brunei, payment terms and validity' : 'unit prices, lead time, delivery to Brunei, payment terms and validity',
@@ -720,14 +718,10 @@
   function buildEmailFit(rfq, sup) {
     var e = buildEmail(rfq, sup);
     if (!e.tooLong) return e;
-    if (sup.quote_link) {   // v3.2.0: the full RFQ text matters more than the link (the WhatsApp follow-up still carries it)
-      var plain = {}; for (var k in sup) plain[k] = sup[k]; plain.quote_link = '';
-      var e2 = buildEmail(rfq, plain); if (!e2.tooLong) { e2.linkDropped = true; return e2; }
-    }
     var a = audienceOf(sup.zone), v = vars(rfq, sup);
     var body = [fill(T['open_' + a], v).replace(/ for the following(, delivered to [^:]*)?:$/, ' for the items in the attached RFQ ' + rfq.rfq_no + ' (' + rfq.items.length + ' items)$1.'),
       'Please quote unit prices ' + v.currency + ' for every item, and include ' + (a === 'O' ? 'FOB / CIF Muara, production lead time, packing, payment terms and quote validity.' : 'stock availability, delivery lead time and charges, payment terms and quote validity.'),
-      fill(T.close, v) + (sup.quote_link ? '\n' + fill(T.online, v) : '')].join('\n\n') + '\n';
+      fill(T.close, v)].join('\n\n') + '\n';
     var link = sup.email ? composeLink(sup.email, e.subject, body) : '';
     return { subject: e.subject, body: body, link: link, tooLong: link.length > LINK_MAX, attach: true };
   }
@@ -902,7 +896,7 @@
   }
   function money(v, d) { if (v == null || isNaN(v)) return '—'; d = d == null ? 2 : d; var s = (+v).toFixed(d).split('.'); s[0] = s[0].replace(/\B(?=(\d{3})+(?!\d))/g, ','); return s.join('.'); }
 
-  /* ---------- v3.2.0: evaluation, quote link, rate proposals, KPIs, discovery prompts, goal guard, mailbox (standards §8-9) ---------- */
+  /* ---------- v3.2.0: evaluation, rate proposals, KPIs, discovery prompts, goal guard (standards §8-9) ---------- */
   var SCORING_DEFAULT = { price: 60, lead: 20, payment: 10, reliability: 10, must_complete: true, must_spec: true, must_valid: true, must_in_time: false };
   var MUST = [['complete', 'all lines priced'], ['spec', 'to spec'], ['valid', 'quote still valid'], ['in_time', 'arrives in time']];
   // global settings + the RFQ's own must-pass ticks (rfqs.must_pass) -> one scoring set
@@ -992,7 +986,6 @@
     if (!best) return { target: contactTarget(0, 0), basis: '' };
     return { target: contactTarget(best.rate, best.contacted), basis: best.cat + ' ' + Math.round(best.rate * 100) + '% valid quotes over ' + best.contacted + ' contacts', cat: best.cat, rate: best.rate };
   }
-  function quoteLink(base, token) { return token ? String(base || '') + (String(base || '').indexOf('?') >= 0 ? '&' : '?') + 't=' + token : ''; }
   // awarded quote -> masterlist rate proposals (landed B$ per unit; freight, duty and local costs shared by line value)
   function proposalsFrom(row, items, resIdx) {
     if (!row || !row.L || row.L.total_bnd == null) return [];
@@ -1068,9 +1061,6 @@
     var g = goalGuard({ zonesUsed: zones, validQuotes: v, reminder2Done: true });
     return { short: reasons.length > 0, valid: v, need: 3 - v, waiting: waiting, reasons: reasons, nextZones: g.zones };
   }
-  // mailbox job: RFQ number in a subject / text, and delivery-failure messages
-  function rfqRef(text) { var m = /RFQ-\d{4}-\d{3,}(?:-R\d+)?/i.exec(String(text || '')); return m ? m[0].toUpperCase() : ''; }
-  function isBounce(from, subject) { return /mailer-daemon|postmaster|mail delivery (sub)?system/i.test(String(from || '')) || /undeliver|delivery (status notification|has failed|failure)|returned mail|failure notice|not delivered/i.test(String(subject || '')); }
 
   var api = {
     rfqNo: rfqNo, mrNo: mrNo, parseDocNo: parseDocNo, nextDocNo: nextDocNo, supplierId: supplierId, parseSupplierId: parseSupplierId,
@@ -1093,8 +1083,8 @@
     CHASE_OPEN: CHASE_OPEN, chaseDue: chaseDue, discoveryPrompt: discoveryPrompt, rfqFromTextSheet: rfqFromTextSheet, rfqKpis: rfqKpis, matchSupplier: matchSupplier,
     parseTable: parseTable, CURRENCIES: CURRENCIES, fxRate: fxRate, landed: landed, compareQuotes: compareQuotes, resIndex: resIndex, budgetCheck: budgetCheck, money: money, num: num,
     SCORING_DEFAULT: SCORING_DEFAULT, MUST: MUST, scoringOf: scoringOf, paymentDays: paymentDays, paymentScore: paymentScore, reliability: reliability, scoreQuotes: scoreQuotes,
-    categoryRates: categoryRates, targetFor: targetFor, quoteLink: quoteLink, proposalsFrom: proposalsFrom, normUnit: normUnit, validityAlerts: validityAlerts, addDays: addDays,
-    monthKpis: monthKpis, daysBetween: daysBetween, promptFrom: promptFrom, shortOfQuotes: shortOfQuotes, rfqRef: rfqRef, isBounce: isBounce
+    categoryRates: categoryRates, targetFor: targetFor, proposalsFrom: proposalsFrom, normUnit: normUnit, validityAlerts: validityAlerts, addDays: addDays,
+    monthKpis: monthKpis, daysBetween: daysBetween, promptFrom: promptFrom, shortOfQuotes: shortOfQuotes
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Procure = api;
