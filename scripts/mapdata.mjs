@@ -37,6 +37,7 @@ for (const f of feature(T, T.objects.countries).features) {
     for (const ring of poly) {
       let turn = 0, prev = ring[0][0];                                                                // a ring across the date line stays in one piece
       ring.forEach(p => { const lon = p[0]; if (lon - prev > 180) turn -= 360; else if (prev - lon > 180) turn += 360; prev = lon; p[0] = lon + turn; });
+      const mid = ring.reduce((t, p) => t + p[0], 0) / ring.length; if (Math.abs(mid) > 180) ring.forEach(p => { p[0] -= Math.sign(mid) * 360; });
       const pts = ring.map(p => M.project(p[0], p[1]).map(Math.round)); let d = 'M' + pts[0].join(' '), last = pts[0], n = 0, seg = '';
       for (const p of pts.slice(1, -1)) { const dx = p[0] - last[0], dy = p[1] - last[1]; if (!dx && !dy) continue; seg += (n && dx >= 0 ? ' ' : '') + dx + (dy >= 0 ? ' ' : '') + dy; last = p; n++; }
       if (n >= 2) zones[z].push(d + 'l' + seg + 'z');

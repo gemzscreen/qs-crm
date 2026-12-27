@@ -57,6 +57,7 @@ const zoneAt = p => [1, 2, 3, 4, 5].filter(z => inside(p, land[z]));
 const near = (p, z, d) => zoneAt(p).includes(z) || Array.from({ length: 16 }, (_, i) => [p[0] + d * Math.cos(i * Math.PI / 8), p[1] + d * Math.sin(i * Math.PI / 8)]).some(q => zoneAt(q).includes(z));
 eq(zoneAt(M.project(114.65, 4.6)), [1], 'Brunei is zone 1'); eq(zoneAt(M.project(115.07, 4.6)), [1], 'Temburong is zone 1'); eq(zoneAt(M.project(113.5, 3)), [2], 'Sarawak is zone 2');
 eq(zoneAt(M.project(102.5, 4)), [3], 'peninsula is zone 3'); eq(zoneAt(M.project(103.8, 1.36)), [3], 'Singapore is zone 3'); eq(zoneAt(M.project(113, 25)), [4], 'China is zone 4'); eq(zoneAt(M.project(107.5, 16)), [4], 'Vietnam is zone 4'); eq(zoneAt(M.project(114, 0)), [5], 'Kalimantan is zone 5');
+for (const [n, lo, la] of [['Russia', 60, 60], ['Russia far east', 150, 62], ['Germany', 10, 51], ['USA', -100, 40], ['Australia', 134, -25], ['India', 78, 22], ['Japan', 138, 36.3], ['Turkey', 33, 39]]) eq(zoneAt(M.project(lo, la)), [5], n + ' is on the map, zone 5');
 for (const [k, v] of Object.entries(M.SEA)) eq(zoneAt(M.project(v[0], v[1])), [], 'sea marker ' + k);
 let off = [];
 for (const cc of ['BN', 'MY', 'CN', 'VN']) for (const t of D.towns[cc].split(';')) { const [n, la, lo] = t.split('|'), z = cc === 'BN' ? 1 : cc === 'MY' ? (+lo > 108 ? 2 : 3) : 4; if (!near(M.project(+lo, +la), z, cc === 'BN' ? 40 : 250)) off.push(cc + ' ' + n); }
