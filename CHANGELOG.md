@@ -2,6 +2,17 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.36.0 — 2026-12-27
+
+- RFQ › Add suppliers lists only suppliers of the material on the RFQ. First those that quoted it before, in ASOR or on an earlier RFQ, with the item and the date. Then those whose card says they sell it. A pile RFQ no longer shows fire alarm or cleaning firms.
+- Each supplier shows why it is listed and, when the RFQ has several items, for which lines. A line that nobody sells is named at the top.
+- Only suppliers of the material are ticked. Tick all categories to see everyone else; they stay unticked. When nobody matches, the list stays empty and points to Find more suppliers. The zones by urgency work as before.
+- The same rule applies to Add next-best suppliers.
+- Send list: email, WhatsApp and phone now come from the supplier card as it is today, preferred contact first. Correct the card and every open RFQ uses the new address. The status stays, and the history shows which address each email and WhatsApp was opened for.
+- WhatsApp buttons open WhatsApp Web directly on a computer. On a phone they open the WhatsApp app as before.
+- The WhatsApp message always lists the items with quantity and unit. It says the RFQ was emailed only when it was. A very long list is shortened to fit, and the message says where the full list is.
+- Database: run by the Database workflow after merging (crm_supquoted and crm_supcontact new, crm_recj, crm_rfqclick and crm_supwrite changed, one column added). No Code.gs change.
+
 ## v5.35.0 — 2026-12-26
 
 - RFQ page › Load price sheet: one Excel or CSV (the price-capture sheet, or a supplier’s own list) fills the quotes of the RFQ and ASOR in one go. Several suppliers can be in one file.

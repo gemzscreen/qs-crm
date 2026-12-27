@@ -331,7 +331,14 @@
       '&_subject=' + encodeURIComponent(subject) + '&_body=' + encodeURIComponent(body);
   }
   function mailtoLink(to, subject, body) { return 'mailto:' + encodeURIComponent(to).replace(/%40/g, '@') + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body); }
-  function waLink(e164, text) { return 'https://wa.me/' + digits(e164) + (text ? '?text=' + encodeURIComponent(text) : ''); }
+  // v5.36.0: a computer opens WhatsApp Web straight away; a phone or tablet keeps the wa.me link, which opens its app (WhatsApp Web does not run there)
+  function onPhone(nav) { nav = nav || (typeof navigator !== 'undefined' ? navigator : null); if (!nav || !nav.userAgent) return true;
+    return /Android|iPhone|iPad|iPod|Mobile/i.test(nav.userAgent) || (/Macintosh/.test(nav.userAgent) && nav.maxTouchPoints > 1); }
+  var WA_MAX = 3500; // keeps a WhatsApp link well inside what browsers and servers take
+  function waLink(e164, text, nav) {
+    if (typeof document === 'undefined' && !nav || onPhone(nav)) return 'https://wa.me/' + digits(e164) + (text ? '?text=' + encodeURIComponent(text) : '');
+    return 'https://web.whatsapp.com/send?phone=' + digits(e164) + (text ? '&text=' + encodeURIComponent(text) : '');
+  }
 
   /* ---------- templates ---------- */
   // Audience: L = zones 1-3 (local / regional, delivered BSB), O = zones 4-5 (overseas, USD, FOB + CIF Muara)
@@ -346,17 +353,19 @@
     terms_L: 'Please also include stock availability, delivery lead time and charges to {{delivery_short}}, payment terms and quote validity.',
     terms_O: 'Please quote FOB (nearest port) and, if possible, CIF Muara Port, Brunei. Please also include production lead time, packing, payment terms, quote validity, and {{certs}}.',
     close: 'Kindly reply by {{deadline}}.',
-    wa_follow: 'Good day, this is {{sender}}, Quantity Surveyor of ARZA SDN BHD (Brunei). We have emailed our {{rfq_no}} to {{supplier_email}} for {{short_desc}}. Kindly check and send your {{ask_short}} by {{deadline}}. Thank you.',
+    wa_follow: 'Good day, this is {{sender}}, Quantity Surveyor of ARZA SDN BHD (Brunei). We have emailed our {{rfq_no}} to {{supplier_email}} for:\n{{items_wa}}\n{{qty_wa}} - please send your {{ask_wa}} by {{deadline}}. Thank you.',
     wa_full: 'Good day, this is {{sender}}, Quantity Surveyor of ARZA SDN BHD (Brunei). Request for quotation {{rfq_no}}:\n{{items_wa}}\n{{qty_wa}} - please send your {{ask_wa}} by {{deadline}}. Thank you.',
     reminder1: 'Good day, this is {{sender}} of ARZA SDN BHD (Brunei). Kindly reminding you of our {{rfq_no}} for {{short_desc}} sent on {{sent_date}}. May we have your quotation by {{deadline}}? Thank you.',
     reminder2: 'Good day, this is {{sender}} of ARZA SDN BHD (Brunei). Final reminder for our {{rfq_no}} ({{short_desc}}). We will close the comparison on {{close_date}}. If you cannot quote, a short "regret" reply is appreciated. Thank you.',
     renew: 'Good day, this is {{sender}} of ARZA SDN BHD (Brunei). We refer to {{quote_txt}} for our {{rfq_no}} ({{short_desc}}). Kindly confirm that your prices still stand and extend the quote validity to {{new_date}}. If any price has changed, please send your revised quotation. Thank you.'
   };
   function fill(t, v) { return t.replace(/\{\{(\w+)\}\}/g, function (m, k) { return v[k] != null && v[k] !== '' ? String(v[k]) : m; }); }
+  // the item on WhatsApp: its own short text if it has one, else the full description with the spec
+  function waItem(it) { return it.short && String(it.desc || '').indexOf(it.short) !== 0 ? it.short : it.desc; }
   function itemsText(items, wa) {
     return items.map(function (it, i) {
       var q = it.qty ? ' - ' + it.qty + ' ' + (it.unit || '') : '';
-      return wa ? (i + 1) + ') ' + (it.short || it.desc) + q.trim().replace(/^-/, ' -') : (i + 1) + '. ' + it.desc + q;
+      return wa ? (i + 1) + ') ' + waItem(it) + q.trim().replace(/^-/, ' -') : (i + 1) + '. ' + it.desc + q;
     }).join('\n');
   }
   // rfq: {rfq_no, title, short_desc, items:[{desc, short, qty, unit}], qtyMode 'firm'|'moq', deadline (date),
@@ -372,6 +381,16 @@
     var v = vars(rfq, sup); for (var k in (extra || {})) v[k] = extra[k];
     var text = fill(T[kind], v);
     return { text: text, link: sup.whatsapp ? waLink(sup.whatsapp, text) : '' };
+  }
+  // v5.36.0: the RFQ on WhatsApp, always with its items. sup.emailed: the address it was emailed to ('' = not emailed, so the message does not say it was).
+  // A list too long for a link: item texts are shortened, then the last items are left out and counted (attach: send the RFQ PDF with it)
+  function buildWhatsAppRfq(rfq, sup) {
+    var kind = sup.emailed ? 'wa_follow' : 'wa_full', s2 = { zone: sup.zone, whatsapp: sup.whatsapp, greeting: sup.greeting, email: sup.emailed || sup.email }, L = rfq.items || [], n = L.length, w;
+    var make = function (cut) { var it = L.map(function (x) { var t = waItem(x); return { desc: cut && t.length > cut ? t.slice(0, cut - 3).trim() + '...' : t, qty: x.qty, unit: x.unit }; });
+      return buildWhatsApp(kind, rfq, s2, { items_wa: itemsText(it.slice(0, n), true) + (n < L.length ? '\n... and ' + (L.length - n) + ' more item' + (L.length - n > 1 ? 's' : '') + ', full list in the ' + (sup.emailed ? 'email' : 'RFQ PDF') : '') }); };
+    w = make(0); if (w.link.length > WA_MAX) w = make(70);
+    while (w.link.length > WA_MAX && n > 1) { n--; w = make(70); }
+    w.attach = n < L.length && !sup.emailed; return w;
   }
   function vars(rfq, sup) {
     var moq = rfq.qtyMode === 'moq';
@@ -1037,6 +1056,77 @@
     pairs.sort(function (a, b) { return b.v - a.v; }).forEach(function (p) { if (taken[p.k]) return; taken[p.k] = 1; out[p.i] = { line: p.line, score: Math.round(p.v * 100) / 100 }; });
     return out;
   }
+  /* ---------- v5.36.0: which suppliers sell the material of an RFQ line ---------- */
+  // one spelling for the names that suppliers and lists write in different ways
+  var MAT_SAME = [[/air[\s-]?con(d(itioning|itioner|itioners)?)?\b|\ba\/c\b/g, 'aircon'], [/\bac (?=(unit|pipe|insulation|split|cassette))|\b(split|cassette) ac\b/g, 'aircon '], [/plaster ?board|drywall board/g, 'gypsum board'], [/hose[\s-]?reels?/g, 'hosereel'],
+    [/\bindicator (light|lamp)s?\b/g, 'indicatorlamp'], [/(flood|down|spot|tube|street|high ?bay) ?lights?\b|\bled (tube|stick|panel|strip|bulb|lamp)s?\b|\b(bulb|lamp|lighting|luminaire|fluorescent)s?\b/g, 'light'],
+    [/\bwall plugs?\b/g, 'wallplug'], [/\bfan motors?\b/g, 'fanmotor'], [/\bre-?bars?\b|\b(high tensile|deformed|steel) bars?\b/g, 'rebar'], [/\bcement guard\b/g, 'cementguard'], [/\bmild steel\b/g, 'ms'],
+    [/\b(stainless steel|s\/s|s\/steel|ss ?(304|316)l?)\b/g, 'ss'], [/\bu-?pvc\b/g, 'pvc'], [/\bready[\s-]?mix(ed)?\b/g, 'readymix'], [/\bmain[\s-]?hole/g, 'manhole'], [/\bcover (plate|slab)s?\b/g, 'cover'],
+    [/\bdoor ?(frame|closer|stopper|handle|lock)s?\b/g, 'door $1'], [/\b(aac|autoclaved aerated concrete|light ?weight) (blocks?)/g, 'aac block'], [/\bcement[\s-]?sand\b/g, 'mortar'], [/\bwater ?proof(ing)?\b/g, 'waterproof'],
+    [/\bpower supply\b/g, 'powersupply'], [/\bchain[\s-]?link\b/g, 'chainlink'], [/\bchain ?saws?\b/g, 'chainsaw'], [/\bscrew ?drivers?\b/g, 'screwdriver'], [/\bfan capacitors?\b/g, 'capacitor'], [/\bcable (marker|gland|lug|tie)s?\b/g, 'cable$1']];
+  // words that name no material: they never link a supplier to a line
+  var MAT_SKIP = {}, MAT_OF = {}, MAT_WEAK = {};
+  ('only thk id od non zone conventional avg rated share pair accessories only supply supplies install installation deliver delivery fix lay provide labour work job item unit no nos pcs pc set lot length size type grade class colour color white black grey blue brown red green yellow orange thick thickness nominal ' +
+   'the a an and or of to in on at by per each all any as be is it from into with without c/w equal approved similar complete incl including include excl new old other homogeneous general material part accessory product equipment system ' +
+   'test testing commission commissioning inspect inspection service troubleshoot check maintain maintained maintenance repair replace replacement refill recharge program clean load report record certificate drive driving driven pitch cut off head level expose full butt weld ' +
+   'mobilisation demobilisation mobilization demobilization mob demob crew point high low pressure heavy duty light-duty single double core phase way gang left right hand top bottom front back inner outer medium large small big long short standard ' +
+   'main base site approx about max min minimum maximum heavy portable automatic manual digital brand model series code ref qty quantity day hour month week year sdn bhd enterprise trading company brunei local china malaysia singapore ' +
+   'mm cm m2 m3 kg lit litre ltr ft inch in btu hp kw watt volt amp').split(' ').forEach(function (w) { MAT_SKIP[matStem(w)] = 1; });
+  // what a thing is made of or used for (two of them alone say nothing) ...
+  ('steel ms ss gi galvanised aluminium copper brass pvc plastic rubber timber wood wooden concrete precast rc reinforced fibre glass-fibre polyester water fire smoke heat electrical electric electronic led outdoor indoor floor wall ceiling roof house split clear solid flat round square flexible rigid hollow drilling self').split(' ').forEach(function (w) { MAT_OF[matStem(w)] = 1; });
+  // ... and general nouns: they count only together with another word of the line
+  ('link gate leaf pipe board panel sheet plate bar rod tube fitting joint frame cover box block tape wire clamp module motor coil tank drum bag roll bracket support controller control meter sensor remote unit kit tool gas oil seal head hose set strip ring cap guard screen stand rack').split(' ').forEach(function (w) { MAT_WEAK[matStem(w)] = 1; });
+  // pile, piles and piling -> pil; batteries -> battery; switches -> switch
+  function matStem(w) {
+    if (w.length > 4) w = w.replace(/ies$/, 'y');
+    if (w.length > 3 && !/(ss|us|is)$/.test(w)) w = w.replace(/(sh|ch|x|ss|z)es$/, '$1').replace(/s$/, '');
+    if (w.length > 5) w = w.replace(/(ing|ed)$/, '');
+    if (w.length > 3) w = w.replace(/([^aeiou])\1$/, '$1').replace(/e$/, '');
+    return w;
+  }
+  // the words of one item that say what it is; what comes after "for" or "with" is where it goes, not what is bought
+  function matWords(text) {
+    var s = ' ' + String(text || '').toLowerCase().replace(/[“”"'’]/g, ' ') + ' ';
+    MAT_SAME.forEach(function (r) { s = s.replace(r[0], ' ' + r[1] + ' '); });
+    var pick = function (t) { return t.split(/[^a-z0-9\/-]+/).join(' ').split(/[\s\/]+|-(?=[a-z])/).filter(function (w) { return /^[a-z][a-z-]*$/.test(w) && w.length > 1; }).map(matStem).filter(function (w, i, a) { return w.length > 1 && !MAT_SKIP[w] && a.indexOf(w) === i; }); };
+    var a = pick(s.split(/\s(?:for|with|c\/w|w\/|to suit|including|incl)\s/)[0]); return a.length ? a : pick(s);
+  }
+  // do two items name the same material? the shared words, or null. A word such as "pile" or "gypsum" is enough; "board" or "pipe" needs a second one ("copper pipe")
+  function matShared(A, B) {
+    var both = A.filter(function (w) { return B.indexOf(w) >= 0; }), key = function (w) { return !MAT_OF[w] && !MAT_WEAK[w]; };
+    if (both.some(key)) return both;
+    if (both.length > 1 && both.some(function (w) { return MAT_WEAK[w]; })) return both;
+    // "concrete" or "pipe" with nothing else said, on one side: the same word on the other side will do
+    return both.length && (A.length === 1 || (B.length === 1 && !A.some(key))) ? both : null;
+  }
+  // the ASOR suppliers behind a register entry: by the number in its notes, else by name and country
+  function asorOf(s, asor) { return (asor || []).filter(function (a) { return asorKnown(a, [s]); }); }
+  /* suppliers that quoted or sell the material of at least one line
+     items: RFQ lines [{line, description, res_code}]; suppliers: register; Q: crm_supquoted {asor: [{id, name, country, items: [{t, n, c, d}]}], rfq: {SUP-0001: [{t, c, d, r}]}} (t item, n ASOR name, c code, d date, r RFQ number)
+     opts {codes: {CODE: {name}}, title}. Returns {rows: {supplier_id: {tier 1 same ASOR code / 2 quoted it / 3 specialty, lines, why}}, words, uncovered: [lines without a supplier]} */
+  function relevantSuppliers(items, suppliers, Q, opts) {
+    opts = opts || {}; Q = Q || {}; var rows = {}, covered = {}, up = function (c) { return String(c || '').trim().toUpperCase(); };
+    var L = (items || []).map(function (it) { var c = up(it.res_code), r = (opts.codes || {})[c]; return { line: it.line, code: c, w: [it.description, r && r.name].filter(Boolean).map(matWords).filter(function (w) { return w.length; }) }; });
+    // a line that names nothing ("20 pcs, as before"): the RFQ title says what it is
+    var tw = matWords(opts.title); L.forEach(function (l) { if (!l.w.length && !l.code && tw.length) l.w = [tw]; });
+    (suppliers || []).forEach(function (s) {
+      var got = []; asorOf(s, Q.asor).forEach(function (a) { (a.items || []).forEach(function (x) { got.push(x); }); }); got = got.concat((Q.rfq || {})[s.supplier_id] || []);
+      got.forEach(function (x) { x._w = x._w || [x.t, x.n].filter(Boolean).map(matWords); });
+      var sp = [s.specialty].concat((s.categories || []).map(function (c) { return c.specialty; })).filter(function (t, i, a) { return t && a.indexOf(t) === i; }).join('; ').split(/\s*[;,()]\s*/).filter(Boolean).map(function (t) { return { t: t, w: matWords(t) }; });
+      var hit = null, lines = [];
+      L.forEach(function (l) {
+        var best = null, take = function (h) { if (!best || h.tier < best.tier || (h.tier === best.tier && (h.n > best.n || (h.n === best.n && String(h.date || '') > String(best.date || ''))))) best = h; };
+        var score = function (ws) { var n = 0; l.w.forEach(function (a) { ws.forEach(function (b) { var m = matShared(a, b); if (m) n = Math.max(n, m.length); }); }); return n; };
+        got.forEach(function (x) { var same = l.code && up(x.c) === l.code, n = same ? 99 : score(x._w); if (n) take({ tier: same ? 1 : 2, n: n, text: x.t, date: x.d, rfq: x.r || '' }); });
+        if (!best) sp.forEach(function (x) { var n = score([x.w]); if (n) take({ tier: 3, n: n, text: x.t }); });
+        if (!best) return;
+        lines.push(l.line); covered[l.line] = 1; if (!hit || best.tier < hit.tier || (best.tier === hit.tier && best.n > hit.n)) hit = best;
+      });
+      if (hit) rows[s.supplier_id] = { tier: hit.tier, lines: lines, why: { text: hit.text, date: hit.date || '', rfq: hit.rfq || '' } };
+    });
+    return { rows: rows, named: L.some(function (l) { return l.code || l.w.length; }), uncovered: L.map(function (l) { return l.line; }).filter(function (n) { return !covered[n]; }) };
+  }
+
   // the supplier of the sheet in our register, by name only: '' = not found
   function sheetSupplier(name, list) { var n = function (s) { return String(s || '').toLowerCase().replace(/\b(sdn|bhd|pte|ltd|co|company|limited|enterprise|trading)\b/g, '').replace(/[^a-z0-9]/g, ''); }, k = n(name);
     if (!k) return ''; var m = (list || []).filter(function (s) { return n(s.name) === k || String(s.aliases || '').split(/[,;]/).some(function (a) { return n(a) === k; }); }); return m.length === 1 ? m[0].supplier_id : ''; }
@@ -1121,7 +1211,7 @@
     findDuplicates: findDuplicates, offlineChecks: offlineChecks, checkDns: checkDns,
     isWorkday: isWorkday, addWorkdays: addWorkdays, timetable: timetable, iso: iso, longDate: longDate,
     ROUNDCUBE: ROUNDCUBE, LINK_MAX: LINK_MAX, composeLink: composeLink, mailtoLink: mailtoLink, waLink: waLink,
-    TEMPLATES: T, fill: fill, audienceOf: audienceOf, currencyText: currencyText, buildEmail: buildEmail, buildWhatsApp: buildWhatsApp,
+    TEMPLATES: T, fill: fill, audienceOf: audienceOf, currencyText: currencyText, buildEmail: buildEmail, buildWhatsApp: buildWhatsApp, buildWhatsAppRfq: buildWhatsAppRfq, WA_MAX: WA_MAX,
     RECIPIENT_STATUS: RECIPIENT_STATUS, RESPONDED: RESPONDED, VERIFICATION: VERIFICATION, kpis: kpis, contactTarget: contactTarget,
     CATEGORIES: CATEGORIES, categoryName: categoryName, categoryCode: categoryCode, categoryCodes: categoryCodes, itemCategory: itemCategory, itemCategories: itemCategories, asorRow: asorRow, asorKnown: asorKnown, countryName: countryName,
     FOUND_BY: FOUND_BY, foundBy: foundBy, SUPPLIER_TYPES: SUPPLIER_TYPES, supplierType: supplierType,
@@ -1133,7 +1223,7 @@
     parseTable: parseTable, CURRENCIES: CURRENCIES, fxRate: fxRate, landed: landed, compareQuotes: compareQuotes, resIndex: resIndex, budgetCheck: budgetCheck, money: money, num: num,
     SCORING_DEFAULT: SCORING_DEFAULT, MUST: MUST, scoringOf: scoringOf, paymentDays: paymentDays, paymentScore: paymentScore, reliability: reliability, scoreQuotes: scoreQuotes,
     categoryRates: categoryRates, targetFor: targetFor, proposalsFrom: proposalsFrom, normUnit: normUnit, validityAlerts: validityAlerts, addDays: addDays,
-    monthKpis: monthKpis, daysBetween: daysBetween, promptFrom: promptFrom, shortOfQuotes: shortOfQuotes, needs3: needs3, renewList: renewList, buildRenew: buildRenew, codeIndex: codeIndex, lineLanded: lineLanded, matchSheet: matchSheet, sheetSupplier: sheetSupplier
+    monthKpis: monthKpis, daysBetween: daysBetween, promptFrom: promptFrom, shortOfQuotes: shortOfQuotes, needs3: needs3, renewList: renewList, buildRenew: buildRenew, codeIndex: codeIndex, lineLanded: lineLanded, matchSheet: matchSheet, sheetSupplier: sheetSupplier, relevantSuppliers: relevantSuppliers, matWords: matWords
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Procure = api;

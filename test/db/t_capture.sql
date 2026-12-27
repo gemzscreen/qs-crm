@@ -58,6 +58,8 @@ select pg_temp.ok((select jsonb_array_length(public.crm_prsups('{}'))) = (select
 select pg_temp.ok((select bool_and(jsonb_array_length(x -> 'items') = (select count(distinct coalesce(nullif(btrim(r.name), ''), btrim(q.item))) from pricing.quotes q left join pricing.resources r on r.code = q.code where q.supplier_id = x ->> 'id'))
   and sum(jsonb_array_length(x -> 'items')) > 0 from jsonb_array_elements(public.crm_prsups('{}')) x), 'each ASOR supplier comes with the items it quoted');
 select pg_temp.ok(public.crm_prsups('{}')::text !~ '"(price|amount)"', 'no prices go to the RFQ queue');
+select pg_temp.ok((select sum(jsonb_array_length(x -> 'items')) = (select count(distinct (q.supplier_id, btrim(q.item), coalesce(r.name, ''), q.code)) from pricing.quotes q join pricing.suppliers s on s.id = q.supplier_id left join pricing.resources r on r.code = q.code where coalesce(btrim(q.item), '') || coalesce(r.name, '') <> '')
+  from jsonb_array_elements(public.crm_supquoted() -> 'asor') x) and public.crm_supquoted()::text !~ '"(price|amount)"', 'v5.36.0: the items each ASOR supplier quoted, for Add suppliers, without prices');
 select pg_temp.as_user(3);
 select pg_temp.err('select public.crm_prcapture((select j from cap))', 'cannot change', 'Management cannot capture');
 select pg_temp.err('select public.crm_prlink(''{"links":[{"id":"C-00001","code":""}]}''::jsonb)', 'cannot change', 'Management cannot match quotes');
