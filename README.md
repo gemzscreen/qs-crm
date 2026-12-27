@@ -72,6 +72,7 @@ Everyone can change their password by clicking their name (top right). Forgot pa
 | `supabase/schema.sql` | tables, row-level security, roles, all business rules (crm_* functions) |
 | `Code.gs` | Apps Script: Google Drive file service (+ add users) |
 | `src/*.js` | modules embedded in index.html: itemid, bq-read, tender-info, bqty-read (as-built), revision, procure-std (Procurement standards: IDs, zones, phones, de-dup, templates) |
+| `src/supmap.js`, `src/supmap-data.js` | supplier map (v5.37.0), loaded only when Map is pressed. The data file is built by `scripts/mapdata.mjs`: outlines Natural Earth (public domain), towns GeoNames (CC BY 4.0), some Brunei villages from Wikipedia coordinates. A missing Brunei village is added to the list in that script |
 | `test/` | `node test/t_procure.js` (Procurement helpers; the parts using Gemz's workbooks need local fixtures from `test/make_fixture.py`, never committed) · `bash test/db/run.sh` (schema.sql twice on a local PostgreSQL + crm_* procurement tests; also run by the Check workflow) |
 | `Breakdown_QTY_Template.xlsx` | standard site measurement template |
 
