@@ -2,6 +2,16 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.37.0 — 2026-12-27
+
+- Suppliers page › Map: the suppliers on a map colored by sourcing zone, with the same colors as the zone chips (1 Brunei green, 2 Borneo blue, 3 MY/SG purple, 4 China / Vietnam orange, 5 Other countries grey). Press List to go back to the table.
+- Each place shows how many suppliers it has. Press it to see their names, categories and contacts, with the Email, WhatsApp and Call buttons. Places close together share one marker and open up when pressed.
+- The search, category, country, verification and status filters work on the map too. The zone buttons above it filter by zone and zoom to it.
+- A supplier is placed by the town on its card, then by its address, never by a guess: a P.O. box, a delivery port or a road name does not count. The rest are under “town not set” for their country, with the reason and an Add the town button.
+- Dashed markers are places where every supplier is still Unverified.
+- The map is part of the app: no outside map service, and no supplier details leave QS CRM. Outlines: Natural Earth. Towns: GeoNames (CC BY 4.0).
+- No database change. No Code.gs change.
+
 ## v5.36.0 — 2026-12-27
 
 - RFQ › Add suppliers lists only suppliers of the material on the RFQ. First those that quoted it before, in ASOR or on an earlier RFQ, with the item and the date. Then those whose card says they sell it. A pile RFQ no longer shows fire alarm or cleaning firms.
