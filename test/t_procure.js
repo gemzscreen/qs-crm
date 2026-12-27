@@ -316,7 +316,6 @@ if (have('rfq002.json')) {
   eq(em.body.trim(), F.text['Email body - China'].trim(), 'China body');
   eq(decodeURIComponent(em.link), decodeURIComponent(F.links[0].email_link), 'compose link (decoded)');
   eq(em.tooLong, false, 'link length ok (' + em.link.length + ')');
-  eq(P.buildWhatsApp('wa_follow', rfq, vin).text, F.text['WhatsApp follow-up (after email)'].replace('<supplier email>', 'marketing@vinssco.com'), 'WA follow-up');
   eq(P.buildWhatsApp('wa_full', rfq, { zone: 2, whatsapp: '+60193163328' }).text, F.text['WhatsApp full RFQ (no email)'], 'WA full RFQ');
 
   // v3.1.2: the RFQ Text sheet rebuilds the RFQ; the send list rows find their suppliers
@@ -379,5 +378,40 @@ const long = P.asorRow(Object.assign({}, AS, { items: Array.from({ length: 200 }
 ok(long.length < 960 && /; and \d+ more$/.test(long), 'ASOR supplier: a long list is cut');
 eq([P.asorKnown(AS, []), P.asorKnown(AS, [{ name: 'X', country: 'BN', notes: 'ASOR CS-0901' }]), P.asorKnown(AS, [{ name: 'X', country: 'BN', notes: 'ASOR supplier CS-0901, 3 lines' }]), P.asorKnown(AS, [{ name: 'X', country: 'BN', notes: 'ASOR CS-09012' }]),
   P.asorKnown(AS, [{ name: 'Sample Hardware', country: 'BN' }]), P.asorKnown(AS, [{ name: 'Sample Hardware', country: 'MY' }])], [false, true, true, false, true, false], 'ASOR supplier already in RFQ');
+
+// v5.36.0: only suppliers of the material (made-up suppliers; the cases are real ones)
+const rel = (its, o, q) => { const r = P.relevantSuppliers(its.map((x, i) => Object.assign({ line: i + 1 }, typeof x === 'string' ? { description: x } : x)), RS, q || RQ, o); return Object.keys(r.rows).sort().map(k => k + ':' + r.rows[k].tier).join(' '); };
+const RS = [['S1', 'Piling'], ['S2', 'RC piles'], ['S3', 'Fire alarm and hosereel testing, service and programming; Smoke and heat detectors'], ['S4', 'Manhole cleaning and unblocking'], ['S5', 'PLC supply, installation, testing and commissioning'], ['S6', 'Pump motor rewinding, bearing replacement'],
+  ['S7', 'Gypsum board, drywall joint tape; Steel bar T10 and T12; MS flat bar; Copper pipe and fittings, SS pipe'], ['S8', 'Electronic board repair; Polyester matt boards 18 mm'], ['S9', 'Welding rods, cutting discs, load cells'], ['S10', 'Precast concrete drains; Power supply for fire alarm panels'], ['S11', '']]
+  .map(x => ({ supplier_id: x[0], name: x[0] === 'S11' ? 'Sample Hardware Sdn Bhd' : x[0], country: 'BN', specialty: x[1], notes: x[0] === 'S8' ? 'ASOR CS-0902' : '', categories: [{ code: 'SV', specialty: '' }] }));
+const RQ = { asor: [{ id: 'CS-0901', name: 'Sample Hardware', country: 'Brunei', items: [{ t: 'YOSHI 9MM 4X8', n: 'Gypsum board 9mm, 4x8 ft', c: 'M900', d: '2026-06-10' }, { t: 'Gypsum board 12mm', n: '', c: 'M901', d: '2026-09-10' }] },
+  { id: 'CS-0902', name: 'Other name', country: 'Brunei', items: [{ t: 'Smoke detector', n: '', c: '', d: '2026-01-01' }] }], rfq: { S4: [{ t: 'Precast RC pile 200 x 200', c: '', d: '2026-10-01', r: 'RFQ-2610-001' }] } };
+const PILE = ['Precast RC pile 250 x 250 mm, Grade 45, in 6 m lengths: supply, pitch and drive to set, with driving record per pile', 'Mobilisation and demobilisation of piling rig and crew', 'Full butt welded pile joint, 250 x 250 mm', 'Cut off pile head to level and expose bars, 250 x 250 mm', 'Maintained load test on 1 pile, with kentledge and report'];
+eq(rel(PILE, {}, {}), 'S1:3 S2:3', 'piles: only the piling firms, none of the testing, cleaning, PLC, pump or precast drain firms');
+PILE.forEach(x => eq(rel([x], {}, {}), 'S1:3 S2:3', 'pile line alone: ' + x.slice(0, 40)));
+eq(rel(PILE), 'S1:3 S2:3 S4:2', 'a firm that quoted piles on an earlier RFQ is in');
+eq(rel([{ description: 'Gypsum board 9 mm 4x8 ft', res_code: 'm900' }]), 'S11:1 S7:3', 'gypsum board by ASOR code first, then by specialty; "board" alone brings nobody');
+eq(rel(['Gypsum board 9 mm 4x8 ft']), 'S11:2 S7:3', 'gypsum board without a code');
+eq(P.relevantSuppliers([{ line: 1, description: 'x', res_code: 'M900' }], RS, RQ).rows.S11.why, { text: 'YOSHI 9MM 4X8', date: '2026-06-10', rfq: '' }, 'the item and date that was quoted');
+eq(rel(['Fire alarm panel, 4 zone']), 'S3:3', 'fire alarm: not the one that sells a power supply for it');
+eq(rel(['Smoke detector']), 'S3:3 S8:2', 'smoke detector: linked to ASOR by the number in the notes');
+eq([rel(['Copper pipe 15 mm']), rel(['SS304 1" pipes']), rel(['High tensile deformed bar T12']), rel(['Plasterboard 12 mm']), rel(['uPVC pipe 110 mm'])], ['S7:3', 'S7:3', 'S7:3', 'S11:2 S7:3', ''], 'pipe and bar need their material; other names of the same thing');
+const RM = P.relevantSuppliers([{ line: 1, description: 'RC pile' }, { line: 2, description: 'Smoke detector' }, { line: 3, description: 'Marble slab' }], RS, RQ);
+eq([RM.rows.S1.lines, RM.rows.S3.lines, RM.uncovered], [[1], [2], [3]], 'several items: each supplier with its lines, and the line nobody sells');
+eq([rel(['20 pcs'], { title: 'Gypsum board' }), rel(['20 pcs'], {}), P.relevantSuppliers([{ line: 1, description: '20 pcs' }], RS, RQ).named], ['S11:2 S7:3', '', false], 'an item that names nothing: by the title, else nobody');
+eq(['pile', 'piles', 'Piling'].map(x => P.matWords(x)[0]).filter((x, i, a) => a.indexOf(x) === i).length, 1, 'pile, piles and piling are one word');
+eq(P.matWords('Supply and install, testing 250 mm x 6 m Sdn Bhd works'), [], 'generic words name no material');
+
+// v5.36.0: WhatsApp Web on a computer, the app on a phone; the items are in the message
+const PC = { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/143' }, PH = { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) Mobile' }, PAD = { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15)', maxTouchPoints: 5 };
+eq([P.waLink('+673 811 1111', 'a b&c', PC), P.waLink('+6738111111', '', PC), P.waLink('+6738111111', 'a b', PH), P.waLink('+6738111111', '', PAD)],
+  ['https://web.whatsapp.com/send?phone=6738111111&text=a%20b%26c', 'https://web.whatsapp.com/send?phone=6738111111', 'https://wa.me/6738111111?text=a%20b', 'https://wa.me/6738111111'], 'WhatsApp link by device');
+const WR = P.rfqForTemplates({ rfq_no: 'RFQ-2612-001', title: 'Piles', deadline: '2026-12-31' }, [{ description: 'Precast RC pile 250 x 250 mm', spec_brand: 'Grade 45', qty: 252, unit: 'm' }, { description: 'Pile joint', qty: 28, unit: 'nos' }], 'T');
+const W0 = P.buildWhatsAppRfq(WR, { zone: 1, email: 'a@b.com', whatsapp: '+6738111111', emailed: '' }), W1 = P.buildWhatsAppRfq(WR, { zone: 1, email: 'new@b.com', whatsapp: '+6738111111', emailed: 'a@b.com' });
+[W0, W1].forEach(w => ok(w.text.indexOf('\n1) Precast RC pile 250 x 250 mm (Grade 45) - 252 m\n2) Pile joint - 28 nos\n') > 0 && !w.attach, 'WhatsApp message lists the items with quantity and unit'));
+ok(!/email/i.test(W0.text) && /We have emailed our RFQ-2612-001 to a@b\.com for:/.test(W1.text), 'says it was emailed only when it was, and to which address');
+const WL = P.rfqForTemplates({ rfq_no: 'RFQ-2612-002', title: 'Long', deadline: '2026-12-31' }, Array.from({ length: 80 }, (_, i) => ({ description: 'Stainless steel tube number ' + i + ' with a long description that goes on & on for the supplier to read', qty: 5, unit: 'nos' })), 'T');
+[['', /and \d+ more items, full list in the RFQ PDF/, true], ['a@b.com', /and \d+ more items, full list in the email/, false]].forEach(x => { const w = P.buildWhatsAppRfq(WL, { zone: 1, whatsapp: '+6738111111', emailed: x[0] }); ok(w.link.length <= P.WA_MAX && x[1].test(w.text) && w.attach === x[2] && /validity by Thursday, 31 December 2026/.test(w.text), 'a long list fits the link and says where the rest is'); });
+ok(P.buildWhatsAppRfq(P.rfqForTemplates({ rfq_no: 'R', deadline: '2026-12-31' }, WL.items.slice(0, 20).map(x => ({ description: x.desc, qty: 5, unit: 'nos' }))), { zone: 1, whatsapp: '+6738111111' }).text.indexOf('20) ') > 0, '20 long items are all listed');
 
 dnsP.then(() => { console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0); });

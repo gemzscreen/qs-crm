@@ -382,6 +382,34 @@ insert into public.tenders (arza_no, title, status, closing_date, our_sum) value
 select pg_temp.ok((public.crm_dashboard() #>> '{kpi,awaiting_result}')::int >= 1 and (public.crm_dashboard() #>> '{kpi,won_no_contract}')::int >= 1, 'bell counts: result overdue, won without contract sum');
 delete from public.tenders where arza_no in ('T980', 'T981');
 
+-- v5.36.0: the send list follows the supplier card; what was sent keeps its address
+select set_config('request.uid', '00000000-0000-0000-0000-000000000002', false);
+begin;
+select public.crm_saverfq('{"header":{"title":"Piles","rfq_date":"2026-12-27"},"items":[{"description":"RC pile"}]}') ->> 'rfq_no' as pno \gset
+select public.crm_setrecipients(jsonb_build_object('rfq_no', :'pno', 'add', '[{"supplier_id":"SUP-0002"}]'::jsonb)) as r \gset
+select pg_temp.ok((:'r'::jsonb #>> '{recipients,0,email}') = '' and (:'r'::jsonb #>> '{recipients,0,status}') = 'Not contacted', 'added without an email');
+select public.crm_savesupplier('{"supplier_id":"SUP-0002","fields":{"name":"Beta HW Kiulap Branch","country":"BN","zone":1},"categories":[{"code":"HW"}],"contacts":[{"name":"Office","email":"office@betahw.com.bn","phone":"+6732000001"},{"name":"Sales","email":"First@betahw.com.bn","whatsapp":"+6738000001","preferred":"email"}]}') as r \gset
+select public.crm_rfq(jsonb_build_object('rfq_no', :'pno')) as r \gset
+select pg_temp.ok((:'r'::jsonb #>> '{recipients,0,email}') = 'first@betahw.com.bn' and (:'r'::jsonb #>> '{recipients,0,phone}') = '+6732000001' and (:'r'::jsonb #>> '{recipients,0,whatsapp}') = '+6738000001', 'an email added to the card shows on the send list, preferred contact first');
+select public.crm_rfqclick(jsonb_build_object('rfq_no', :'pno', 'supplier_id', 'SUP-0002', 'action', 'email', 'to', 'first@betahw.com.bn')) as r \gset
+select pg_temp.ok((:'r'::jsonb #>> '{recipient,status}') = 'Emailed' and (:'r'::jsonb #>> '{recipient,emailed_to}') = 'first@betahw.com.bn', 'the address used is kept');
+select public.crm_savesupplier('{"supplier_id":"SUP-0002","fields":{"name":"Beta HW Kiulap Branch","country":"BN","zone":1},"categories":[{"code":"HW"}],"contacts":[{"name":"Sales","email":"second@betahw.com.bn"}]}') as r \gset
+select public.crm_rfq(jsonb_build_object('rfq_no', :'pno')) as r \gset
+select pg_temp.ok((:'r'::jsonb #>> '{recipients,0,email}') = 'second@betahw.com.bn' and (:'r'::jsonb #>> '{recipients,0,emailed_to}') = 'first@betahw.com.bn' and (:'r'::jsonb #>> '{recipients,0,status}') = 'Emailed' and (:'r'::jsonb #>> '{clicks,0,to}') = 'first@betahw.com.bn', 'a new address keeps the status and the old address stays on record');
+select pg_temp.ok((select x #>> '{recipients,0,email}' from jsonb_array_elements(public.crm_rfqs() -> 'rfqs') x where x ->> 'rfq_no' = :'pno') = 'second@betahw.com.bn', 'the RFQ list and the chase list use it too');
+select public.crm_rfqclick(jsonb_build_object('rfq_no', :'pno', 'supplier_id', 'SUP-0002', 'action', 'email')) as r \gset
+select pg_temp.ok((:'r'::jsonb #>> '{recipient,emailed_to}') = 'second@betahw.com.bn' and (select count(*) from public.rfq_clicks where rfq_no = :'pno') = 2, 'sent again to the new address: both on record');
+-- a copy typed on the send list stays when the card has none, and goes when the address is taken off the card
+select public.crm_setrecipients(jsonb_build_object('rfq_no', :'pno', 'add', '[{"supplier_id":"SUP-0002","email":"second@betahw.com.bn"}]'::jsonb)) as r \gset
+select public.crm_savesupplier('{"supplier_id":"SUP-0002","fields":{"name":"Beta HW Kiulap Branch","country":"BN","zone":1},"categories":[{"code":"HW"}],"contacts":[{"phone":"+6732000001"}]}') as r \gset
+select public.crm_rfq(jsonb_build_object('rfq_no', :'pno')) as r \gset
+select pg_temp.ok((:'r'::jsonb #>> '{recipients,0,email}') = '' and (:'r'::jsonb #>> '{recipients,0,phone}') = '+6732000001', 'an address taken off the card is gone from the send list');
+select public.crm_setrecipients(jsonb_build_object('rfq_no', :'pno', 'add', '[{"supplier_id":"SUP-0002","email":"typed@betahw.com.bn"}]'::jsonb)) as r \gset
+select pg_temp.ok((:'r'::jsonb #>> '{recipients,0,email}') = 'typed@betahw.com.bn', 'an address only on the send list still works');
+rollback;
+-- v5.36.0: what suppliers quoted on RFQs before
+select pg_temp.ok((public.crm_supquoted() #> '{rfq,SUP-0001}') @> '[{"t":"Cement OPC 50kg","r":"RFQ-2611-003"}]' and public.crm_supquoted()::text !~ 'price', 'items quoted on earlier RFQs, no prices');
+
 -- grants and row-level security as the app's database role
 set role authenticated;
 select pg_temp.ok((select count(*) from public.suppliers) = 3, 'authenticated reads suppliers through RLS');

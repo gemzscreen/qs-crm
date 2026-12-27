@@ -1099,6 +1099,11 @@ begin
     found_on = nullif(f ->> 'found_on', '')::date, notes = nullif(btrim(coalesce(f ->> 'notes', '')), ''),
     dedup_keys = coalesce(p_keys, '{}'), updated_at = now(), updated_by = me.id
   where supplier_id = p_id returning * into s;
+  -- v5.36.0: an address taken off the card is taken off the open send lists too (what was sent to it stays in the RFQ history)
+  update rfq_recipients x set email = case when exists (select 1 from supplier_contacts c where c.supplier_id = p_id and lower(c.email) = lower(x.email)) then null else x.email end,
+    whatsapp = case when exists (select 1 from supplier_contacts c where c.supplier_id = p_id and c.whatsapp = x.whatsapp) then null else x.whatsapp end,
+    phone = case when exists (select 1 from supplier_contacts c where c.supplier_id = p_id and c.phone = x.phone) then null else x.phone end
+  where x.supplier_id = p_id and exists (select 1 from rfqs r where r.rfq_no = x.rfq_no and r.status not in ('Priced', 'Cancelled'));
   delete from supplier_contacts where supplier_id = p_id;
   insert into supplier_contacts (supplier_id, name, role, email, phone, whatsapp, preferred, notes, sort)
   select p_id, nullif(btrim(coalesce(c ->> 'name', '')), ''), nullif(btrim(coalesce(c ->> 'role', '')), ''), nullif(lower(btrim(coalesce(c ->> 'email', ''))), ''),
@@ -1492,9 +1497,24 @@ create or replace function public.crm_rfqj(r public.rfqs) returns jsonb language
     'pick_date', crm_fd(r.pick_date),
     'created_by_name', (select coalesce(nullif(display_name, ''), full_name, email) from profiles where id = r.created_by))
 $$;
+-- v5.36.0: the address each button used, so that the history stays right when the supplier card changes later
+alter table public.rfq_clicks add column if not exists sent_to text;
+update public.rfq_clicks c set sent_to = case c.action when 'email' then x.email else x.whatsapp end from public.rfq_recipients x
+where c.sent_to is null and c.action in ('email', 'whatsapp') and x.rfq_no = c.rfq_no and x.supplier_id = c.supplier_id and case c.action when 'email' then x.email else x.whatsapp end is not null;
+/* v5.36.0: the contact of the supplier card for one channel (email | whatsapp | phone): the preferred contact first, then the order on the card. null = none on the card */
+create or replace function public.crm_supcontact(p_id text, p_kind text) returns text language sql stable security definer set search_path = public as $$
+  select case p_kind when 'email' then c.email when 'whatsapp' then c.whatsapp else c.phone end from supplier_contacts c
+  where c.supplier_id = p_id and coalesce(case p_kind when 'email' then c.email when 'whatsapp' then c.whatsapp else c.phone end, '') <> ''
+  order by (c.preferred = p_kind) desc, c.sort, c.id limit 1
+$$;
+/* v5.36.0: email, WhatsApp and phone come from the supplier card as it is now; the copy kept on the send list is used only when the card has none.
+   emailed_to / whatsapp_to: the address the last email / WhatsApp was opened for */
 create or replace function public.crm_recj(x public.rfq_recipients) returns jsonb language sql stable security definer set search_path = public as $$
-  select jsonb_build_object('supplier_id', x.supplier_id, 'zone', x.zone, 'priority', x.priority, 'email', coalesce(x.email, ''), 'whatsapp', coalesce(x.whatsapp, ''),
-    'phone', coalesce(x.phone, ''), 'status', x.status, 'valid_quote', x.valid_quote, 'emailed_at', crm_ftz(x.emailed_at), 'whatsapp_at', crm_ftz(x.whatsapp_at),
+  select jsonb_build_object('supplier_id', x.supplier_id, 'zone', x.zone, 'priority', x.priority, 'email', coalesce(crm_supcontact(x.supplier_id, 'email'), x.email, ''),
+    'whatsapp', coalesce(crm_supcontact(x.supplier_id, 'whatsapp'), x.whatsapp, ''), 'phone', coalesce(crm_supcontact(x.supplier_id, 'phone'), x.phone, ''),
+    'emailed_to', coalesce((select c.sent_to from rfq_clicks c where c.rfq_no = x.rfq_no and c.supplier_id = x.supplier_id and c.action = 'email' order by c.id desc limit 1), ''),
+    'whatsapp_to', coalesce((select c.sent_to from rfq_clicks c where c.rfq_no = x.rfq_no and c.supplier_id = x.supplier_id and c.action = 'whatsapp' order by c.id desc limit 1), ''),
+    'status', x.status, 'valid_quote', x.valid_quote, 'emailed_at', crm_ftz(x.emailed_at), 'whatsapp_at', crm_ftz(x.whatsapp_at),
     'reminder1_at', crm_ftz(x.reminder1_at), 'reminder2_at', crm_ftz(x.reminder2_at), 'replied_at', crm_ftz(x.replied_at), 'note', coalesce(x.note, ''))
 $$;
 /* RFQ status from its recipients: Draft until the first contact; Sent; Chasing after a reminder; Comparison at 3 valid quotes, or (v5.34.0, unless the RFQ needs three)
@@ -1527,7 +1547,7 @@ begin
       'quotes_n', (select count(*) from quotes q where q.rfq_no = r.rfq_no and q.current),
       'valid_until', (select crm_fd(min(q.validity)) from quotes q where q.rfq_no = r.rfq_no and q.current and q.valid and q.validity is not null),
       -- v5.34.0: the tender was won and its project is not finished: the chosen quote (or every valid one while none is chosen) must still hold
-      'renew', case when crm_rfqwon(r) then coalesce((select jsonb_agg(jsonb_build_object('supplier_id', q.supplier_id, 'name', s.name, 'zone', s.zone, 'email', coalesce(x.email, ''), 'whatsapp', coalesce(x.whatsapp, ''),
+      'renew', case when crm_rfqwon(r) then coalesce((select jsonb_agg(jsonb_build_object('supplier_id', q.supplier_id, 'name', s.name, 'zone', s.zone, 'email', coalesce(crm_supcontact(q.supplier_id, 'email'), x.email, ''), 'whatsapp', coalesce(crm_supcontact(q.supplier_id, 'whatsapp'), x.whatsapp, ''),
           'quote_ref', coalesce(q.quote_ref, ''), 'quote_date', crm_fd(q.quote_date), 'validity', crm_fd(coalesce(q.validity, q.quote_date + 30)), 'no_validity', q.validity is null,
           'asked', (select crm_ftz(max(c.at)) from rfq_clicks c where c.rfq_no = r.rfq_no and c.supplier_id = q.supplier_id and c.action = 'renew' and c.at >= q.updated_at)) order by s.name)
         from quotes q join suppliers s on s.supplier_id = q.supplier_id left join rfq_recipients x on x.rfq_no = q.rfq_no and x.supplier_id = q.supplier_id
@@ -1549,7 +1569,7 @@ begin
         'only_overseas', i.only_overseas, 'notes', coalesce(i.notes, '')) order by i.line, i.id) from rfq_items i where i.rfq_no = r.rfq_no), '[]'),
     'recipients', coalesce((select jsonb_agg(crm_recj(x) || jsonb_build_object('supplier', crm_supj(s), 'stats', crm_supstats(s.supplier_id)) order by x.priority nulls last, x.zone, s.name)
       from rfq_recipients x join suppliers s on s.supplier_id = x.supplier_id where x.rfq_no = r.rfq_no), '[]'),
-    'clicks', coalesce((select jsonb_agg(jsonb_build_object('supplier_id', c.supplier_id, 'action', c.action, 'at', crm_ftz(c.at), 'user', c.user_name) order by c.id)
+    'clicks', coalesce((select jsonb_agg(jsonb_build_object('supplier_id', c.supplier_id, 'action', c.action, 'at', crm_ftz(c.at), 'user', c.user_name, 'to', coalesce(c.sent_to, '')) order by c.id)
       from rfq_clicks c where c.rfq_no = r.rfq_no), '[]'),
     'log', coalesce((select jsonb_agg(crm_lj(l) order by l.id) from activity_log l where l.arza_no = r.rfq_no), '[]'),
     'holidays', coalesce((select jsonb_agg(value order by value) from lists where list = 'holiday'), '[]'),
@@ -1639,7 +1659,7 @@ begin
   return crm_out(crm_rfq(jsonb_build_object('rfq_no', r.rfq_no)));
 end $$;
 
-/* one click on a send-list button: p {rfq_no, supplier_id, action email|whatsapp|reminder1|reminder2|call} -> timestamps + status */
+/* one click on a send-list button: p {rfq_no, supplier_id, action email|whatsapp|reminder1|reminder2|call, to (the address in the link)} -> timestamps + status */
 create or replace function public.crm_rfqclick(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public set timezone to 'Asia/Brunei' as $$
 declare me profiles := crm_needs('rfq', 'write'); r rfqs := crm_rfqget(p ->> 'rfq_no'); a text := coalesce(p ->> 'action', ''); x rfq_recipients; resp boolean;
 begin
@@ -1661,7 +1681,8 @@ begin
       else status end,
     updated_at = now()
   where rfq_no = r.rfq_no and supplier_id = x.supplier_id returning * into x;
-  insert into rfq_clicks (rfq_no, supplier_id, action, user_id, user_name) values (r.rfq_no, x.supplier_id, a, me.id, coalesce(nullif(me.display_name, ''), me.full_name, me.email));
+  insert into rfq_clicks (rfq_no, supplier_id, action, user_id, user_name, sent_to) values (r.rfq_no, x.supplier_id, a, me.id, coalesce(nullif(me.display_name, ''), me.full_name, me.email),
+    coalesce(nullif(left(btrim(coalesce(p ->> 'to', '')), 200), ''), case a when 'email' then crm_recj(x) ->> 'email' when 'whatsapp' then crm_recj(x) ->> 'whatsapp' when 'call' then crm_recj(x) ->> 'phone' end));
   perform crm_rfqauto(r.rfq_no);
   return jsonb_build_object('recipient', crm_recj(x), 'rfq_status', (select status from rfqs where rfq_no = r.rfq_no));
 end $$;
@@ -10662,6 +10683,20 @@ begin
       group by 1 order by 2 desc nulls last, 1 limit 200) i), '[]')) order by s.sort, s.id) from pricing.suppliers s), '[]');
 end $$;
 
+/* v5.36.0: what every supplier quoted before, for Add suppliers on an RFQ: {asor: [{id, name, country, items [{t item, n ASOR name, c code, d date}]}], rfq: {<supplier_id>: [{t, c, d, r RFQ number}]}}.
+   No prices. asor is left out for accounts that cannot open ASOR */
+create or replace function public.crm_supquoted(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare me profiles := crm_needs('rfq', 'read');
+begin
+  return jsonb_build_object(
+    'asor', case when crm_can(me.role, 'pricing', 'read') then coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name, 'country', s.country, 'items', i.items) order by s.sort, s.id)
+      from pricing.suppliers s join (select z.supplier_id, jsonb_agg(jsonb_build_object('t', z.item, 'n', z.name, 'c', z.code, 'd', crm_fd(z.d)) order by z.d desc nulls last, z.item) items
+        from (select q.supplier_id, btrim(q.item) item, coalesce(r.name, '') name, q.code, max(q.quote_date) d from pricing.quotes q left join pricing.resources r on r.code = q.code
+          where coalesce(btrim(q.item), '') || coalesce(r.name, '') <> '' group by 1, 2, 3, 4) z group by 1) i on i.supplier_id = s.id), '[]') else '[]'::jsonb end,
+    'rfq', coalesce((select jsonb_object_agg(y.supplier_id, y.items) from (select z.supplier_id, jsonb_agg(jsonb_build_object('t', z.item, 'c', z.code, 'd', crm_fd(z.d), 'r', z.rfq_no) order by z.d desc nulls last, z.rfq_no, z.line) items
+      from (select q.supplier_id, q.rfq_no, i.line, i.description item, coalesce(i.res_code, '') code, max(q.quote_date) d from quotes q join quote_lines l on l.quote_id = q.id and l.unit_price is not null
+        join rfq_items i on i.rfq_no = q.rfq_no and i.line = l.line where q.current group by 1, 2, 3, 4, 5) z group by 1) y), '{}'));
+end $$;
 /* v5.34.0: ASOR resources for the RFQ pages (code, name, unit, price): codes on the items, budget check, rate proposals */
 create or replace function public.crm_prcodes(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
 begin
@@ -10897,7 +10932,7 @@ begin
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
   end loop;
   for f in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where n.nspname = 'public' and p.proname in ('crm_prcapture', 'crm_prunlinked', 'crm_prlink', 'crm_prsort', 'crm_prsups', 'crm_prcodes', 'crm_rfqsheet', 'crm_health') loop
+           where n.nspname = 'public' and p.proname in ('crm_prcapture', 'crm_prunlinked', 'crm_prlink', 'crm_prsort', 'crm_prsups', 'crm_prcodes', 'crm_supquoted', 'crm_rfqsheet', 'crm_health') loop
     execute format('revoke all on function %s from public, anon', f.sig);
     execute format('grant execute on function %s to authenticated', f.sig);
   end loop;
