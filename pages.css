@@ -55,9 +55,9 @@ header.top{background:var(--bar);color:#fff;padding:0 18px;height:58px;display:f
   #tabs .seg{display:flex}#tabs .seg button{flex:1;padding:9px 6px}
   #main{display:flex;flex-direction:column}#main{padding-top:0}.ph+#main{padding-top:10px}#main>*{flex:none;min-width:0}
   #main>.fbar.top1{order:-1}
-  /* figures: one strip that scrolls sideways */
-  .tiles{display:flex;overflow-x:auto;gap:8px;scrollbar-width:none;margin:0 -16px 10px;padding:0 16px}
-  .tile{flex:0 0 auto;max-width:150px;padding:7px 11px}.tile b{font-size:16px;white-space:nowrap}.tile span{font-size:11.5px;line-height:1.25;display:block}
+  /* figures: two small boxes a line (v5.38.0; was one strip that ran off the screen) */
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tiles>.tile:last-child:nth-child(odd){grid-column:1/-1}
+  .tile{padding:7px 11px}.tile b{font-size:16px;overflow-wrap:anywhere}.tile span{font-size:11.5px;line-height:1.25;display:block}
   .bar.fbar input[type=search]{flex:1 1 180px}.fbtn{display:inline-block}
   .bar.fbar:not(.fopen) select,.bar.fbar:not(.fopen) label.chk{display:none}.bar.fbar.fopen select{flex:1 1 45%;order:5}.bar.fbar.fopen label.chk{order:5}
   .btn,.bar input,.bar select,.seg button{min-height:38px}
@@ -84,6 +84,22 @@ header.top{background:var(--bar);color:#fff;padding:0 18px;height:58px;display:f
   .tbl table.cmp:not(.lp) tr.open td.c-t{display:block;order:1;flex:1 1 0}.tbl table.cmp:not(.lp) tr.open td.c-v{display:block;order:2;flex:0 0 auto}
   .tbl table.cmp:not(.lp) tr.open td:not(.c-t):not(.c-v)::before{display:block;content:attr(data-l);flex:0 0 108px;font-size:11.5px}
   .tbl table.cmp:not(.lp) tr.open td .s{display:block}
+}
+/* v5.38.0: the same phone rules as QS CRM (phone.css): 16 px fields so an iPhone does not zoom the page in, the menu as a full page of
+   buttons, pop-ups on the whole screen, wide tables fade at the edge they scroll to */
+@media (max-width:720px){
+  html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:pan-x pan-y}main{overflow-x:clip}
+  input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!important}
+  header.top{padding:0 12px;gap:8px}.top .ibtn{width:40px;height:40px}.top .mebtn .chev{display:none}
+  .top .nav{position:fixed;bottom:0;max-height:none;overscroll-behavior:contain;padding:12px 12px calc(28px + env(safe-area-inset-bottom));white-space:normal;box-shadow:none}
+  .top.mnav .nav{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:start}
+  .top .nav>a,.top .nav .ddm a{display:flex;align-items:center;min-height:46px;padding:8px 12px;border:1px solid rgba(255,255,255,.14);border-radius:9px;background:rgba(255,255,255,.05);font-size:14.5px;min-width:0}
+  .top .nav>a.navfm{margin:0;box-shadow:none}.top .nav .ddm a b{font-weight:500}.top .nav .ddm a>span{display:none}
+  .top .nav .dd{grid-column:1/-1}.top .nav .dd .ddb{padding:8px 2px 6px}.top .nav .dd>.ddm{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  input[type=file]{max-width:100%}.tbl table:not(.lp):not(.cmp) td>input:not([type=checkbox]),.tbl table:not(.lp):not(.cmp) td>select{flex:1 1 130px;width:auto!important;min-width:0}
+  .tbl.psc{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent)}.tbl.psc.pend{-webkit-mask-image:none;mask-image:none}
+  .tbl.psc>table.lp>*>tr>:first-child:not([colspan]){position:sticky;left:0;z-index:1;background:var(--card);box-shadow:1px 0 0 var(--line)}.tbl.psc>table.lp>thead>tr>:first-child{background:var(--th);z-index:3}
+  #dlg{padding:0;overscroll-behavior:contain}#dlg>div{border-radius:0;min-height:100%;padding:14px 14px calc(26px + env(safe-area-inset-bottom))}#dlgX{width:40px;height:40px;right:6px;top:6px;font-size:26px}
 }
 /* v5.19.0: Forgot password? on the sign-in card */
 .lgf{background:none;border:0;padding:6px 0;font:inherit;font-size:13.5px;color:var(--info);text-decoration:underline;cursor:pointer}

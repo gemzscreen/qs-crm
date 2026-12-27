@@ -156,15 +156,17 @@
     if (!ST.v || !ST.el) return; var v = ST.v, B = box(), k0 = B.w / 360000; v.k = Math.max(k0, Math.min(14, v.k));
     v.x = Math.max(-180000, Math.min(180000, v.x)); v.y = Math.max(-150000, Math.min(110000, v.y));
     ST.el.querySelector('.smm svg').setAttribute('viewBox', [v.x - B.w / 2 / v.k, v.y - B.h / 2 / v.k, B.w / v.k, B.h / v.k].join(' '));
-    var C = cluster(ST.G, v.k, 32), taken = [], sel = ST.sel || [], fo = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.keys : '';
+    var C = cluster(ST.G, v.k, 32), taken = [[B.w - 56, 0, B.w, 136]], sel = ST.sel || [], fo = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.keys : '';
     C.forEach(function (c) { c.px = (c.x - v.x) * v.k + B.w / 2; c.py = (c.y - v.y) * v.k + B.h / 2; }); spread(C, 32);
     C.forEach(function (c) { c.off = c.n > 99 ? 24 : c.n > 9 ? 21 : 18; c.vis = c.px > -20 && c.py > -20 && c.px < B.w + 20 && c.py < B.h + 20; if (c.vis) taken.push([c.px - 17, c.py - 15, c.px + 17, c.py + 15]); });
     ST.el.querySelector('.smk0').innerHTML = C.filter(function (c) { return c.vis; }).map(function (c) {
       var keys = c.g.map(function (x) { return x.key; }), nm = cname(c), q = c.g.every(function (x) { return !x.place; }), on = keys.some(function (x) { return sel.indexOf(x) >= 0; }), short = q ? 'town not set' : nm;
-      var w = short.length * 6.6 + 4, r = [c.px + c.off, c.py - 8, c.px + c.off + w, c.py + 8], lab = r[2] < B.w && !taken.some(function (t) { return t[0] < r[2] && t[2] > r[0] && t[1] < r[3] && t[3] > r[1] && !(t[0] === c.px - 17 && t[1] === c.py - 15); });
+      var w = short.length * 6.6 + 4, r = [c.px + c.off, c.py - 8, c.px + c.off + w, c.py + 8],
+        free = function (r) { return r[0] > 0 && r[2] < B.w && !taken.some(function (t) { return t[0] < r[2] && t[2] > r[0] && t[1] < r[3] && t[3] > r[1] && !(t[0] === c.px - 17 && t[1] === c.py - 15); }); }, lab = free(r);
+      if (!lab) { r = [c.px - c.off - w, r[1], c.px - c.off, r[3]]; lab = free(r); }   // v5.38.0: no room on the right (or under the zoom buttons): on the left
       if (lab) taken.push(r);
       return '<button type="button" class="smk z' + c.g[0].zone + 'c' + (c.checked ? '' : ' un') + (q ? ' q' : '') + (on ? ' on' : '') + '" data-keys="' + esc(keys.join('\n')) + '" style="left:' + c.px.toFixed(1) + 'px;top:' + c.py.toFixed(1) + 'px" title="' + esc(nm + ': ' + plural(c.n, 'supplier') + ', ' + c.checked + ' checked or verified') + '" aria-label="' + esc(nm + ', ' + plural(c.n, 'supplier')) + '">' + c.n + '</button>' +
-        (lab ? '<span class="sml" style="left:' + (c.px + c.off).toFixed(1) + 'px;top:' + c.py.toFixed(1) + 'px">' + esc(short) + '</span>' : '');
+        (lab ? '<span class="sml" style="left:' + r[0].toFixed(1) + 'px;top:' + c.py.toFixed(1) + 'px">' + esc(short) + '</span>' : '');
     }).join('');
     if (fo) { var f = [].filter.call(ST.el.querySelectorAll('.smk'), function (b) { return b.dataset.keys === fo; })[0]; if (f) f.focus({ preventScroll: true }); }
   }
