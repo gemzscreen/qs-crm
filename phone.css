@@ -1,0 +1,82 @@
+/* QS CRM v5.38.0 — phone layout of index.html. Loaded only up to 720 px wide (see its <link>), so nothing here touches a wider screen.
+   Cards, folded dashboard cards and boxes that scroll are set up by phoneui.js (classes p...). */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:pan-x pan-y}
+main{padding:12px 14px 26px;overflow-x:clip}
+/* 16 px in every field: an iPhone zooms the page in on a smaller one and stays zoomed (cut-off right edge, header under the clock) */
+input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!important}
+input[type=checkbox],input[type=radio]{width:20px;height:20px}
+/* ---- top bar and menu ---- */
+.top{padding:0 12px;gap:8px}.top .ibtn{width:40px;height:40px}.mebtn .chev{display:none}
+.nav{position:fixed;top:58px;left:0;right:0;bottom:0;max-height:none;overflow-y:auto;overscroll-behavior:contain;padding:12px 12px calc(28px + env(safe-area-inset-bottom));white-space:normal;box-shadow:none}
+.top.mnav .nav{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:start}
+.nav>a,.nav .ddm a{display:flex!important;align-items:center;min-height:46px;padding:8px 12px!important;border:1px solid rgba(255,255,255,.14);border-radius:9px;background:rgba(255,255,255,.05);font-size:14.5px;min-width:0}
+.nav>a.navfm{margin:0;box-shadow:none}.nav .ddm a b{font-size:14.5px;font-weight:500}.nav .ddm a>span{display:none}
+.nav .dd{grid-column:1/-1}.nav .dd .ddb{padding:8px 2px 6px!important}.nav .dd>.ddm{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+/* ---- page heading and tool bars ---- */
+main>.bar:first-child{margin-bottom:10px}main>.bar:first-child>div:first-child{flex:1 1 60%}
+main>.bar:first-child .scope{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}main>.bar:first-child .scope.popen{-webkit-line-clamp:none}
+main>.bar:first-child>span[style*="flex:1"]{display:none}
+.btn{min-height:40px}.btn.sm{min-height:34px;padding:5px 11px;font-size:13px}a.btn{display:inline-flex;align-items:center}
+.x{min-width:40px;min-height:40px;font-size:26px}.dbtn{width:40px;height:40px}
+main .bar input:not([type=checkbox]):not([type=radio]),.card textarea,.modal textarea{border:1px solid var(--line);border-radius:6px;background:var(--field);padding:7px 9px}
+/* tool bars: other buttons behind More, two filters a line */
+.bar>select,.bar>input:not([type]),.bar>input[type=text],.bar>input[type=month],.bar>input[type=date]{flex:1 1 40%!important;width:auto!important;min-width:0;min-height:40px}
+.bar:not(.pmo) .pmx{display:none!important}main .fl,.modal .fl,.drawer .fl{flex-wrap:wrap}.fl .btn{flex:0 1 auto}.n>a,.scope>a{display:inline-block;padding:6px 0}.tabs a{padding:11px 12px}.chkrow{min-height:32px;align-items:center}
+.pstrip,.tbl.psc{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent)}
+.pstrip.pend,.tbl.psc.pend{-webkit-mask-image:none;mask-image:none}.tabs{scrollbar-width:none}
+/* ---- figures: two small boxes a line, nothing off the screen ---- */
+.kpis,#vFM .kpis,#vPF .kpis,.dbrfq .kpis,.dbk .kpis,.pv .grid2.rd .card .kpis{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px;overflow:visible;margin:0 0 12px;padding:0}
+.kpi{padding:8px 11px!important;width:auto!important}.kpi .l{font-size:11px;letter-spacing:.2px;line-height:1.25}.kpi .v{font-size:17px;overflow-wrap:anywhere}.kpi .s{font-size:11.5px;line-height:1.3;overflow-wrap:anywhere}
+.kpis>.kpi:last-child:nth-child(odd){grid-column:1/-1}
+#vMain .types{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}#vMain .tcard{padding:8px 12px;border-radius:18px}#vMain .tcard .h{gap:6px;font-size:12.5px}#vMain .tcard .v,#vMain .tcard .s{display:none}
+.card,.rep .card,.pv .card,#vAB .card,#vRV .card,#vDB .card,#vLB .card,#vML .card,#vUS .card{padding:12px;margin-bottom:12px}
+.form,.pv .form.f3,.form.f4{grid-template-columns:minmax(0,1fr)!important}.form>*{grid-column:1/-1!important}
+/* ---- tables as cards ---- */
+.tbl.pcb{background:none!important;border:0;border-radius:0;box-shadow:none;overflow:visible;max-height:none!important}
+table.pc,table.pc>tbody,table.pc>tfoot{display:block;width:100%!important;min-width:0!important}
+table.pc>thead{display:none}
+table.pc>*>tr{display:flex;flex-wrap:wrap;align-items:baseline;gap:5px 10px;padding:11px 12px;margin-bottom:8px;background:var(--card);border:1px solid var(--line);border-radius:10px}
+.card table.pc>*>tr,.modal table.pc>*>tr,.drawer table.pc>*>tr{border-width:0 0 1px;border-radius:0;margin:0;padding:11px 0}.card table.pc>*>tr:last-child,.modal table.pc>tbody>tr:last-child{border-bottom:0}
+table.pc>*>tr.pmore{display:none}
+table.pc>*>tr::after{content:'';order:2;flex:0 0 100%;height:0;margin-top:-5px}
+table.pc>*>tr>td{display:block;order:4;padding:0!important;border:0!important;background:none!important;min-width:0!important;max-width:none!important;width:auto!important;position:static!important;text-align:left!important;white-space:normal!important;overflow:visible;overflow-wrap:anywhere;font-size:13.5px}
+table.pc>*>tr>td.p-k{order:1;font-size:13px;font-weight:600;color:var(--ink2)}table.pc>*>tr>td.no{color:var(--bink)}table.pc>*>tr>td.p-c{order:0}
+table.pc>*>tr>td.p-s{order:1;margin-left:auto}
+table.pc>*>tr>td.p-t{order:3;flex:0 0 100%;font-size:14.5px;font-weight:600;line-height:1.35}table.pnk>*>tr>td.p-t{order:1;flex:1 1 55%}table.pnk>*>tr>td.p-s{order:1}table.pc>*>tr>td.p-t .sub,table.pc>*>tr>td.p-t .sub2{font-weight:400;font-size:12.5px}
+table.pc>*>tr>td.p-p1{flex:0 0 calc((100% - 20px)/3)}table.pc>*>tr>td.p-p2{flex:0 0 calc((100% - 10px)/2)}table.pc>*>tr>td.p-p3,table.pc>*>tr>td.p-g{flex:0 0 100%}
+table.pc>*>tr>td.p-g{order:3;font-weight:600}
+table.pc>*>tr>td.p-a{order:9;flex:0 0 100%;display:flex;flex-wrap:wrap;gap:8px}table.pc>*>tr>td.p-a>*{margin:0!important}
+table.pc>*>tr>td.p-p1::before,table.pc>*>tr>td.p-p2::before,table.pc>*>tr>td.p-p3::before{content:attr(data-pl);display:block;font-size:11px;line-height:1.3;color:var(--ink3);font-weight:400;font-family:inherit}
+table.pc>*>tr>td.p-c:not(.p-0){display:flex;align-items:center;gap:6px}table.pc>*>tr>td.p-c[data-pl]::after{content:attr(data-pl);font-size:12.5px;color:var(--ink2)}
+table.pc>*>tr>td.p-two{display:flex;flex-wrap:wrap;align-items:center;gap:2px 5px}table.pc>*>tr>td.p-two::before{flex:0 0 100%}table.pc td.p-two input:not([type=checkbox]):not([type=radio]),table.pc td.p-two select{flex:1 1 34%;width:auto!important}
+table.pc>*>tr>td.p-0,table.pc>*>tr>td:empty{display:none!important}table.pc>*>tr>td:has(table){flex:0 0 100%;overflow-x:auto}
+table.pc>*>tr>td.r.num:not(.p-t){font-weight:600}
+table.pc td input:not([type=checkbox]):not([type=radio]),table.pc td select,table.pc td textarea{width:100%!important;min-width:0!important;min-height:40px;padding:7px 8px;border:1px solid var(--line);border-radius:6px;background:var(--field)}
+table.pc>*>tr.p-solo{background:var(--th);padding:9px 12px}.card table.pc>*>tr.p-solo,.modal table.pc>*>tr.p-solo,.drawer table.pc>*>tr.p-solo{padding:9px 8px}table.pc>*>tr.p-solo>td{flex:0 0 100%}
+table.pc>tbody>tr.sel{border-color:var(--brand2);background:var(--sel)}table.pc>tbody>tr.late{background:rgba(220,60,60,.08)}table.pc>tbody>tr.bh,table.pc>tbody>tr.bt,table.pc>*>tr.gt,table.pc>tfoot>tr{background:var(--th)}
+table.pc.pcs>thead,table.pc.pct>thead{display:block}table.pc>thead>tr::after{display:none}table.pc.pcs>thead>tr,table.pc.pct>thead>tr{display:flex;flex-wrap:nowrap;gap:6px;padding:0;border:0;background:none;overflow-x:auto;scrollbar-width:none;margin-bottom:8px;align-items:center}
+table.pcs>thead>tr::before{content:'Sort';font-size:12px;color:var(--ink3);flex:none}
+table.pcs>thead th,table.pct>thead th{display:none}table.pcs>thead th[data-k],table.pcs>thead th[data-sk],table.pct>thead th:has(input){display:block;flex:none;position:static;padding:8px 11px;border:1px solid var(--line);border-radius:16px;background:var(--card);letter-spacing:0;text-transform:none;font-size:12.5px;color:var(--ink2)}
+table.pct>thead th:has(input)::after{content:'All';margin-left:6px}table.pc>*>tr>td.p-a>a:not(.btn){padding:6px 12px;border:1px solid var(--line);border-radius:7px;text-decoration:none}
+.pmoreb{display:block;width:100%;margin:2px 0 12px}.pmoreb[hidden]{display:none!important}
+/* ---- tables of figures: columns kept, scroll inside the box, first column fixed ---- */
+.tbl.psc{overflow-x:auto;overscroll-behavior-x:contain}.tbl.psc td,.tbl.psc th{padding:8px}
+.tbl.psc>table.pf1>*>tr>:first-child:not([colspan]){position:sticky!important;left:0;z-index:1;background:var(--card);white-space:nowrap;box-shadow:1px 0 0 var(--line)}.tbl.psc>table.pwide>*>tr>:first-child:not([colspan]){white-space:normal;min-width:124px;max-width:40vw}.tbl.psc>table.pf1>thead>tr>:first-child:not([colspan]){background:var(--th);z-index:2}
+/* ---- dashboard: what needs action, then one line a card ---- */
+#vDB>.bar:first-child .scope{display:none}#vDB>.bar:first-child{align-items:center}
+#vDB .grid2{gap:0}#vDB .pfold{padding:0;margin-bottom:8px}#vDB .pfold>h3{display:flex;align-items:center;gap:8px;margin:0;padding:13px 12px;cursor:pointer;white-space:nowrap}
+#vDB .pfold>h3>.n{display:none}#vDB .pfold>h3>.pfs{flex:1;min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;text-align:right;font-size:12.5px;font-weight:400;color:var(--ink2)}
+#vDB .pfold>h3::after{content:'';flex:none;width:8px;height:8px;border:solid var(--ink3);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px);transition:transform .15s}#vDB .pfold.open>h3::after{transform:rotate(225deg) translate(-2px,-2px)}
+#vDB .pfold:not(.open)>:not(h3){display:none!important}#vDB .pfold.open>:not(h3){margin-left:12px;margin-right:12px}#vDB .pfold.open{padding-bottom:12px}
+.ptodo{display:block!important}
+/* ---- pop-ups and the tender drawer: the whole screen, buttons clear of the home bar ---- */
+.modal{padding:0;align-items:stretch}.modal .box,.modal .box.wide,.modal .box.xwide{width:100%;max-height:none;height:100%;border-radius:0}.modal .mb{flex:1;padding:8px 14px 18px;overscroll-behavior:contain}.modal .mh{padding:8px 6px 8px 14px}
+.modal .mf,.df{flex-wrap:wrap;border-radius:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom))}.modal .mf .btn,.df .btn{flex:1 1 auto;justify-content:center;text-align:center}.modal .mf .msg:not(:empty),.df .msg:not(:empty){flex:1 1 100%;margin:0}
+.dh{padding:10px 14px 0}.dh .meta{margin:2px 0 4px}.db{padding:14px;overscroll-behavior:contain}
+.modal dl.rec,#vRV dl.rec,#vDB dl.rec,#vLB dl.rec,#vML dl.rec{grid-template-columns:104px minmax(0,1fr)}.catgrid{grid-template-columns:minmax(0,1fr)}
+.pv .edbar,#vRV .edbar,#vDB .edbar,#vLB .edbar,#vML .edbar{padding:8px 10px}
+.log li{grid-template-columns:auto 1fr;gap:2px 10px}.log li>:nth-child(3){grid-column:1/-1}
+@media (display-mode:standalone){.modal .mf,.df{padding-bottom:max(22px,env(safe-area-inset-bottom))}.toast{bottom:34px}footer.foot{padding-bottom:28px}}
+/* ---- supplier map ---- */
+.smz{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;margin:0 -14px 8px!important;padding:2px 14px}.smz button{flex:none;min-height:38px}.smc button{width:40px!important;height:40px!important}
+.pmb{display:inline-block}#vDB .pfs{display:block}

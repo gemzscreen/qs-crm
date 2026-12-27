@@ -2,6 +2,17 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.38.0 — 2026-12-27
+
+- Phone view, every page: the page keeps its size on an iPhone, so the header no longer slides under the clock and nothing is cut at the right. All fields use larger text, because an iPhone zooms the page in on small ones and stays zoomed. Pinch zoom is off on phones.
+- Dashboard on a phone: Needs action comes first (reminders due, overdue, tenders closing; the first 6, then Show all). Every other card is one line with its main figures; tap it to open.
+- Tables on a phone turn into cards: number and status on top, the title, then each figure under its column name, 50 at a time. This includes the tables you type in (claim lines, OCCM pricing, RFQ items, valuations). Tables of figures (5-year view, budget, month by month, quote comparison) keep their columns: swipe them sideways, the first column stays.
+- Menu on a phone: one screen of buttons in two columns. Tool bars with many buttons keep the main one and put the others behind More. Forms and pop-ups fill the screen, one field a line.
+- New RFQ on a phone: the form fields no longer lie on top of each other.
+- Supplier map: zone buttons in one line on a phone, and place names stay clear of the zoom buttons.
+- Rate Library and Estimate Engine on a phone: the same menu, field size and pop-ups, and the figures no longer run off the screen.
+- Layout only: no change to the database, prices, claims or the store. Desktop and tablet pages look as before.
+
 ## v5.37.0 — 2026-12-27
 
 - Suppliers page › Map: the suppliers on a map colored by sourcing zone, with the same colors as the zone chips (1 Brunei green, 2 Borneo blue, 3 MY/SG purple, 4 China / Vietnam orange, 5 Other countries grey). Press List to go back to the table.
