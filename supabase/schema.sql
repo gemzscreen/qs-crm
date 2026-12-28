@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.35.0
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.39.0
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -1411,6 +1411,8 @@ create table if not exists public.rfqs (
   created_at timestamptz default now(), updated_at timestamptz default now(), created_by uuid, updated_by uuid
 );
 alter table public.rfqs add column if not exists fx_snapshot jsonb;
+-- v5.39.0: a line written to the supplier in the RFQ email and WhatsApp (Notes stay internal)
+alter table public.rfqs add column if not exists supplier_note text;
 -- v3.2.0: must-pass checks per RFQ, scores kept with the chosen price
 alter table public.rfqs add column if not exists must_pass jsonb;
 alter table public.rfqs add column if not exists scores jsonb;
@@ -1615,7 +1617,8 @@ begin
     mr_ref = nullif(btrim(coalesce(h ->> 'mr_ref', '')), ''), rfq_date = d, required_date = req, urgency = coalesce(nullif(h ->> 'urgency', ''), 'RESTOCK'),
     deadline = nullif(h ->> 'deadline', '')::date, delivery_place = nullif(btrim(coalesce(h ->> 'delivery_place', '')), ''),
     qty_mode = case when h ->> 'qty_mode' in ('firm', 'moq') then h ->> 'qty_mode' else 'firm' end, short_desc = nullif(btrim(coalesce(h ->> 'short_desc', '')), ''),
-    certs = nullif(btrim(coalesce(h ->> 'certs', '')), ''), notes = nullif(btrim(coalesce(h ->> 'notes', '')), ''), need3 = coalesce((h ->> 'need3')::boolean, need3), updated_at = now(), updated_by = me.id
+    certs = nullif(btrim(coalesce(h ->> 'certs', '')), ''), notes = nullif(btrim(coalesce(h ->> 'notes', '')), ''),
+    supplier_note = case when h ? 'supplier_note' then nullif(btrim(coalesce(h ->> 'supplier_note', '')), '') else supplier_note end, need3 = coalesce((h ->> 'need3')::boolean, need3), updated_at = now(), updated_by = me.id
   where rfq_no = v_no returning * into r;
   delete from rfq_items where rfq_no = v_no;
   insert into rfq_items (rfq_no, line, description, short, spec_brand, qty, unit, required_date, category, res_code, only_overseas, notes)

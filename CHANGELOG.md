@@ -2,6 +2,12 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.39.0 — 2026-12-28
+
+- RFQ for a tender: when the RFQ has a tender number (ARZA no. T.., e.g. T29), the email, both WhatsApp messages and the RFQ PDF now say that ARZA is tendering for the project, that the request is for tender pricing only and is not an order, and that scope and quantities will be confirmed before any order if the project is awarded.
+- New RFQ field "Note to suppliers": a line you write for the supplier (for example "please also price 6 m, 12 m and 18 m piles"). It goes in the email, the WhatsApp messages and the RFQ PDF. Notes stays internal as before.
+- Database: one new column (rfqs.supplier_note), saved by the RFQ form. No Code.gs change.
+
 ## v5.38.0 — 2026-12-27
 
 - Phone view, every page: the page keeps its size on an iPhone, so the header no longer slides under the clock and nothing is cut at the right. All fields use larger text, because an iPhone zooms the page in on small ones and stays zoomed. Pinch zoom is off on phones.

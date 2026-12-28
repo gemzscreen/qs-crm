@@ -414,4 +414,15 @@ const WL = P.rfqForTemplates({ rfq_no: 'RFQ-2612-002', title: 'Long', deadline: 
 [['', /and \d+ more items, full list in the RFQ PDF/, true], ['a@b.com', /and \d+ more items, full list in the email/, false]].forEach(x => { const w = P.buildWhatsAppRfq(WL, { zone: 1, whatsapp: '+6738111111', emailed: x[0] }); ok(w.link.length <= P.WA_MAX && x[1].test(w.text) && w.attach === x[2] && /validity by Thursday, 31 December 2026/.test(w.text), 'a long list fits the link and says where the rest is'); });
 ok(P.buildWhatsAppRfq(P.rfqForTemplates({ rfq_no: 'R', deadline: '2026-12-31' }, WL.items.slice(0, 20).map(x => ({ description: x.desc, qty: 5, unit: 'nos' }))), { zone: 1, whatsapp: '+6738111111' }).text.indexOf('20) ') > 0, '20 long items are all listed');
 
+// v5.39.0: tender RFQs say they are for tender pricing, not an order; the note to suppliers goes in both texts
+const TD = P.rfqForTemplates({ rfq_no: 'RFQ-2612-003', title: 'Piling', project: 'T29 Proposed New Stilt Type Substation, Kg Beribi', arza_no: 'T29', deadline: '2026-12-31', supplier_note: 'Please also price 6 m, 12 m and 18 m piles.' }, [{ description: 'Precast RC pile 250 x 250', qty: 252, unit: 'm' }], 'Gemar');
+const tdE = P.buildEmail(TD, { zone: 1, email: 'a@b.com' }).body, tdW = P.buildWhatsAppRfq(TD, { zone: 1, whatsapp: '+6738111111' }).text, tdF = P.buildWhatsAppRfq(TD, { zone: 1, whatsapp: '+6738111111', emailed: 'a@b.com' }).text;
+ok(TD.tender && /tender pricing only and is not an order/.test(tdE) && /"Proposed New Stilt Type Substation, Kg Beribi"/.test(tdE), 'tender RFQ email: tender line, project without the T no.');
+ok(/tender pricing only, not an order/.test(tdW) && /tender pricing only, not an order/.test(tdF), 'tender RFQ WhatsApp (full and follow-up): tender line');
+ok(/6 m, 12 m and 18 m/.test(tdE) && /6 m, 12 m and 18 m/.test(tdW) && /6 m, 12 m and 18 m/.test(tdF), 'note to suppliers in email and WhatsApp');
+ok(!/\{\{/.test(tdE + tdW + tdF + P.buildWhatsAppRfq(RT, { zone: 1, whatsapp: '+6738111111' }).text), 'no unfilled placeholders, tender or not');
+ok(!RT.tender && !/tender/i.test(P.buildEmail(RT, { zone: 1, email: 'a@b.com' }).body + P.buildWhatsAppRfq(RT, { zone: 1, whatsapp: '+6738111111' }).text), 'non-tender RFQ: no tender line');
+ok(!P.rfqForTemplates({ rfq_no: 'R', arza_no: 'IP12' }, []).tender && !P.rfqForTemplates({ rfq_no: 'R', arza_no: 'FM 3' }, []).tender, 'only T.. numbers are tenders');
+ok(/tender pricing only/.test(P.buildEmailFit(Object.assign({}, longRT, { tender: true, project: 'X' }), { zone: 1, email: 'a@b.com' }).body), 'short (attach PDF) email keeps the tender line');
+
 dnsP.then(() => { console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0); });
