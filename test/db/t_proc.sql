@@ -135,6 +135,13 @@ select pg_temp.ok((:'r'::jsonb ->> 'rfq_no') = 'RFQ-2611-003', 'next number RFQ-
 select pg_temp.ok((:'r'::jsonb #>> '{rfq,required_date}') = '2026-11-12', 'required date = earliest item date');
 select public.crm_saverfq('{"header":{"title":"December job","rfq_date":"2026-12-01"},"items":[{"description":"Paint"}]}') as r \gset
 select pg_temp.ok((:'r'::jsonb ->> 'rfq_no') = 'RFQ-2612-001', 'numbering restarts each month');
+-- v5.39.0: note to suppliers is saved, and kept when a save does not send it
+select public.crm_saverfq('{"rfq_no":"RFQ-2612-001","header":{"title":"December job","rfq_date":"2026-12-01","arza_no":"T29","supplier_note":"Please also price 6 m and 12 m."},"items":[{"description":"Paint"}]}') as r \gset
+select pg_temp.ok((:'r'::jsonb #>> '{rfq,supplier_note}') = 'Please also price 6 m and 12 m.', 'note to suppliers saved');
+select public.crm_saverfq('{"rfq_no":"RFQ-2612-001","header":{"title":"December job","rfq_date":"2026-12-01"},"items":[{"description":"Paint"}]}') as r \gset
+select pg_temp.ok((:'r'::jsonb #>> '{rfq,supplier_note}') = 'Please also price 6 m and 12 m.', 'note kept when not sent');
+select public.crm_saverfq('{"rfq_no":"RFQ-2612-001","header":{"title":"December job","rfq_date":"2026-12-01","supplier_note":""},"items":[{"description":"Paint"}]}') as r \gset
+select pg_temp.ok((:'r'::jsonb #>> '{rfq,supplier_note}') is null, 'note cleared with an empty value');
 -- send list
 select pg_temp.err($q$select public.crm_setrecipients('{"rfq_no":"RFQ-2611-003","add":[{"supplier_id":"SUP-0009"}]}')$q$, 'not found', 'unknown supplier');
 select public.crm_setrecipients('{"rfq_no":"rfq-2611-003","add":[{"supplier_id":"SUP-0001","zone":1,"priority":1,"email":"sales@betahw.com.bn","whatsapp":"+6738765432"},{"supplier_id":"SUP-0003","zone":4,"priority":2,"email":"sales@gammametal.com"},{"supplier_id":"SUP-0002","zone":1,"priority":1}]}') as r \gset

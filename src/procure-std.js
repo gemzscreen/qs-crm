@@ -353,8 +353,11 @@
     terms_L: 'Please also include stock availability, delivery lead time and charges to {{delivery_short}}, payment terms and quote validity.',
     terms_O: 'Please quote FOB (nearest port) and, if possible, CIF Muara Port, Brunei. Please also include production lead time, packing, payment terms, quote validity, and {{certs}}.',
     close: 'Kindly reply by {{deadline}}.',
-    wa_follow: 'Good day, this is {{sender}}, Quantity Surveyor of ARZA SDN BHD (Brunei). We have emailed our {{rfq_no}} to {{supplier_email}} for:\n{{items_wa}}\n{{qty_wa}} - please send your {{ask_wa}} by {{deadline}}. Thank you.',
-    wa_full: 'Good day, this is {{sender}}, Quantity Surveyor of ARZA SDN BHD (Brunei). Request for quotation {{rfq_no}}:\n{{items_wa}}\n{{qty_wa}} - please send your {{ask_wa}} by {{deadline}}. Thank you.',
+    // v5.39.0: RFQ for a tender (ARZA no. T..): say it is for tender pricing, not an order
+    tender: 'We are currently tendering for the project "{{project}}". This request is for tender pricing only and is not an order. If we are awarded the project, we will confirm the final scope and quantities with you before placing any order.',
+    tender_wa: 'We are tendering for the project "{{project}}". This is for tender pricing only, not an order.',
+    wa_follow: 'Good day, this is {{sender}}, Quantity Surveyor of ARZA SDN BHD (Brunei). {{tender_wa}}We have emailed our {{rfq_no}} to {{supplier_email}} for:\n{{items_wa}}\n{{note_wa}}{{qty_wa}} - please send your {{ask_wa}} by {{deadline}}. Thank you.',
+    wa_full: 'Good day, this is {{sender}}, Quantity Surveyor of ARZA SDN BHD (Brunei). {{tender_wa}}Request for quotation {{rfq_no}}:\n{{items_wa}}\n{{note_wa}}{{qty_wa}} - please send your {{ask_wa}} by {{deadline}}. Thank you.',
     reminder1: 'Good day, this is {{sender}} of ARZA SDN BHD (Brunei). Kindly reminding you of our {{rfq_no}} for {{short_desc}} sent on {{sent_date}}. May we have your quotation by {{deadline}}? Thank you.',
     reminder2: 'Good day, this is {{sender}} of ARZA SDN BHD (Brunei). Final reminder for our {{rfq_no}} ({{short_desc}}). We will close the comparison on {{close_date}}. If you cannot quote, a short "regret" reply is appreciated. Thank you.',
     renew: 'Good day, this is {{sender}} of ARZA SDN BHD (Brunei). We refer to {{quote_txt}} for our {{rfq_no}} ({{short_desc}}). Kindly confirm that your prices still stand and extend the quote validity to {{new_date}}. If any price has changed, please send your revised quotation. Thank you.'
@@ -372,14 +375,14 @@
   //       delivery_place, delivery_short, certs, sender}; sup: {zone, email, greeting}
   function buildEmail(rfq, sup) {
     var a = audienceOf(sup.zone), v = vars(rfq, sup);
-    var body = [fill(T['open_' + a], v), itemsText(rfq.items, false), fill(rfq.qtyMode === 'moq' ? T.qty_moq : T.qty_firm, v),
-      fill(T['terms_' + a], v), fill(T.close, v)].join('\n\n') + '\n';
+    var body = [fill(T['open_' + a], v), itemsText(rfq.items, false)].concat(rfq.tender ? [fill(T.tender, v)] : [], rfq.supplier_note ? [rfq.supplier_note] : [],
+      [fill(rfq.qtyMode === 'moq' ? T.qty_moq : T.qty_firm, v), fill(T['terms_' + a], v), fill(T.close, v)]).join('\n\n') + '\n';
     var subject = fill(T.subject, v), link = sup.email ? composeLink(sup.email, subject, body) : '';
     return { subject: subject, body: body, link: link, tooLong: link.length > LINK_MAX };
   }
   function buildWhatsApp(kind, rfq, sup, extra) {
     var v = vars(rfq, sup); for (var k in (extra || {})) v[k] = extra[k];
-    var text = fill(T[kind], v);
+    var text = fill(T[kind], v).replace(/\{\{(tender_wa|note_wa)\}\}/g, '');
     return { text: text, link: sup.whatsapp ? waLink(sup.whatsapp, text) : '' };
   }
   // v5.36.0: the RFQ on WhatsApp, always with its items. sup.emailed: the address it was emailed to ('' = not emailed, so the message does not say it was).
@@ -392,6 +395,8 @@
     while (w.link.length > WA_MAX && n > 1) { n--; w = make(70); }
     w.attach = n < L.length && !sup.emailed; return w;
   }
+  // v5.39.0: the project name for the tender line, without a leading ARZA no. ("T29 Proposed ..." -> "Proposed ...")
+  function tenderProject(rfq) { return String(rfq.project || rfq.title || '').replace(/^T\d+\s*[-:]?\s*/i, '').trim(); }
   function vars(rfq, sup) {
     var moq = rfq.qtyMode === 'moq';
     return {
@@ -400,6 +405,8 @@
       currency: currencyText(sup.zone), certs: rfq.certs || 'mill certificate / material test report',
       deadline: longDate(rfq.deadline), sender: rfq.sender || 'Gemar', supplier_email: sup.email || '',
       items_wa: itemsText(rfq.items, true),
+      project: tenderProject(rfq), tender_wa: rfq.tender ? fill(T.tender_wa, { project: tenderProject(rfq) }) + ' ' : '',
+      note_wa: rfq.supplier_note ? rfq.supplier_note + '\n' : '',
       qty_wa: moq ? 'Quantities being finalised' : 'Quantities as above',
       ask_wa: moq ? 'MOQ per item and unit price at MOQ, lead time, delivery to Brunei, payment terms and validity' : 'unit prices, lead time, delivery to Brunei, payment terms and validity',
       ask_short: moq ? 'MOQ and unit price at MOQ' : 'quotation',
@@ -730,7 +737,8 @@
     var it = rfqItems(items);
     return { rfq_no: r.rfq_no, title: r.title, short_desc: r.short_desc || shortDesc(it), items: it,
       qtyMode: r.qty_mode || (it.some(function (x) { return x.qty === '' || x.qty == null; }) ? 'moq' : 'firm'),
-      deadline: r.deadline, delivery_place: r.delivery_place, certs: r.certs, sender: sender || 'Gemar', sent_date: r.sent_date, close_date: r.close_date };
+      deadline: r.deadline, delivery_place: r.delivery_place, certs: r.certs, sender: sender || 'Gemar', sent_date: r.sent_date, close_date: r.close_date,
+      tender: /^T\d+$/i.test(str(r.arza_no)), project: str(r.project), supplier_note: str(r.supplier_note) };
   }
   // email that fits the Roundcube link (≤ 1,600 chars); longer RFQs: short body + attach the RFQ PDF
   function buildEmailFit(rfq, sup) {
@@ -740,6 +748,8 @@
     var body = [fill(T['open_' + a], v).replace(/ for the following(, delivered to [^:]*)?:$/, ' for the items in the attached RFQ ' + rfq.rfq_no + ' (' + rfq.items.length + ' items)$1.'),
       'Please quote unit prices ' + v.currency + ' for every item, and include ' + (a === 'O' ? 'FOB / CIF Muara, production lead time, packing, payment terms and quote validity.' : 'stock availability, delivery lead time and charges, payment terms and quote validity.'),
       fill(T.close, v)].join('\n\n') + '\n';
+    var extra = (rfq.tender ? [fill(T.tender, v)] : []).concat(rfq.supplier_note ? [rfq.supplier_note] : []);
+    if (extra.length) body = body.replace(fill(T.close, v), extra.join('\n\n') + '\n\n' + fill(T.close, v));
     var link = sup.email ? composeLink(sup.email, e.subject, body) : '';
     return { subject: e.subject, body: body, link: link, tooLong: link.length > LINK_MAX, attach: true };
   }
@@ -1204,6 +1214,7 @@
   var api = {
     rfqNo: rfqNo, mrNo: mrNo, parseDocNo: parseDocNo, nextDocNo: nextDocNo, supplierId: supplierId, parseSupplierId: parseSupplierId,
     COUNTRIES: COUNTRIES, countryCode: countryCode, ZONES: ZONES, zoneOf: zoneOf, zoneLabel: zoneLabel,
+    tenderLine: function (rfq) { return fill(T.tender, { project: tenderProject(rfq) }); },
     URGENCY: URGENCY, urgencyClass: urgencyClass, urgencyOf: urgencyOf, sourcingPlan: sourcingPlan, goalGuard: goalGuard,
     leadTimeWarning: leadTimeWarning, cityFromAddress: cityFromAddress, fromGeminiDirectory: fromGeminiDirectory,
     parsePhones: parsePhones, whatsappOf: whatsappOf, splitEmails: splitEmails, emailDomain: emailDomain, webDomain: webDomain,
