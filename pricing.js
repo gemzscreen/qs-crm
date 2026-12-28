@@ -10,7 +10,7 @@
 (function () {
   'use strict';
   var S = { sb: null, me: null, lib: null, tab: 'res', last: { p: 'res', r: 'sor', h: 'past' }, q: '', grp: '', age: '', conf: '', quotes: null, pkOpen: {}, sor: null, qq: '', qvalid: false, sq: '',
-    bus: null, bq: '', bt: '', bf: '', oq: '', kq: '', past: null, pitems: null, pt: '', pq: '', pv: 'bu', pbq: null, top: null, tdue: false };
+    bus: null, bq: '', bt: '', bf: '', oq: '', kq: '', cl: '', cq: '', csec: '', clr: null, past: null, pitems: null, pt: '', pq: '', pv: 'bu', pbq: null, top: null, tdue: false };
   var $ = function (id) { return document.getElementById(id); };
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function safeUrl(u) { u = String(u || '').trim(); return /^https?:\/\//i.test(u) ? u : ''; }
@@ -75,6 +75,7 @@
   }
   function setTab(t) { if (t !== 'past') S.pastOpen = false; S.tab = t; markTab(); draw(); }
   function draw() {
+    if (S.cl) return drawClient();
     var m = { res: drawRes, bu: drawBu, out: drawOut, lp: drawLp, past: drawPast, top: drawTop, quo: drawQuotes, cap: drawCapture, sup: drawSup, sor: drawSor, log: drawLog, imp: drawImport }[S.tab] || drawRes;
     m();
   }
@@ -1002,6 +1003,50 @@
   function dialog(html, bind) { $('dlgBody').innerHTML = html; $('dlg').hidden = false; document.body.classList.add('noscroll'); if (bind) bind(); $('dlg').scrollTop = 0; }
   function closeDialog() { $('dlg').hidden = true; document.body.classList.remove('noscroll'); }
 
+  /* ---------- v5.40.0: client schedules of rates (MOE, MINDEF, JKR), read only. The rates are the ones stored under FM > Schedule of rates: one copy, two screens ---------- */
+  var CLIENTS = { moe: 'MOE', mindef: 'MINDEF', jkr: 'JKR' }, CSTEP = 200;
+  function clientKey() { var k = location.hash.slice(1).toLowerCase(); return Object.prototype.hasOwnProperty.call(CLIENTS, k) ? k : ''; }
+  function route() {   // the address decides: pricing.html#moe = the MOE schedule, no client = the Rate Library tabs
+    var k = clientKey(); if (k === S.cl) return;
+    S.cl = k; S.cq = ''; S.csec = ''; S.clr = null; markClient(); if (S.me) draw();
+  }
+  function markClient() {
+    $('tabs').hidden = !!S.cl;
+    document.querySelectorAll('.ph .seg a').forEach(function (a) {
+      var h = a.getAttribute('href'), on = S.cl ? h === 'pricing.html#' + S.cl : h === 'pricing.html';
+      a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+  }
+  function drawClient() {
+    $('main').innerHTML = '<p class="s">Loading…</p>'; S.clr = null; clientGet(0);
+  }
+  function clientGet(off) {
+    var n = S.cseq = (S.cseq || 0) + 1;
+    return rpc('crm_prclient', { client: CLIENTS[S.cl], q: S.cq, section: S.csec, limit: CSTEP, offset: off }).then(function (d) {
+      if (n !== S.cseq || !S.cl) return;   // a newer search or another page is open
+      if (off && S.clr) d.items = S.clr.items.concat(d.items);
+      S.clr = d; clientShow();
+    }).catch(function (e) { if (n !== S.cseq || !S.cl) return; if (!$('cList')) $('main').innerHTML = '<div class="note bad">' + esc(errMsg(e)) + '</div>'; else toast(errMsg(e), true); });
+  }
+  function clientShow() {
+    var d = S.clr, nm = CLIENTS[S.cl];
+    if (!d.all) { $('main').innerHTML = '<div class="card"><h2>' + nm + ' schedule of rates</h2><p class="s">No ' + nm + ' rates loaded yet. They will show here once the ' + nm + ' schedule is loaded.</p></div>'; return; }
+    if (!$('cList')) {
+      $('main').innerHTML = '<div class="bar top1"><input id="cQ" type="search" placeholder="Search item no., page or description…" aria-label="Search the ' + nm + ' schedule of rates" value="' + esc(S.cq) + '">' +
+        '<select id="cS" aria-label="Section"><option value="">All sections</option>' + d.sections.map(function (x) { return '<option value="' + esc(x.section) + '"' + (x.section === S.csec ? ' selected' : '') + '>' + esc(x.section || 'No section') + ' (' + x.n + ')</option>'; }).join('') + '</select></div>' +
+        '<p class="s">' + nm + ' schedule of rates: ' + d.all.toLocaleString('en-GB') + ' items, loaded ' + fdate(d.loaded) + '. Client rates before any contract deduction. Same rates as FM › Schedule of rates (' + esc(d.arza_no) + '): an import there updates this page.</p><div id="cList"></div>';
+      $('cQ').oninput = function () { S.cq = this.value; clearTimeout(redrawT); redrawT = setTimeout(function () { clientGet(0); }, 250); };
+      $('cS').onchange = function () { S.csec = this.value; clientGet(0); };
+    }
+    var L = d.items;
+    $('cList').innerHTML = !L.length ? '<p class="s">No item matches.</p>' :
+      '<div class="tbl"><table data-c="k=Item no.;t=Description;v=Rate B$;m=Unit|Page"><thead><tr><th>Item no.</th><th>Page</th><th>Description</th><th>Unit</th><th class="r">Rate B$</th></tr></thead><tbody>' +
+      L.map(function (r) { return '<tr><td data-l="Item no."><b>' + esc(r.item_id) + '</b></td><td data-l="Page" class="nw">' + esc(r.page) + '</td><td data-l="Description">' + esc(r.description) + (r.remarks ? '<div class="s">' + esc(r.remarks) + '</div>' : '') +
+        '</td><td data-l="Unit">' + esc(r.unit) + '</td><td class="r" data-l="Rate B$"><b>' + money(r.rate) + '</b></td></tr>'; }).join('') + '</tbody></table></div>' +
+      '<p class="s">Showing ' + L.length.toLocaleString('en-GB') + ' of ' + d.total.toLocaleString('en-GB') + '.</p>' + (L.length < d.total ? '<button class="btn" id="cMore" type="button">Load ' + Math.min(CSTEP, d.total - L.length) + ' more</button>' : '');
+    if ($('cMore')) $('cMore').onclick = function () { this.disabled = true; clientGet(L.length); };
+  }
+
   /* ---------- start ---------- */
   document.addEventListener('DOMContentLoaded', function () {
     $('lgForm').onsubmit = signIn;
@@ -1013,6 +1058,9 @@
     document.querySelectorAll('#tabs [data-tg]').forEach(function (b) { b.onclick = function () { setTab(S.last[b.dataset.tg]); }; });
     if (location.hash === '#moved' || location.hash === '#bu') { S.tab = 'bu'; S.bf = location.hash === '#moved' ? 'moved' : ''; markTab(); }
     else if (/^#(top|past|quo|res|match|cap)$/.test(location.hash)) { S.tab = location.hash === '#match' ? 'quo' : location.hash.slice(1); S.match = location.hash === '#match'; markTab(); }
+    route(); window.addEventListener('hashchange', route);
+    document.querySelector('.ph a[href="pricing.html"]').onclick = function (e) { if (!S.cl || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); history.pushState(null, '', 'pricing.html'); route(); };
+    window.addEventListener('popstate', route);
     $('main').addEventListener('click', function (e) { var tr = e.target.closest && e.target.closest('tr[data-code]'); if (tr) openItem(tr.dataset.code); });
     document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[href="#"]'); if (a) e.preventDefault(); }, true);
     try {

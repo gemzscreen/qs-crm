@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.39.0
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.40.0
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -11331,6 +11331,30 @@ begin
     'bids', coalesce((select jsonb_agg(jsonb_build_object('arza_no', b.arza_no, 'bidder', b.bidder, 'amount', b.amount) order by b.arza_no, b.sort, b.id) from tender_bids b join tenders t on t.arza_no = b.arza_no where not crm_is_term(t.arza_no, t.tender_type)), '[]'));
 end $$;
 
+-- v5.40.0: ASOR › MOE / MINDEF / JKR: a client's schedule of rates, read only. Nothing is copied: the rates are the sor_items of that client's
+-- term contract (FM › Schedule of rates), so there is one copy to keep right. A schedule ARZA priced itself is never shown as the client's.
+-- p: client, q (every word in the item no., page, section or description), section, limit, offset
+create or replace function public.crm_prclient(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare me profiles := crm_needs('pricing', 'read'); cl text := upper(btrim(coalesce(p ->> 'client', ''))); v_no text; n_all int; at timestamptz;
+  q text := lower(btrim(coalesce(p ->> 'q', ''))); sec text := coalesce(p ->> 'section', ''); w text[];
+  lim int := least(greatest(coalesce(nullif(p ->> 'limit', '')::int, 200), 1), 500); off int := greatest(coalesce(nullif(p ->> 'offset', '')::int, 0), 0);
+begin
+  if cl not in ('MOE', 'MINDEF', 'JKR') then raise exception 'Client must be MOE, MINDEF or JKR'; end if;
+  -- the contract with the fullest schedule (the newest import when equal)
+  select s.arza_no, count(*), max(s.imported_at) into v_no, n_all, at from sor_items s join tenders t on t.arza_no = s.arza_no left join tc_terms c on c.arza_no = s.arza_no
+    where upper(btrim(t.client_group)) = cl and coalesce(c.sor_basis, 'Client SOR') = 'Client SOR' group by s.arza_no order by count(*) desc, max(s.imported_at) desc limit 1;
+  if v_no is null then return jsonb_build_object('client', cl, 'all', 0, 'total', 0, 'items', '[]'::jsonb, 'sections', '[]'::jsonb); end if;
+  w := array(select x from unnest(regexp_split_to_array(q, '\s+')) x where x <> '');
+  return (with hit as materialized (
+      select s.*, coalesce(substring(upper(s.item_id) from '^[A-Z]+'), '') l, coalesce(substring(s.item_id from '^[A-Za-z]*([0-9]{1,9})')::int, 0) n from sor_items s
+      where s.arza_no = v_no and (sec = '' or coalesce(s.section, '') = sec)
+        and not exists (select 1 from unnest(w) x where strpos(lower(s.item_id || ' ' || coalesce(s.page, '') || ' ' || coalesce(s.section, '') || ' ' || s.description), x) = 0)),
+    pg as (select h.*, row_number() over (order by (lower(h.item_id) = q) desc, length(h.l), h.l, h.n, h.item_id) rn from hit h order by rn limit lim offset off)
+    select jsonb_build_object('client', cl, 'arza_no', v_no, 'all', n_all, 'loaded', crm_fd((at at time zone 'Asia/Brunei')::date), 'total', (select count(*) from hit),
+      'sections', (select jsonb_agg(jsonb_build_object('section', z.section, 'n', z.n) order by length(split_part(z.section, ' ', 1)), z.section) from (select coalesce(section, '') section, count(*) n from sor_items where arza_no = v_no group by 1) z),
+      'items', coalesce((select jsonb_agg(jsonb_build_object('item_id', pg.item_id, 'page', pg.page, 'section', pg.section, 'description', pg.description, 'unit', pg.unit, 'rate', pg.rate, 'remarks', pg.remarks) order by pg.rn) from pg), '[]'::jsonb)));
+end $$;
+
 do $$
 declare f record;
 begin
@@ -11339,7 +11363,7 @@ begin
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
   end loop;
   for f in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where n.nspname = 'public' and p.proname in ('crm_estcheck', 'crm_tbids', 'crm_prmerge', 'crm_tprep', 'crm_tndates', 'crm_tnalerts', 'crm_bidstats') loop
+           where n.nspname = 'public' and p.proname in ('crm_estcheck', 'crm_tbids', 'crm_prmerge', 'crm_tprep', 'crm_tndates', 'crm_tnalerts', 'crm_bidstats', 'crm_prclient') loop
     execute format('revoke all on function %s from public, anon', f.sig);
     execute format('grant execute on function %s to authenticated', f.sig);
   end loop;

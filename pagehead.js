@@ -55,6 +55,7 @@
     $('btnBell').hidden = m.role === 'prv'; $('lnkProf').hidden = m.role === 'prv';   // Pricing viewers have no QS CRM pages
     var e = document.querySelector('.ph a[href="estimate.html"]'), l = document.querySelector('.ph a[href="pricing.html"]');
     if (e) e.hidden = !(perm(m, 'pricing.read') && perm(m, 'tender.read')); if (l) l.hidden = !perm(m, 'pricing.read');
+    var c = document.querySelector('.ph .cls'); if (c) c.hidden = !perm(m, 'pricing.read');   // v5.40.0: MOE / MINDEF / JKR schedules of rates
   }
   function closeAll(but) { document.querySelectorAll('.top .open').forEach(function (d) { if (d !== but) { d.classList.remove('open'); var b = d.querySelector('[aria-expanded]'); if (b) b.setAttribute('aria-expanded', 'false'); } }); }
   function menu(on) { $('top').classList.toggle('mnav', on); $('btnMenu').setAttribute('aria-expanded', String(on)); }
