@@ -2,6 +2,14 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.40.0 — 2026-12-28
+
+- ASOR: three new buttons at the top right, MOE, MINDEF and JKR, for the schedules of rates of these clients. They are on the Rate Library and the Estimate Engine pages.
+- MOE shows the MOE SSOR: search by item no., page or description, pick a section, rates in B$ before any contract deduction. It reads the same rates as FM › Schedule of rates, so there is one copy: an import there updates both. FM › Schedule of rates stays as it is.
+- MINDEF and JKR are ready but empty until their schedules are loaded.
+- Everyone who may open the Rate Library can read these pages. Nothing can be changed there.
+- Database: one new read-only function (crm_prclient), no new table. No Code.gs change.
+
 ## v5.39.0 — 2026-12-28
 
 - RFQ for a tender: when the RFQ has a tender number (ARZA no. T.., e.g. T29), the email, both WhatsApp messages and the RFQ PDF now say that ARZA is tendering for the project, that the request is for tender pricing only and is not an order, and that scope and quantities will be confirmed before any order if the project is awarded.
