@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.42.0
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.42.1
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -10083,6 +10083,9 @@ $$;
 create or replace function public.crm_estnums(w text[]) returns text[] language sql immutable set search_path = public as $$
   select coalesce(array_agg(m[1] order by m[1]), '{}') from unnest(w) x, regexp_matches(x, '(\d+(?:\.\d+)?)', 'g') m
 $$;
+-- v5.42.1: the words of every SOR item are kept with the item (worked out once, when it is imported), so a search does not read 16 000 descriptions again each time
+alter table public.sor_items add column if not exists sor_words text[] generated always as (crm_estwords(description)) stored;
+alter table public.client_sor add column if not exists sor_words text[] generated always as (crm_estwords(description)) stored;
 /* v5.42.0: what kind of work a wording asks for, so that "remove", "fixing only" or "extra over" never fits a full supply-and-install item */
 create or replace function public.crm_estact(w text[]) returns text[] language sql immutable set search_path = public as $$
   select coalesce(array_agg(distinct a order by a), '{}') from unnest(w) x cross join lateral (select case
@@ -10100,12 +10103,12 @@ language sql stable security definer set search_path = public set jit = off set 
   lw as (select id, unnest(w) word from lines),
   cand as materialized (
     select c.*, row_number() over () cid, cardinality(c.w) nw, crm_estunit(c.unit) u from (
-      select 'ssor'::text kind, s.item_id ref, s.description label, s.unit, s.rate value, 'MOE'::text client, s.item_id, coalesce(s.section, '') extra, crm_estwords(s.description) w
+      select 'ssor'::text kind, s.item_id ref, s.description label, s.unit, s.rate value, 'MOE'::text client, s.item_id, coalesce(s.section, '') extra, s.sor_words w
         from sor_items s where s.arza_no = crm_sormoe() and s.rate is not null
       union all select 'csor', c.client || '|' || c.item_id || '|' || (r ->> 'l'), c.description || coalesce(' [' || nullif(r ->> 'l', '') || ']', ''), c.unit, (r ->> 'r')::numeric, c.client, c.item_id, coalesce(c.section, ''),
-          crm_estwords(c.description || ' ' || case when r ->> 'l' ~* '^supplied and fixed$' then '' else r ->> 'l' end)
+          case when r ->> 'l' = '' or r ->> 'l' ~* '^supplied and fixed$' then c.sor_words else array(select unnest(c.sor_words) union select unnest(crm_estwords(r ->> 'l'))) end
         from client_sor c cross join lateral jsonb_array_elements(c.rates) r where r ->> 'r' is not null) c),
-  cw as (select cid, unnest(w) word from cand),
+  cw as (select cid, word from cand, unnest(w) word where word in (select lw.word from lw)),
   hits as (select lw.id, cw.cid, count(*) n from lw join cw on cw.word = lw.word group by lw.id, cw.cid),
   scored as (
     select x.*, row_number() over (partition by x.id, x.kind order by x.s0 desc) k from (

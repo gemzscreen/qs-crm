@@ -401,11 +401,11 @@
       e.onerror = function () { XL = null; no(new Error('The Excel tools did not load - check the internet connection and try again.')); }; document.head.appendChild(e); });
     return XL;
   }
-  /* v5.10.0: the suggestions are worked out 40 lines at a time, so a long BQ never runs into the database's time limit */
+  /* v5.10.0: the suggestions are worked out 25 lines at a time (40 before v5.42.1), so a long BQ never runs into the database's time limit */
   function matchAll(say) {
     var no = S.d.tender.arza_no;
     var step = function (after) {
-      return rpc('crm_esthints', { arza_no: no, n: 40, after: after }).then(function (r) {
+      return rpc('crm_esthints', { arza_no: no, n: 25, after: after }).then(function (r) {
         say('Matching ' + r.done + ' of ' + r.lines + '…'); return r.last == null || r.done >= r.lines ? r : step(r.last); });
     };
     say('Matching…'); return step(0);
