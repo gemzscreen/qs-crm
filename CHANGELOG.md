@@ -2,6 +2,14 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.41.0 — 2026-12-29
+
+- ASOR › MINDEF and JKR: new button Import from Excel, for accounts that may change the Rate Library. It shows the items and rates found per section first, and names every row that must be fixed. Nothing is loaded until you press Load.
+- An item can have several rates, for example by pipe size, or Supplied and Fixed / Fixing Only / Add if Fixing in Repair. They are listed under the item, each with its heading from the book. Search reads these headings too.
+- A new file replaces the whole schedule of that client, only after you tick Replace. Each import is in the activity log.
+- MOE stays as it is: it reads the rates of FM › Schedule of rates. The Estimate Engine still suggests MOE rates only, not MINDEF or JKR.
+- Database: one new table (client_sor) and one new function (crm_prclientimport); crm_prclient also reads the new table. No Code.gs change.
+
 ## v5.40.1 — 2026-12-29
 
 - ASOR › MOE: the button could do nothing after an update, because the browser still used its saved copy of the older page script. Every page now asks for the scripts and styles of its own version, so an update shows at once.

@@ -1003,7 +1003,7 @@
   function dialog(html, bind) { $('dlgBody').innerHTML = html; $('dlg').hidden = false; document.body.classList.add('noscroll'); if (bind) bind(); $('dlg').scrollTop = 0; }
   function closeDialog() { $('dlg').hidden = true; document.body.classList.remove('noscroll'); }
 
-  /* ---------- v5.40.0: client schedules of rates (MOE, MINDEF, JKR), read only. The rates are the ones stored under FM > Schedule of rates: one copy, two screens ---------- */
+  /* ---------- v5.40.0: client schedules of rates (MOE, MINDEF, JKR), read only. The rates are the ones stored under FM > Schedule of rates: one copy, two screens. v5.41.0: a schedule with no FM contract (MINDEF, JKR) is imported here ---------- */
   var CLIENTS = { moe: 'MOE', mindef: 'MINDEF', jkr: 'JKR' }, CSTEP = 200;
   function clientKey() { var k = location.hash.slice(1).toLowerCase(); return Object.prototype.hasOwnProperty.call(CLIENTS, k) ? k : ''; }
   function route() {   // the address decides: pricing.html#moe = the MOE schedule, no client = the Rate Library tabs
@@ -1030,21 +1030,65 @@
   }
   function clientShow() {
     var d = S.clr, nm = CLIENTS[S.cl];
-    if (!d.all) { $('main').innerHTML = '<div class="card"><h2>' + nm + ' schedule of rates</h2><p class="s">No ' + nm + ' rates loaded yet. They will show here once the ' + nm + ' schedule is loaded.</p></div>'; return; }
+    var imp = writer() && S.cl !== 'moe' && (d.own || !d.all);   // a schedule read from FM is changed under FM
+    if (!d.all) {
+      $('main').innerHTML = '<div class="card"><h2>' + nm + ' schedule of rates</h2><p class="s">No ' + nm + ' rates loaded yet. They will show here once the ' + nm + ' schedule is loaded.</p>' + (imp ? '<button class="btn pri" id="cImp" type="button">Import from Excel</button>' : '') + '</div>';
+      if (imp) $('cImp').onclick = clientImport;
+      return;
+    }
     if (!$('cList')) {
       $('main').innerHTML = '<div class="bar top1"><input id="cQ" type="search" placeholder="Search item no., page or description…" aria-label="Search the ' + nm + ' schedule of rates" value="' + esc(S.cq) + '">' +
-        '<select id="cS" aria-label="Section"><option value="">All sections</option>' + d.sections.map(function (x) { return '<option value="' + esc(x.section) + '"' + (x.section === S.csec ? ' selected' : '') + '>' + esc(x.section || 'No section') + ' (' + x.n + ')</option>'; }).join('') + '</select></div>' +
-        '<p class="s">' + nm + ' schedule of rates: ' + d.all.toLocaleString('en-GB') + ' items, loaded ' + fdate(d.loaded) + '. Client rates before any contract deduction. Same rates as FM › Schedule of rates (' + esc(d.arza_no) + '): an import there updates this page.</p><div id="cList"></div>';
+        '<select id="cS" aria-label="Section"><option value="">All sections</option>' + d.sections.map(function (x) { return '<option value="' + esc(x.section) + '"' + (x.section === S.csec ? ' selected' : '') + '>' + esc(x.section || 'No section') + ' (' + x.n + ')</option>'; }).join('') + '</select>' + (imp ? '<button class="btn" id="cImp" type="button">Import from Excel</button>' : '') + '</div>' +
+        '<p class="s">' + nm + ' schedule of rates: ' + d.all.toLocaleString('en-GB') + ' items, loaded ' + fdate(d.loaded) + '. Client rates before any contract deduction.' +
+        (d.own ? '' : ' Same rates as FM › Schedule of rates (' + esc(d.arza_no) + '): an import there updates this page.') + '</p><div id="cList"></div>';
+      if (imp) $('cImp').onclick = clientImport;
       $('cQ').oninput = function () { S.cq = this.value; clearTimeout(redrawT); redrawT = setTimeout(function () { clientGet(0); }, 250); };
       $('cS').onchange = function () { S.csec = this.value; clientGet(0); };
     }
     var L = d.items;
     $('cList').innerHTML = !L.length ? '<p class="s">No item matches.</p>' :
       '<div class="tbl"><table data-c="k=Item no.;t=Description;v=Rate B$;m=Unit|Page"><thead><tr><th>Item no.</th><th>Page</th><th>Description</th><th>Unit</th><th class="r">Rate B$</th></tr></thead><tbody>' +
-      L.map(function (r) { return '<tr><td data-l="Item no."><b>' + esc(r.item_id) + '</b></td><td data-l="Page" class="nw">' + esc(r.page) + '</td><td data-l="Description">' + esc(r.description) + (r.remarks ? '<div class="s">' + esc(r.remarks) + '</div>' : '') +
-        '</td><td data-l="Unit">' + esc(r.unit) + '</td><td class="r" data-l="Rate B$"><b>' + money(r.rate) + '</b></td></tr>'; }).join('') + '</tbody></table></div>' +
+      L.map(function (r) { return '<tr><td data-l="Item no."><b>' + esc(r.item_id) + '</b></td><td data-l="Page" class="nw">' + esc(r.page) + '</td><td data-l="Description">' + esc(r.description) + (r.remarks ? '<div class="s">' + esc(r.remarks) + '</div>' : '') + clientRates(r) +
+        '</td><td data-l="Unit">' + esc(r.unit) + '</td><td class="r" data-l="Rate B$">' + (r.rates && r.rates.length > 1 ? '<span class="nw">' + r.rates.length + ' rates</span>' : '<b>' + money(r.rates ? r.rates[0].r : r.rate) + '</b>') + '</td></tr>'; }).join('') + '</tbody></table></div>' +
       '<p class="s">Showing ' + L.length.toLocaleString('en-GB') + ' of ' + d.total.toLocaleString('en-GB') + '.</p>' + (L.length < d.total ? '<button class="btn" id="cMore" type="button">Load ' + Math.min(CSTEP, d.total - L.length) + ' more</button>' : '');
     if ($('cMore')) $('cMore').onclick = function () { this.disabled = true; clientGet(L.length); };
+  }
+
+  function clientRates(r) {   // several rates: each with its column heading from the book; a single rate shows only its heading, if it has one
+    var L = r.rates || []; if (!L.length || (L.length === 1 && !L[0].l)) return '';
+    if (L.length === 1) return '<div class="s">' + esc(L[0].l) + '</div>';
+    return '<div class="crl">' + L.map(function (x) { return '<div><span>' + esc(x.l || 'Rate') + '</span><b>' + money(x.r) + '</b></div>'; }).join('') + '</div>';
+  }
+  function clientImport() {
+    var k = S.cl, nm = CLIENTS[k], had = S.clr ? S.clr.all : 0;
+    dialog('<h3>Import the ' + nm + ' schedule of rates</h3><p class="s">Excel columns: Item, Rate column, Section, Page, Description, Unit, Rate (B$), Remarks. An item with several rates has one row for each, with the heading of the rate in "Rate column".' +
+      (had ? ' The file replaces the ' + had.toLocaleString('en-GB') + ' items loaded now.' : '') + '</p><input type="file" id="ciFile" accept=".xlsx,.xls" aria-label="Excel file"><div id="ciOut"></div>', function () {
+      $('ciFile').onchange = function () {
+        var f = this.files[0]; if (!f) return;
+        $('ciOut').innerHTML = '<p class="s">Reading ' + esc(f.name) + '…</p>';
+        needXlsx().then(function (X) { return f.arrayBuffer().then(function (buf) {
+          var wb = X.read(buf, { type: 'array' }), r = { found: false };
+          wb.SheetNames.some(function (n) { r = window.ClientRead.read(X.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '', blankrows: true })); return r.found; });
+          if ($('ciOut')) clientCheck(k, f.name, r, had);
+        }); }).catch(function (e) { if ($('ciOut')) $('ciOut').innerHTML = '<div class="note bad">' + esc(errMsg(e)) + '</div>'; });
+      };
+    });
+  }
+  function clientCheck(k, file, r, had) {   // what the file holds, before anything is loaded
+    var nf = function (n) { return n.toLocaleString('en-GB'); }, E = r.errors || [];
+    if (!r.found || (!r.items.length && !E.length)) { $('ciOut').innerHTML = '<div class="note bad">No schedule of rates in this file: a sheet with the columns Item, Description and Rate (B$) is needed. Nothing has changed.</div>'; return; }
+    $('ciOut').innerHTML = '<p><b>' + nf(r.items.length) + ' items, ' + nf(r.rates) + ' rates</b>' + (r.blank ? ', ' + nf(r.blank) + ' without a rate' : '') + '</p>' +
+      (E.length ? '<div class="note bad"><b>Fix in the file first (' + nf(E.length) + '):</b><br>' + E.slice(0, 20).map(esc).join('<br>') + (E.length > 20 ? '<br>…' : '') + '</div>' : '') +
+      '<div class="tbl"><table data-c="t=Section;v=Rates;m=Items"><thead><tr><th>Section</th><th class="r">Items</th><th class="r">Rates</th></tr></thead><tbody>' + r.sections.map(function (x) { return '<tr><td data-l="Section">' + esc(x.section || 'No section') + '</td><td class="r" data-l="Items">' + nf(x.items) + ' items</td><td class="r" data-l="Rates">' + nf(x.rates) + ' rates</td></tr>'; }).join('') + '</tbody></table></div>' +
+      (E.length ? '' : (had ? '<label class="chk"><input type="checkbox" id="ciRep"> Replace the ' + nf(had) + ' items loaded now</label>' : '') + '<div class="bar" style="margin-top:10px"><button class="btn pri" id="ciGo" type="button">Load ' + nf(r.items.length) + ' items into ' + CLIENTS[k] + '</button></div>');
+    if ($('ciGo')) $('ciGo').onclick = function () {
+      var b = this; if (had && !$('ciRep').checked) { toast('Tick Replace first', true); return; }
+      b.disabled = true; b.textContent = 'Loading…';
+      rpc('crm_prclientimport', { client: CLIENTS[k], file: file, replace: !!had, items: r.items }).then(function (d) {
+        toast('Loaded ' + nf(d.items) + ' items, ' + nf(d.rates) + ' ' + d.client + ' rates'); closeDialog();
+        if (S.cl === k) { S.cq = ''; S.csec = ''; drawClient(); }
+      }).catch(function (e) { toast(errMsg(e), true); b.disabled = false; b.textContent = 'Load ' + nf(r.items.length) + ' items into ' + CLIENTS[k]; });
+    };
   }
 
   /* ---------- start ---------- */

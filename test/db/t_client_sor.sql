@@ -1,5 +1,5 @@
 -- v5.40.0 ASOR client schedules of rates (crm_prclient): the MOE tab reads the SOR of the MOE term contract (no copy), search, sections, order, paging,
--- MINDEF / JKR empty until loaded, an ARZA-priced SOR is never shown, rights. Runs after t_review.sql. Synthetic data only.
+-- MINDEF / JKR empty until loaded, their import (v5.41.0), an ARZA-priced SOR is never shown, rights. Runs after t_review.sql. Synthetic data only.
 \set QUIET on
 create or replace function pg_temp.ok(c boolean, msg text) returns void language plpgsql as $$
 begin if c is not true then raise exception 'FAIL: %', msg; end if; raise notice 'ok  %', msg; end $$;
@@ -41,6 +41,35 @@ reset role;
 update public.sor_items set rate = 185 where arza_no = :'tc' and item_id = 'B2';
 select pg_temp.as_user(7);
 select pg_temp.ok((public.crm_prclient('{"client":"MOE","q":"b2"}') -> 'items' -> 0 ->> 'rate')::numeric = 185, 'a change under FM shows at once (one copy)');
+-- v5.41.0: MINDEF / JKR schedules without an FM contract (crm_prclientimport)
+select '{"client":"MINDEF","file":"sample.xlsx","items":[{"item_id":"L2","section":"L Plumber","page":"L/1","description":"Sample pipe","unit":"m","rates":[["Medium, 75mm","10.5"],["Medium, 100mm","1200"]]},
+  {"item_id":"L1","section":"L Plumber","page":"L/1","description":"Sample bend","unit":"No.","rates":[["",3]],"remarks":"note"},{"item_id":"A1","section":"A Excavator","page":"A/1","description":"Sample dig","rates":[["",null]]}]}' as imp \gset
+select pg_temp.as_user(7);
+select pg_temp.err(format('select public.crm_prclientimport(%L)', :'imp'), 'access|not allowed|read', 'Pricing viewer cannot import');
+select pg_temp.as_user(2);
+select public.crm_prclientimport(:'imp') as r \gset
+select pg_temp.ok((:'r'::jsonb ->> 'items')::int = 3 and (:'r'::jsonb ->> 'rates')::int = 3, 'import: 3 items, 3 rates');
+select pg_temp.err(format('select public.crm_prclientimport(%L)', :'imp'), 'tick Replace', 'a loaded schedule is not replaced by accident');
+select pg_temp.err('select public.crm_prclientimport(''{"client":"MOE","items":[{}]}'')', 'FM › Schedule of rates', 'MOE stays under FM');
+select pg_temp.err('select public.crm_prclientimport(''{"client":"JKR","items":[]}'')', 'No items', 'empty file refused');
+select pg_temp.err('select public.crm_prclientimport(''{"client":"JKR","items":[{"item_id":" ","description":"x","rates":[["",1]]}]}'')', 'item no. is missing', 'item no. needed');
+select pg_temp.err('select public.crm_prclientimport(''{"client":"JKR","items":[{"item_id":"A1","rates":[["",1]]}]}'')', 'A1: the description is missing', 'description needed');
+select pg_temp.err('select public.crm_prclientimport(''{"client":"JKR","items":[{"item_id":"A1","description":"x","rates":[["",1]]},{"item_id":"a1","description":"y","rates":[["",1]]}]}'')', 'A1 appears twice', 'same item twice refused');
+select pg_temp.err('select public.crm_prclientimport(''{"client":"JKR","items":[{"item_id":"A1","description":"x"}]}'')', 'rates are missing', 'rates needed');
+select pg_temp.err('select public.crm_prclientimport(''{"client":"JKR","items":[{"item_id":"A1","description":"x","rates":[["","-5"]]}]}'')', 'must be a number', 'negative or text rate refused');
+select pg_temp.err('select public.crm_prclientimport(''{"client":"JKR","items":[{"item_id":"A1","description":"x","rates":[["75mm",1],["75MM ",2]]}]}'')', 'same rate column', 'same heading twice refused');
+select pg_temp.as_user(7);
+select public.crm_prclient('{"client":"MINDEF"}') as r \gset
+select pg_temp.ok((:'r'::jsonb ->> 'own')::boolean and not (:'r'::jsonb ? 'arza_no') and (select string_agg(x ->> 'item_id', ',' order by o) from jsonb_array_elements(:'r'::jsonb -> 'items') with ordinality e(x, o)) = 'L2,L1,A1', 'viewer reads it in the order of the book');
+select pg_temp.ok(:'r'::jsonb -> 'items' -> 0 -> 'rates' = '[{"l":"Medium, 75mm","r":10.50},{"l":"Medium, 100mm","r":1200.00}]' and :'r'::jsonb -> 'items' -> 2 -> 'rates' -> 0 ->> 'r' is null, 'several rates per item, no rate stays blank');
+select pg_temp.ok((public.crm_prclient('{"client":"MINDEF","q":"pipe 100mm"}') ->> 'total')::int = 1 and public.crm_prclient('{"client":"MINDEF","q":"a1"}') -> 'items' -> 0 ->> 'item_id' = 'A1'
+  and (public.crm_prclient('{"client":"MINDEF","section":"L Plumber","limit":1,"offset":1}') -> 'items' -> 0 ->> 'item_id') = 'L1', 'search reads the rate headings too; section and paging');
+select pg_temp.ok((public.crm_prclient('{"client":"MOE"}') ->> 'all')::int = 4 and (public.crm_prclient('{"client":"JKR"}') ->> 'all')::int = 0, 'MOE and JKR are not touched');
+select pg_temp.as_user(2);
+select pg_temp.ok((public.crm_prclientimport('{"client":"MINDEF","replace":true,"items":[{"item_id":"Z1","description":"Sample","rates":[["",1]]}]}') ->> 'replaced')::int = 3, 'replace: the count of the old items comes back');
+select pg_temp.ok((public.crm_prclient('{"client":"MINDEF"}') ->> 'all')::int = 1, 'replace loads the new file only');
+set role authenticated;
+select pg_temp.err('select * from public.client_sor', 'permission denied', 'no direct reading of the table');
 reset role;
 insert into public.tc_terms (arza_no, sor_basis) values (:'tc', 'ARZA-priced SOR') on conflict (arza_no) do update set sor_basis = 'ARZA-priced SOR';
 select pg_temp.as_user(7);
