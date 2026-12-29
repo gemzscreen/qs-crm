@@ -8,6 +8,7 @@
  *   node scripts/version.mjs bump x.y.z       set VERSION + APP.version + version button (then add the CHANGELOG entry in index.html)
  *   node scripts/version.mjs csp              write the Content-Security-Policy of index.html, pricing.html and estimate.html (hashes of their inline scripts);
  *                                             changelog and bump run it too, check fails when it is out of date (v4.1.1)
+ *   bump also writes ?v=x.y.z behind the site's own .js / .css files in the pages, so a browser never runs an older script with a newer page; check fails when one is missing (v5.40.1)
  */
 import fs from 'fs'; import vm from 'vm'; import os from 'os'; import path from 'path'; import crypto from 'crypto'; import { execFileSync } from 'child_process';
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -59,16 +60,22 @@ function cspErrors() {
     return m[0] === `${m[1]}${cspFor(h)}${m[2]}` ? [] : [f + ': Content-Security-Policy is out of date (an inline script changed) — run: node scripts/version.mjs csp']; });
 }
 
+/* v5.40.1: browsers (and the CDN) keep .js / .css files longer than the page itself. A new address per version makes them fetch the right one. vendor/ files carry their own version in the name */
+const ASSET_RE = /(<(?:script|link)\b[^>]*\b(?:src|href)=")((?!vendor\/|https?:|data:|\/\/)[^"?#]+\.(?:js|css))(?:\?v=([^"]*))?(")/g;
+function stamp(h, v) { return h.replace(ASSET_RE, (_, a, f, o, b) => `${a}${f}?v=${v}${b}`); }
+function stampErrors(v) { return CSP_PAGES.filter(f => { const h = rd(f); return stamp(h, v) !== h; }).map(f => `${f}: a script or style address does not carry ?v=${v} - run: node scripts/version.mjs changelog`); }
+function stampWrite(v) { for (const f of CSP_PAGES) { const h = rd(f); fs.writeFileSync(path.join(root, f), stamp(h, v)); } }
+
 const [cmd, arg] = process.argv.slice(2);
 const html = rd('index.html');
 if (cmd === 'notes') { process.stdout.write(notes(changelog(html), arg || version())); }
-else if (cmd === 'changelog') { fs.writeFileSync(path.join(root, 'CHANGELOG.md'), changelogMd(changelog(html))); console.log('CHANGELOG.md written'); cspWrite(); }
+else if (cmd === 'changelog') { fs.writeFileSync(path.join(root, 'CHANGELOG.md'), changelogMd(changelog(html))); console.log('CHANGELOG.md written'); stampWrite(version()); cspWrite(); }
 else if (cmd === 'csp') { cspWrite(); }
 else if (cmd === 'bump') {
   if (!SEMVER.test(arg || '')) throw new Error('Usage: bump x.y.z');
   const old = version(); if (cmp(arg, old) <= 0) throw new Error(`New version ${arg} must be higher than ${old}`);
   let h = html.replace(/(var APP = \{[^}]*version:')[^']+(')/, `$1${arg}$2`).replace(/(id="btnVer"[^>]*>)v[\d.]+(<)/, `$1v${arg}$2`);
-  fs.writeFileSync(path.join(root, 'index.html'), h); fs.writeFileSync(path.join(root, 'VERSION'), arg + '\n'); cspWrite();
+  fs.writeFileSync(path.join(root, 'index.html'), h); fs.writeFileSync(path.join(root, 'VERSION'), arg + '\n'); stampWrite(arg); cspWrite();
   console.log(`Bumped ${old} -> ${arg}. Now add { v:'${arg}', date:'…', items:[…] } at the top of CHANGELOG in index.html, then run: node scripts/version.mjs changelog`);
 }
 else if (cmd === 'check') {
@@ -83,7 +90,7 @@ else if (cmd === 'check') {
   if (sv && cmp(sv, v) > 0) errs.push(`schema.sql header v${sv} is newer than VERSION ${v}`);
   if (gv && cmp(gv, v) > 0) errs.push(`Code.gs header v${gv} is newer than VERSION ${v}`);
   if (entries.length && (!fs.existsSync(path.join(root, 'CHANGELOG.md')) || rd('CHANGELOG.md') !== changelogMd(entries))) errs.push('CHANGELOG.md is out of date — run: node scripts/version.mjs changelog');
-  errs.push(...cspErrors());
+  errs.push(...cspErrors(), ...stampErrors(v));
   if (/document\.write\(\s*'<script src=/.test(html)) errs.push('index.html loads a script with document.write');
   // JavaScript syntax of every inline <script> in index.html, src/*.js, config.js
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'qscrm-'));
