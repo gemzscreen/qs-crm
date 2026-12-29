@@ -2,8 +2,8 @@
  * QS CRM v5.3.0 — Estimate page (estimate.html#T27). The client's blank BQ priced from the rate library:
  * load the blank BQ (B1..Bn bill sheets, read by BQRead), each line gets suggestions from the ARZA SOR build-ups, library resources,
  * past tender build-ups, past tendered rates and the MOE SSOR; QS picks a cost basis (or types a net cost) and the rate = cost x (1 + overhead)
- * x (1 + profit), or a selling rate (SSOR / past BQ rate / typed). SSOR rule (MOE / JKR, Gemz 16 Dec 2026): Conf. C lines take the SSOR rate,
- * never below our cost. "Send to tendered BQ" writes the priced BQ and our tender sum into QS CRM. Frozen once the tender is Submitted or its BQ locked.
+ * x (1 + profit), or a selling rate (SOR / past BQ rate / typed). Class rule (v5.42.0, Gemz 29 Dec 2026): Conf. A / B = ASOR rate; Conf. C lower than
+ * the client's SOR (MOE, MINDEF), or no ASOR rate = SOR + 10% to 20%. "Send to tendered BQ" writes the priced BQ and our tender sum into QS CRM. Frozen once the tender is Submitted or its BQ locked.
  * Same Supabase sign-in as QS CRM. All data through the crm_est* functions.
  */
 /* global PageHead */
@@ -21,8 +21,10 @@
   function errMsg(e) { var m = (e && (e.message || e.error_description)) || String(e); return m.replace(/^AUTH: /, ''); }
   function words(s) { return String(s || '').toLowerCase().split(/\s+/).filter(Boolean); }
   function hit(text, w) { var t = String(text || '').toLowerCase(); return w.every(function (x) { return t.indexOf(x) >= 0; }); }
+  function isSor(k) { return k === 'ssor' || k === 'csor'; }
+  function sorRef(k, ref) { var a = String(ref || '').split('|'); return k === 'csor' ? a[0] + ' ' + a[1] + (a[2] ? ', ' + a.slice(2).join('|') : '') : 'MOE ' + ref; }   // v5.42.0
   function writer() { return !!(S.d && S.d.can_write && S.d.open); }
-  var KIND = { bu: 'ARZA SOR build-up', res: 'Resource', past: 'Past build-up', net: 'Net cost typed', ssor: 'MOE SSOR', pastbq: 'Past tendered rate', rate: 'Rate typed' };
+  var KIND = { bu: 'ARZA SOR build-up', res: 'Resource', past: 'Past build-up', net: 'Net cost typed', ssor: 'MOE SSOR', csor: 'MINDEF / JKR SOR', pastbq: 'Past tendered rate', rate: 'Rate typed' };
 
   /* ---------- sign-in (same session store as QS CRM) ---------- */
   function store() { var ls, ss; try { ls = window.localStorage; ss = window.sessionStorage; } catch (e) { return undefined; }
@@ -93,14 +95,14 @@
       if (S.view === 'unpriced' && l.rate !== null) return false;
       if (S.view === 'flag' && !(l.flags || []).length && !/below cost/.test(l.note || '')) return false;
       if (S.view === 'c' && l.conf !== 'C') return false;
-      if (S.view === 'ssor' && l.skind !== 'ssor') return false;
+      if (S.view === 'ssor' && !isSor(l.skind)) return false;
       return !w.length || hit(l.item_id + ' ' + l.heading + ' ' + l.description + ' ' + l.unit + ' ' + l.note + ' ' + (l.basis || '') + ' ' + l.cref + ' ' + l.sref, w);
     });
   }
   function confB(c) { return c ? '<span class="c c' + esc(c) + '" title="Confidence of the cost basis">' + esc(c) + '</span>' : ''; }
   function flagB(l) {
     var f = (l.flags || []).filter(function (x) { return x !== 'unpriced'; }).map(function (x) { return '<span class="b ' + (x === 'below cost' || x === 'no cost' || x === 'unit differs' || x === 'build-up error' ? 'red' : 'amb') + '">' + esc(x) + '</span>'; });
-    if (/\[SSOR .*below cost\]/.test(l.note || '')) f.push('<span class="b amb" title="' + esc(l.note) + '">SSOR below cost</span>');
+    if (/\[S?SOR [^\]]*below cost\]/.test(l.note || '')) f.push('<span class="b amb" title="' + esc(l.note) + '">SOR below cost</span>');
     return f.join(' ');
   }
   function pickedTxt(x) { return 'You picked this in ' + x.last + (Number(x.n) > 1 ? ' and ' + (x.n - 1) + ' other tender(s)' : '') + (Number(x.score) < 1 ? ', for a similar wording (' + Math.round(x.score * 100) + '%)' : ', for the same wording'); }
@@ -108,17 +110,17 @@
     var h = '';
     if (l.ckind) h += '<div><span class="k">' + esc(KIND[l.ckind]) + '</span> ' + (l.cref && l.ckind !== 'past' ? '<b>' + esc(l.cref) + '</b> ' : '') + confB(l.conf) +
       (l.basis ? '<div class="s">' + esc(l.basis) + '</div>' : '') + '</div>';
-    if (l.skind) h += '<div><span class="k">' + esc(KIND[l.skind]) + '</span> ' + (l.sref && l.skind === 'ssor' ? '<b>' + esc(l.sref) + '</b>' : '') + '</div>';
+    if (l.skind) h += '<div><span class="k">' + esc(KIND[l.skind]) + '</span> ' + (isSor(l.skind) ? '<b>' + esc(sorRef(l.skind, l.sref)) + '</b><div class="s">' + esc(l.src) + (l.swhy ? ' · ' + esc(l.swhy) : '') + (l.srule ? ' · by the class rule' : '') + '</div>' : '') + '</div>';
     if (!h) {
       var hs = l.hint || {}, best = ['bu', 'res', 'past'].map(function (k) { return hs[k] ? { k: k, h: hs[k] } : null; }).filter(Boolean)
         .sort(function (a, b) { return b.h.score - a.h.score; }).slice(0, 2);
-      if (hs.ssor) best.push({ k: 'ssor', h: hs.ssor });
+      ['ssor', 'csor'].forEach(function (k) { if (hs[k]) best.push({ k: k, h: hs[k] }); });
       var lr = hs.learn;   // v5.18.0: what the QS picked before for this wording comes first
       if (lr) best = best.filter(function (x) { return !(x.k === lr.kind && String(x.h.ref) === String(lr.ref)); });
       h = (lr ? '<button type="button" class="hint learn" data-hk="' + esc(lr.kind) + '" data-hr="' + esc(lr.ref) + '" data-id="' + l.id + '" title="' + esc(pickedTxt(lr) + ': ' + lr.label) + '"><em>Picked before</em> ' +
         esc(lr.kind === 'past' ? '' : lr.ref) + ' B$' + money(lr.value) + ' <em>' + esc(lr.last) + '</em></button>' : '') + (best.length ? best.map(function (x) {
         return '<button type="button" class="hint" data-hk="' + x.k + '" data-hr="' + esc(x.h.ref) + '" data-id="' + l.id + '" title="Use this ' + esc(KIND[x.k]) + ' (match ' + Math.round(x.h.score * 100) + '%)">' +
-          '<em>' + esc(x.k === 'bu' ? 'SOR' : x.k === 'res' ? 'Res' : x.k === 'past' ? 'Past' : 'SSOR') + '</em> ' + esc(x.k === 'past' ? '' : x.h.ref) + ' B$' + money(x.h.value) + ' <em>' + Math.round(x.h.score * 100) + '%</em></button>';
+          '<em>' + esc(x.k === 'bu' ? 'ASOR' : x.k === 'res' ? 'Res' : x.k === 'past' ? 'Past' : 'SOR rate') + '</em> ' + esc(x.k === 'past' ? '' : isSor(x.k) ? sorRef(x.k, x.h.ref) : x.h.ref) + ' B$' + money(x.h.value) + ' <em>' + Math.round(x.h.score * 100) + '%</em></button>';
       }).join('') : lr ? '' : '<span class="s">no match — click the line</span>');
     }
     return h;
@@ -139,26 +141,24 @@
       '</div>';
     if (!d.exists) {
       html += '<div class="card"><h3>Load the client’s blank BQ</h3><p class="s">Excel with bill sheets B1, B2 … (header row Page | Item | Description | Qty | Unit | Rate | Amount), or a single BQ / SOQ sheet. ' +
-        'Each line is matched against the rate library and the MOE SSOR; nothing is priced until you choose.</p>' +
+        'Each line is matched against the rate library and the MOE and MINDEF schedules of rates; nothing is priced until you choose.</p>' +
         (w ? '<button class="btn pri" id="bLoad" type="button">Load blank BQ…</button>' : '<p class="s">The QS loads it.</p>') + '</div>';
       $('main').innerHTML = html; wire(); return;
     }
-    html += '<div class="tiles">' + tile(d.priced + ' / ' + all.length, 'lines priced', d.priced === all.length ? 'ok' : 'amb') + tile('B$' + money(d.total), 'estimate total', '') +
+    html += '<div class="tiles">' + tile(d.priced + ' / ' + all.length, 'lines priced', d.priced === all.length ? 'ok' : 'amb') + tile('B$' + money(d.total), 'estimate total' + (Number(d.total_plain) !== Number(d.total) ? ' (B$' + money(d.total_plain) + ' without the SOR uplift)' : ''), '') +
       tile('B$' + money(d.cost), 'net cost (priced lines + prelims)', '') + tile(pctf(d.ga) || '0%', d.prelims_mode === 'spread' ? 'prelims spread as GA% (B$' + money(d.prelims_net) + ')' : 'prelims priced in the bills (B$' + money(d.prelims_net) + ' net)', '') + tile('B$' + money(margin) + (mAmt ? ' <small>(' + pctf(margin / mAmt) + ')</small>' : ''), 'margin after prelims, on ' + costed.length + ' costed lines', margin < 0 ? 'red' : 'ok') +
-      tile(below, 'below cost / SSOR below cost', below ? 'red' : '') + tile(all.filter(function (l) { return l.skind === 'ssor'; }).length, 'lines at SSOR rate', '') + '</div>';
+      tile(below, 'below cost / SOR below cost', below ? 'red' : '') + tile(all.filter(function (l) { return isSor(l.skind); }).length, 'lines at SOR rate', '') + '</div>';
     html += '<div class="pcol" data-pcol="Mark-up and tools"><div class="card2"><div class="set">' +
       '<div><label for="sOh">Overhead %</label><input id="sOh" class="p" type="number" step="0.1" min="0" max="100" value="' + esc(d.oh == null ? '' : Math.round(d.oh * 10000) / 100) + '"' + (w ? '' : ' disabled') + '></div>' +
       '<div><label for="sPr">Profit %</label><input id="sPr" class="p" type="number" step="0.1" min="0" max="100" value="' + esc(d.pr == null ? '' : Math.round(d.pr * 10000) / 100) + '"' + (w ? '' : ' disabled') + '></div>' +
-      '<label class="chk"><input id="sSsor" type="checkbox"' + (d.ssor_rule ? ' checked' : '') + (w ? '' : ' disabled') + '> SSOR rule (MOE / JKR)</label>' +
       (w ? '<button class="btn" id="bSet" type="button">Save mark-up</button>' : '') +
-      '<span class="s" style="flex:1 1 220px">Rate = net cost × (1 + overhead) × (1 + profit). Library default ' + pctf(d.oh_lib) + ' + ' + pctf(d.pr_lib) + '; a line can have its own.' +
-      (d.ssor_rule ? ' SSOR rule: Conf. C lines take the matched SSOR rate unless it is below our cost.' : '') + '</span></div></div>';
+      '<span class="s" style="flex:1 1 220px">Rate = net cost × (1 + overhead) × (1 + profit). Library default ' + pctf(d.oh_lib) + ' + ' + pctf(d.pr_lib) + '; a line can have its own. The class rule adds ' + pctf(d.sor_up) + ' to a SOR rate' + (d.sor_why ? ' (' + esc(d.sor_why) + ')' : '') + ', nothing more on top.</span></div></div>';
     if (w) html += '<div class="acts" style="margin-bottom:12px"><button class="btn" id="bLoad" type="button">Reload blank BQ…</button>' +
-      '<button class="btn" id="bHint" type="button" title="Match every line again with the library and the SSOR as they are now. Nothing is priced by it">Find suggestions</button>' +
+      '<button class="btn" id="bHint" type="button" title="Match every line again with the library and the schedules of rates as they are now. Nothing is priced by it">Find suggestions</button>' +
       '<button class="btn" id="bAccLn" type="button" title="Unpriced lines with exactly the same wording and unit as a line you priced before take the same basis, at today\'s price">Accept earlier picks</button>' +
       '<button class="btn" id="bAccBu" type="button" title="Unpriced lines take their best ARZA SOR build-up when the match is 60% or more and the unit is the same">Accept build-up matches</button>' +
       '<button class="btn" id="bAccRes" type="button" title="Unpriced lines take their best library resource when the match is 60% or more and the unit is the same. Material prices have no labour, so they are only taken for lines that say supply only">Accept resource matches</button>' +
-      (d.ssor_rule ? '<button class="btn" id="bSsor" type="button" title="Conf. C lines take the matched SSOR rate (60%+ match), never below our cost">Apply SSOR rule</button>' : '') +
+      '<button class="btn" id="bRule" type="button" title="Conf. A and B keep the ASOR rate. Conf. C below the SOR, or no ASOR rate = SOR + 10% to 20%. You see the result before anything is saved">Class rule…</button>' +
       '<span style="flex:1"></span><button class="btn" id="bChk" type="button" title="Lines and prices to look at before this estimate goes out">Check before sending</button><button class="btn" id="bXl" type="button">Priced BQ (Excel)</button><button class="btn pri" id="bSend" type="button">Send to tendered BQ…</button></div>';
     if (!w) html += '<div class="acts" style="margin-bottom:12px"><button class="btn" id="bXl" type="button">Priced BQ (Excel)</button></div>';
     html += '</div>';
@@ -168,7 +168,7 @@
     if (S.pane === 'prelims') { $('main').innerHTML = html + prelimsPane(); wire(); return; }
     html += '<div class="bar"><input id="fQ" type="search" placeholder="Search item, description, basis…" value="' + esc(S.q) + '">' +
       '<select id="fB"><option value="">All bills</option>' + bills().map(function (b) { return '<option' + (b === S.bill ? ' selected' : '') + '>' + esc(b) + '</option>'; }).join('') + '</select>' +
-      '<select id="fV">' + [['', 'All lines'], ['unpriced', 'Unpriced'], ['flag', 'Flagged'], ['c', 'Conf. C'], ['ssor', 'At SSOR rate']]
+      '<select id="fV">' + [['', 'All lines'], ['unpriced', 'Unpriced'], ['flag', 'Flagged'], ['c', 'Conf. C'], ['ssor', 'At SOR rate']]
         .map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === S.view ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>';
     var body = '', cur = null, sub = 0, sc = 0;
     function subRow() { return cur === null ? '' : '<tr class="bsum"><td colspan="6" data-l="">Bill ' + esc(cur) + ' total</td><td class="r" data-l="Net cost">' + money(sc) + '</td><td></td><td class="r" data-l="Amount B$">' + money(sub) + '</td><td></td></tr>'; }
@@ -209,7 +209,7 @@
     return '<div class="card2"><div class="set"><div style="flex:1 1 320px"><label for="pMode">How the prelims are tendered</label><select id="pMode"' + dis + '>' +
       [['spread', 'Spread over the rates as GA% (client BQ has no prelims bill)'], ['separate', 'Priced in the client’s prelims bill (this list is the cost check)']]
         .map(function (o) { return '<option value="' + o[0] + '"' + (d.prelims_mode === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
-      '<span class="s" style="flex:1 1 260px">GA% = prelims net cost ÷ net cost of the cost-based lines (lines at an SSOR or typed rate do not carry it). Now ' + (pctf(d.ga) || '0%') + ' on B$' + money(d.prelims_net) + '.</span></div></div>' +
+      '<span class="s" style="flex:1 1 260px">GA% = prelims net cost ÷ net cost of the cost-based lines (lines at a SOR or typed rate do not carry it, except those set by the class rule). Now ' + (pctf(d.ga) || '0%') + ' on B$' + money(d.prelims_net) + '.</span></div></div>' +
       '<div class="tbl"><table class="ed"><thead><tr><th>Item</th><th>Description</th><th>Unit</th><th class="r">Qty</th><th class="r">Net rate B$</th><th class="r">Net cost B$</th><th>Note</th></tr></thead><tbody id="pBody">' +
       items.map(function (x, i) {
         return '<tr data-pi="' + i + '"><td data-l="Item"><input data-f="item" value="' + esc(x.item) + '" style="width:70px"' + dis + '></td>' +
@@ -257,7 +257,7 @@
     if ($('bHint')) $('bHint').onclick = function () { var b = this; busy(true);
       matchAll(function (t) { b.textContent = t; }).then(function (r) { toast(r.with_hints + ' of ' + r.lines + ' lines have suggestions'); return reload(); })
         .catch(function (e) { toast(errMsg(e), true); return reload(); }); };
-    if ($('bSsor')) $('bSsor').onclick = function () { accept({ ssor: true }, 'SSOR'); };
+    if ($('bRule')) $('bRule').onclick = ruleDlg;
     if ($('bSend')) $('bSend').onclick = sendDlg;
     if ($('bXl')) $('bXl').onclick = exportXlsx;
     document.querySelectorAll('tr[data-id]').forEach(function (r) { r.onclick = function (ev) { if (ev.target.closest('.hint')) return; pick(Number(r.dataset.id)); }; });
@@ -273,30 +273,30 @@
   }
   function use(id, k, ref) {
     var p = { id: id };
-    if (k === 'ssor' || k === 'pastbq') { p.skind = k; p.sref = ref; } else { p.ckind = k; p.cref = ref; }
+    if (isSor(k) || k === 'pastbq') { p.skind = k; p.sref = ref; } else { p.ckind = k; p.cref = ref; }
     return act('crm_estline', p, 'Line priced', true);
   }
   function saveSet() {
     var oh = $('sOh').value.trim(), pr = $('sPr').value.trim();
-    act('crm_estset', { oh: oh === '' ? null : Number(oh) / 100, pr: pr === '' ? null : Number(pr) / 100, ssor_rule: $('sSsor').checked }, 'Mark-up saved');
+    act('crm_estset', { oh: oh === '' ? null : Number(oh) / 100, pr: pr === '' ? null : Number(pr) / 100 }, 'Mark-up saved');
   }
   function accept(p, what) {
     act('crm_estaccept', p, function (r) {
-      return p.ssor ? 'SSOR rule: ' + r.applied + ' line(s) at SSOR' + (r.below_cost ? ', ' + r.below_cost + ' kept (SSOR below our cost)' : '') + (r.skipped ? ', ' + r.skipped + ' left (unit differs)' : '')
-        : r.applied + ' line(s) priced from ' + (p.kind === 'learn' ? 'your ' : 'the suggested ') + what + (r.skipped ? ', ' + r.skipped + ' left for you (unit differs, material only or past job total)' : '');
+      return r.applied + ' line(s) priced from ' + (p.kind === 'learn' ? 'your ' : 'the suggested ') + what + (r.skipped ? ', ' + r.skipped + ' left for you (unit differs, material only or past job total)' : '');
     });
   }
 
   /* ---------- one line: all suggestions, typed cost / rate, own mark-up ---------- */
   function openDlg(html) { $('dlgBody').innerHTML = html; $('dlg').hidden = false; document.body.classList.add('noscroll'); }
   function closeDlg() { $('dlg').hidden = true; $('dlgBody').innerHTML = ''; document.body.classList.remove('noscroll'); }
-  /* v5.18.0: our floor, our usual rate and the SSOR for one line */
+  /* v5.18.0: our floor, our usual rate and the closest SOR rates for one line */
   function threeFigs(l) {
     if (l.cost == null) return '';
     var c = Number(l.cost_x != null ? l.cost_x : l.cost), ours = Math.round(c * (1 + (Number(l.ga) || 0)) * (1 + (Number(l.oh) || 0)) * (1 + (Number(l.pr) || 0)) * 100) / 100;
-    var h = (l.hint || {}).ssor, same = h && unitKey(h.unit) === unitKey(l.unit);
+    var sr = ['ssor', 'csor'].map(function (k) { var h = (l.hint || {})[k]; if (!h || unitKey(h.unit) !== unitKey(l.unit)) return '';
+      return '<b>B$' + money(h.value) + '</b> <span class="s">' + esc(sorRef(k, h.ref)) + ', ' + Math.round(h.score * 100) + '% match' + (h.firm ? '' : ', loose') + (h.doubt ? ', doubtful' : '') + (Number(h.value) < c ? ', below our cost' : '') + '</span>'; }).filter(Boolean);
     return '<div class="kv figs"><div><span>Net cost (our floor)</span><b>B$' + money(c) + '</b></div><div><span>Our usual rate (cost + mark-up)</span><b>B$' + money(ours) + '</b></div>' +
-      '<div><span>SSOR (closest match)</span>' + (same ? '<b>B$' + money(h.value) + '</b> <span class="s">' + esc(h.ref) + ', ' + Math.round(h.score * 100) + '% match' + (Number(h.value) < c ? ', below our cost' : '') + '</span>' : '<span class="s">none in the same unit</span>') + '</div></div>';
+      '<div><span>SOR rate (closest match)</span>' + (sr.length ? sr.join('<br>') : '<span class="s">none in the same unit</span>') + '</div></div>';
   }
   function unitKey(u) { var k = String(u || '').toLowerCase().replace(/[^a-z0-9]/g, ''); return { sqm: 'm2', cum: 'm3', lm: 'm', rm: 'm', no: 'nr', nos: 'nr', pcs: 'nr', each: 'nr', ea: 'nr', unit: 'nr', units: 'nr' }[k] || k; }
   function pick(id) {
@@ -305,7 +305,7 @@
     openDlg('<h2>' + esc(l.item_id) + '</h2><p>' + (l.heading ? '<span class="s">' + esc(l.heading) + '</span><br>' : '') + esc(l.description) + '</p>' +
       '<div class="kv"><div><span>Qty / unit</span>' + qtyf(l.qty) + ' ' + esc(l.unit) + '</div><div><span>Now</span>' + (l.rate != null ? 'B$' + money(l.rate) + ' (amount B$' + money(l.amount) + ')' : 'not priced') + '</div>' +
       '<div><span>Cost basis</span>' + (l.ckind ? esc(KIND[l.ckind]) + ' ' + esc(l.cref) + ' ' + confB(l.conf) + ' — cost B$' + money(l.cost) : '—') + '</div>' +
-      '<div><span>Selling rate</span>' + (l.skind ? esc(KIND[l.skind]) + ' ' + esc(l.sref) + ' B$' + money(l.srate) : '— (cost + mark-up)') + '</div></div>' + threeFigs(l) +
+      '<div><span>Selling rate</span>' + (l.skind ? esc(KIND[l.skind]) + ' ' + esc(isSor(l.skind) ? sorRef(l.skind, l.sref) + ' B$' + money(l.sbase) + (Number(l.sup) ? ' + ' + pctf(l.sup) + ' =' : ' as it is =') : l.sref) + ' B$' + money(l.srate) : '— (cost + mark-up)') + '</div></div>' + threeFigs(l) +
       (w ? '<div class="card2"><div class="set">' +
         '<div><label for="dNet">Net cost B$</label><input id="dNet" class="p" type="number" step="0.01" min="0" value="' + esc(l.ckind === 'net' ? l.cnet : '') + '"></div><button class="btn" id="dNetGo" type="button">Use net cost</button>' +
         '<div><label for="dRate">Rate B$</label><input id="dRate" class="p" type="number" step="0.01" min="0" value="' + esc(l.skind === 'rate' ? l.srate : '') + '"></div><button class="btn" id="dRateGo" type="button">Use rate</button></div>' +
@@ -315,6 +315,9 @@
           return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('') + '</select></div>' +
         '<div style="flex:1 1 200px"><label for="dNote">Note</label><input id="dNote" type="text" maxlength="500" value="' + esc(l.note) + '"></div>' +
         '<button class="btn" id="dSave" type="button">Save</button></div>' +
+        (isSor(l.skind) ? '<div class="set" style="margin-top:8px"><div><label for="dUp">Uplift on this SOR rate %</label><input id="dUp" class="p" type="number" step="1" min="0" max="20" placeholder="' + esc(pctf(S.d.sor_up)) + '" value="' + esc(l.sup_own == null ? '' : Math.round(l.sup_own * 10000) / 100) + '"></div>' +
+          '<div style="flex:1 1 200px"><label for="dWhy">Market reason (needed above 10%)</label><input id="dWhy" type="text" maxlength="300" value="' + esc(l.swhy) + '"></div><button class="btn" id="dUpGo" type="button">Set uplift</button>' +
+          '<span class="s" style="flex:1 1 100%">10% to 20%, or 0 for the SOR as it is. Blank = the uplift of the tender.</span></div>' : '') +
         '<div class="acts" style="margin-top:8px">' + (l.ckind ? '<button class="btn" id="dClrC" type="button">Clear cost basis</button>' : '') +
         (l.skind ? '<button class="btn" id="dClrS" type="button">Clear selling rate (back to cost + mark-up)</button>' : '') + '</div></div>' : '') +
       '<h3>Suggestions</h3><div class="bar"><input id="dQ" type="search" placeholder="Other words to search for…"><button class="btn" id="dQGo" type="button">Search</button></div>' +
@@ -328,29 +331,65 @@
         p.conf = $('dConf').value;
         act('crm_estline', p, 'Line saved', true);
       };
+      if ($('dUpGo')) $('dUpGo').onclick = function () { var v = $('dUp').value.trim(); act('crm_estline', { id: id, sup: v === '' ? null : Number(v) / 100, swhy: $('dWhy').value.trim() }, 'Uplift saved', true); };
       if ($('dClrC')) $('dClrC').onclick = function () { act('crm_estline', { id: id, ckind: '' }, 'Cost basis cleared', true); };
       if ($('dClrS')) $('dClrS').onclick = function () { act('crm_estline', { id: id, skind: '' }, 'Selling rate cleared', true); };
     }
     function sugg(q) {
       $('dSug').textContent = 'Loading…';
       rpc('crm_estsuggest', { arza_no: S.d.tender.arza_no, id: id, q: q || '' }).then(function (r) {
-        var groups = [['learn', 'Picked before'], ['bu', 'ARZA SOR build-ups (cost)'], ['res', 'Library resources (cost)'], ['past', 'Past tender build-ups (cost, Conf. C)'], ['ssor', 'MOE SSOR (selling rate)'], ['pastbq', 'Past tendered rates (selling rate)']];
+        var groups = [['learn', 'Picked before'], ['bu', 'ARZA SOR build-ups (cost)'], ['res', 'Library resources (cost)'], ['past', 'Past tender build-ups (cost, Conf. C)'], ['ssor', 'MOE SSOR (selling rate, + ' + pctf(S.d.sor_up) + ' when used)'], ['csor', 'MINDEF / JKR schedule of rates (selling rate, + ' + pctf(S.d.sor_up) + ' when used)'], ['pastbq', 'Past tendered rates (selling rate)']];
         $('dSug').innerHTML = !r.length ? 'No match. Try other words, or type a net cost or rate above.' : groups.map(function (g) {
           var xs = r.filter(function (x) { return x.kind === g[0]; }); if (!xs.length) return '';
           return '<h3>' + g[1] + '</h3><div class="tbl"><table><thead><tr><th class="r">Match</th><th>Ref</th><th>Description</th><th>Unit</th><th class="r">B$</th><th>Conf.</th><th></th></tr></thead><tbody>' +
             xs.map(function (x) {
-              return '<tr><td class="r" data-l="Match"><span class="sc">' + Math.round(x.score * 100) + '%</span></td><td data-l="Ref"><b>' + esc(g[0] === 'past' || g[0] === 'pastbq' ? x.extra : x.use === 'past' || x.use === 'pastbq' ? x.last : x.ref) + '</b></td>' +
-                '<td data-l="Description">' + esc(x.label) + (g[0] === 'learn' ? '<div class="s">' + esc(KIND[x.use] + '. ' + pickedTxt(x)) + '</div>' : '') + '</td><td data-l="Unit">' + esc(x.unit) + (x.unit && l.unit && String(x.unit).toLowerCase() !== String(l.unit).toLowerCase() ? ' <span class="b amb" title="Unit differs from the BQ line">unit</span>' : '') +
+              return '<tr><td class="r" data-l="Match"><span class="sc">' + Math.round(x.score * 100) + '%</span></td><td data-l="Ref"><b>' + esc(g[0] === 'past' || g[0] === 'pastbq' ? x.extra : x.use === 'past' || x.use === 'pastbq' ? x.last : isSor(g[0]) ? sorRef(g[0], x.ref) : x.ref) + '</b></td>' +
+                '<td data-l="Description">' + esc(x.label) + (g[0] === 'learn' ? '<div class="s">' + esc(KIND[x.use] + '. ' + pickedTxt(x)) + '</div>' : '') +
+                (isSor(g[0]) ? '<div class="s">' + (x.firm ? 'same work, size and unit' : 'loose match: check the work, size and unit') + (x.doubt ? ' <span class="b amb">doubtful: ' + esc(x.doubt) + '</span>' : '') +
+                  (S.d.me && (S.d.me.perms || []).indexOf('pricing.write') >= 0 && x.doubt !== 'whole-dollar rate under B$10' ? ' <button class="btn" type="button" data-dk="' + g[0] + '" data-dr="' + esc(x.ref) + '" data-dc="' + (x.doubt ? 1 : '') + '" title="The class rule never uses a doubtful SOR rate">' + (x.doubt ? 'Clear the mark' : 'Mark doubtful') + '</button>' : '') + '</div>' : '') + '</td><td data-l="Unit">' + esc(x.unit) + (x.unit && l.unit && String(x.unit).toLowerCase() !== String(l.unit).toLowerCase() ? ' <span class="b amb" title="Unit differs from the BQ line">unit</span>' : '') +
                 '</td><td class="r" data-l="B$">' + money(x.value) + '</td><td data-l="Conf.">' + confB(x.conf) + '</td><td data-l="">' +
                 (w ? '<button class="btn" type="button" data-uk="' + esc(x.use || g[0]) + '" data-ur="' + esc(x.ref) + '">Use</button>' : '') + '</td></tr>';
             }).join('') + '</tbody></table></div>';
         }).join('');
         document.querySelectorAll('#dSug [data-uk]').forEach(function (b) { b.onclick = function () { use(id, b.dataset.uk, b.dataset.ur); }; });
+        document.querySelectorAll('#dSug [data-dk]').forEach(function (b) { b.onclick = function () { b.disabled = true;
+          rpc('crm_sordoubt', { kind: b.dataset.dk, ref: b.dataset.dr, clear: !!b.dataset.dc }).then(function () { toast(b.dataset.dc ? 'Mark cleared' : 'Marked doubtful: the class rule will not use it'); sugg(q); }).catch(function (e) { b.disabled = false; toast(errMsg(e), true); }); }; });
       }).catch(function (e) { $('dSug').textContent = errMsg(e); });
     }
     $('dQGo').onclick = function () { sugg($('dQ').value); };
     $('dQ').onkeydown = function (ev) { if (ev.key === 'Enter') sugg(this.value); };
     sugg('');
+  }
+
+  /* ---------- v5.42.0: the class rule (crm_estrule): shown first, saved only on Apply ---------- */
+  var RACT = [['lift', 'SOR + uplift', 'Conf. C and lower than the SOR, or no ASOR rate'], ['loose', 'SOR match not firm', 'Nothing changed: open the line and use the SOR rate if it is the same work'],
+    ['rfq', 'No ASOR rate and no SOR match', 'Build up a rate and send an RFQ'], ['asor', 'ASOR match not accepted yet', 'Accept it first, then run the rule again'], ['fix', 'Cost basis to correct first', 'Nothing changed']];
+  function ruleHtml(r) {
+    var L = r.lines || [], n = function (a) { return L.filter(function (x) { return x.act === a; }).length; };
+    return '<div class="kv figs"><div><span>Total with the rule</span><b>B$' + money(r.total) + '</b></div><div><span>Without the uplift</span><b>B$' + money(r.total_plain) + '</b></div><div><span>Difference</span><b>B$' + money(Number(r.total) - Number(r.total_plain)) + '</b></div></div>' +
+      '<p class="s">' + n('ab') + ' line(s) keep the ASOR rate as Conf. A or B, ' + n('keep') + ' Conf. C line(s) keep it because it is not lower than the SOR or no SOR item fits. Rates you picked or typed yourself are not touched. ' +
+      'Without the uplift = our own rate, or the plain SOR rate where we have none.</p>' +
+      RACT.map(function (a) { var xs = L.filter(function (x) { return x.act === a[0]; }); if (!xs.length) return ''; var up = a[0] === 'lift';
+        return '<h3>' + a[1] + ' (' + xs.length + ')</h3><p class="s">' + a[2] + '.</p><div class="tbl chk"><table data-c="k=Item;t=Description;v=' + (up ? 'Rate B$' : 'Our rate B$') + ';m=' + (up ? 'SOR B$:|Our rate B$:' : 'Why') + '"><thead><tr><th>Item</th><th>Description</th><th class="r">Our rate B$</th>' +
+          (up ? '<th class="r">SOR B$</th><th class="r">Rate B$</th>' : '<th>Why</th>') + '</tr></thead><tbody>' + xs.slice(0, 200).map(function (x) {
+            return '<tr class="click" data-chk="' + x.id + '"><td data-l="Item"><b>' + esc(x.item_id) + '</b></td><td data-l="Description">' + esc(x.description) + (up ? '<div class="s">' + esc(x.ref + ': ' + x.match) + '</div>' : '') + '</td><td class="r" data-l="Our rate B$">' + money(x.ours) + (x.conf ? ' ' + confB(x.conf) : '') + '</td>' +
+              (up ? '<td class="r" data-l="SOR B$">' + money(x.sor) + '<div class="s">+ ' + pctf(x.up) + '</div></td><td class="r" data-l="Rate B$"><b>' + money(x.rate) + '</b></td>' : '<td data-l="Why">' + esc(x.text || '—') + '</td>') + '</tr>'; }).join('') +
+          '</tbody></table></div>' + (xs.length > 200 ? '<p class="s">The first 200 are shown.</p>' : ''); }).join('');
+  }
+  function ruleDlg() {
+    var d = S.d;
+    openDlg('<h2>Class rule — ' + esc(d.tender.arza_no) + '</h2><p class="s">Conf. A or B: the ASOR rate. Conf. C lower than the SOR, or no ASOR rate: SOR + uplift. MOE first, then MINDEF; the client’s own schedule before both. Our rate is compared with GA, overhead and profit in it.</p>' +
+      '<div class="card2"><div class="set"><div><label for="rUp">Uplift on the SOR %</label><input id="rUp" class="p" type="number" step="1" min="0" max="20" value="' + esc(Math.round(d.sor_up * 10000) / 100) + '"></div>' +
+      '<div style="flex:1 1 220px"><label for="rWhy">Market reason (needed above 10%)</label><input id="rWhy" type="text" maxlength="300" value="' + esc(d.sor_why) + '"></div><button class="btn" id="rGo" type="button">Show</button>' +
+      '<span class="s" style="flex:1 1 100%">10% to 20%. Put 0 only where the client’s SOR is the rate as it is (OCCM, MOE FM scope). Do not add another price-risk uplift on the same lines.</span></div></div>' +
+      '<div id="rBox" class="s">Matching…</div><div class="acts"><button class="btn" id="rCancel" type="button">Cancel</button><button class="btn pri" id="rApply" type="button" disabled>Apply</button></div>');
+    var ask = function (apply) { return { arza_no: d.tender.arza_no, up: Number($('rUp').value || 0) / 100, why: $('rWhy').value.trim(), apply: !!apply }; };
+    var show = function () { $('rApply').disabled = true;
+      return rpc('crm_estrule', ask()).then(function (r) { if (!$('rBox')) return; $('rBox').className = ''; $('rBox').innerHTML = ruleHtml(r); bindCheck(); $('rApply').disabled = false; })
+        .catch(function (e) { if ($('rBox')) { $('rBox').className = 'note bad'; $('rBox').textContent = errMsg(e); } }); };
+    $('rCancel').onclick = closeDlg; $('rGo').onclick = show; $('rUp').oninput = function () { $('rApply').disabled = true; };
+    $('rApply').onclick = function () { var p = ask(true); delete p.arza_no; act('crm_estrule', p, function (r) { return r.lifted + ' line(s) at SOR + ' + pctf(r.up) + ', total B$' + money(r.total); }, true).then(function () { if ($('rApply')) $('rApply').disabled = false; }); };
+    matchAll(function (t) { if ($('rBox')) $('rBox').textContent = t; }).then(function () { if ($('rBox')) return show(); }).catch(function (e) { if ($('rBox')) { $('rBox').className = 'note bad'; $('rBox').textContent = 'The matching stopped: ' + errMsg(e); } });
   }
 
   /* ---------- load the blank BQ ---------- */
@@ -448,7 +487,7 @@
       var r = 6, at = {}, lines = d.lines || [];
       lines.forEach(function (l) {
         at[l.id] = r;
-        var basis = (l.ckind ? KIND[l.ckind] + (l.cref && l.ckind !== 'past' ? ' ' + l.cref : '') + (l.basis ? ' - ' + l.basis : '') : '') + (l.skind ? (l.ckind ? ' | ' : '') + 'Selling: ' + KIND[l.skind] + (l.sref && l.skind === 'ssor' ? ' ' + l.sref : '') : '');
+        var basis = (l.ckind ? KIND[l.ckind] + (l.cref && l.ckind !== 'past' ? ' ' + l.cref : '') + (l.basis ? ' - ' + l.basis : '') : '') + (l.skind ? (l.ckind ? ' | ' : '') + 'Selling: ' + KIND[l.skind] + (isSor(l.skind) ? ' ' + l.src + (l.swhy || (Number(l.sup) > 0.1 && d.sor_why) ? '. Reason: ' + (l.swhy || d.sor_why) : '') : '') : '');
         var cost = l.cost_x != null ? Number(l.cost_x) : (l.cost != null ? Number(l.cost) : null), sell = !!l.skind;
         cell(R, r, 1, l.item_id); cell(R, r, 2, l.description + (l.note ? '  [' + l.note + ']' : '')); cell(R, r, 3, l.unit); cell(R, r, 4, l.qty == null ? null : Number(l.qty), { fmt: '#,##0.00' });
         cell(R, r, 5, basis || 'NOT PRICED'); cell(R, r, 6, l.conf || '');
@@ -464,13 +503,13 @@
       });
       var rEnd = Math.max(r - 1, 6);
       R.addConditionalFormatting({ ref: 'N6:N' + rEnd, rules: [{ type: 'expression', formulae: ['OR($N6="BELOW COST",$N6="NOT PRICED")'], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: RED } }, font: { bold: true, color: { argb: 'FFA8322D' } } } }] });
-      R.getCell('B' + (r + 1)).value = 'Yellow = own / bill mark-up or a selling rate (SSOR, past tendered rate, typed). Everything else follows the formula.'; R.getCell('B' + (r + 1)).font = { italic: true, size: 9 };
+      R.getCell('B' + (r + 1)).value = 'Yellow = own / bill mark-up or a selling rate (SOR + uplift, past tendered rate, typed). Everything else follows the formula.'; R.getCell('B' + (r + 1)).font = { italic: true, size: 9 };
       // bills
       var billTot = [];
       bl.forEach(function (b, i) {
         var W = bs[i], rr = 6;
-        title(W, 'BILL ' + b.bill, 'Client layout (columns A-F). Grey columns G-H are internal: hide or delete them for the client copy.', [12, 48, 10, 8, 13, 14, 13, 7]);
-        head(W, 5, ['Item', 'Description', 'Qty', 'Unit', 'Rate (B$)', 'Amount (B$)', 'Net cost (B$)', 'Conf.'], 7);
+        title(W, 'BILL ' + b.bill, 'Client layout (columns A-F). Grey columns G-I are internal: hide or delete them for the client copy.', [12, 48, 10, 8, 13, 14, 13, 7, 44]);
+        head(W, 5, ['Item', 'Description', 'Qty', 'Unit', 'Rate (B$)', 'Amount (B$)', 'Net cost (B$)', 'Conf.', 'Remarks (rate source)'], 7);
         var heading = null;
         lines.filter(function (l) { return l.bill === b.bill; }).forEach(function (l) {
           if (l.heading && l.heading !== heading) { heading = l.heading; cell(W, rr, 2, heading, { bold: true }); rr++; }
@@ -478,10 +517,10 @@
           cell(W, rr, 1, l.item || l.item_id); cell(W, rr, 2, l.description); cell(W, rr, 3, l.qty == null ? null : Number(l.qty), { fmt: '#,##0.00' }); cell(W, rr, 4, l.unit);
           cell(W, rr, 5, f('IF(Rates!K' + k + '="","",Rates!K' + k + ')', l.rate == null ? '' : Number(l.rate)), { fmt: M });
           cell(W, rr, 6, f('IF(E' + rr + '="","",ROUND(' + (l.qty == null ? '1' : 'C' + rr) + '*E' + rr + ',2))', l.amount == null ? '' : Number(l.amount)), { fmt: M });
-          cell(W, rr, 7, f('IF(Rates!L' + k + '="","",Rates!L' + k + ')'), { fmt: M, fill: INT }); cell(W, rr, 8, f('IF(Rates!F' + k + '="","",Rates!F' + k + ')', l.conf || ''), { fill: INT });
+          cell(W, rr, 7, f('IF(Rates!L' + k + '="","",Rates!L' + k + ')'), { fmt: M, fill: INT }); cell(W, rr, 8, f('IF(Rates!F' + k + '="","",Rates!F' + k + ')', l.conf || ''), { fill: INT }); cell(W, rr, 9, l.src || '', { fill: INT });
           rr++;
         });
-        cell(W, rr, 2, 'Carried to Summary', { bold: true, fill: GREY }); [1, 3, 4, 5, 8].forEach(function (c) { cell(W, rr, c, null, { fill: GREY }); });
+        cell(W, rr, 2, 'Carried to Summary', { bold: true, fill: GREY }); [1, 3, 4, 5, 8, 9].forEach(function (c) { cell(W, rr, c, null, { fill: GREY }); });
         cell(W, rr, 6, f('SUM(F6:F' + (rr - 1) + ')', Number(b.amount) || 0), { fmt: M, bold: true, fill: GREY }); cell(W, rr, 7, f('SUM(G6:G' + (rr - 1) + ')'), { fmt: M, bold: true, fill: GREY });
         billTot.push({ sheet: W.name, row: rr, bill: b.bill });
       });
@@ -492,6 +531,7 @@
         cell(P, pr, 1, x.item); cell(P, pr, 2, x.description); cell(P, pr, 3, x.unit); cell(P, pr, 4, x.qty == null ? null : Number(x.qty), { fmt: '#,##0.00' });
         cell(P, pr, 5, x.rate == null ? null : Number(x.rate), { fmt: M }); cell(P, pr, 6, f('D' + pr + '*E' + pr, Number(x.amount) || 0), { fmt: M }); cell(P, pr, 7, x.note); pr++;
       });
+      if (pr === 6) pr = 7;   // v5.42.0: no prelims: the total must not add itself
       cell(P, pr, 2, 'Total net cost', { bold: true, fill: GREY }); cell(P, pr, 6, f('SUM(F6:F' + Math.max(pr - 1, 6) + ')', Number(d.prelims_net) || 0), { fmt: M, bold: true, fill: GREY }); var pTot = pr;
       cell(P, pr + 2, 2, 'GA % = prelims net cost / net cost of the cost-based lines'); cell(P, pr + 2, 6, Number(d.ga) || 0, { fmt: PCT, fill: INT });
       /* ---------- v5.4.1: Resources, Production, QS Schedules, Programme (ARZA priced BQ standard v3) ---------- */
@@ -613,8 +653,8 @@
       [['Net cost (priced lines + prelims)', f('SUM(Rates!L6:L' + rEnd + ')+Prelims!F' + pTot), M], ['Tender sum', f('C' + sTot), M], ['Margin (B$)', f('B' + (k0 + 1) + '-B' + k0), M],
         ['Margin %', f('IF(B' + (k0 + 1) + '=0,0,B' + (k0 + 2) + '/B' + (k0 + 1) + ')'), PCT], ['Prelims (GA%)', f('Prelims!F' + (pTot + 2)), PCT],
         ['Lines priced', f('COUNT(Rates!K6:K' + rEnd + ')&" of ' + lines.length + '"'), null], ['Conf. A / B / C lines', f('COUNTIF(Rates!F6:F' + rEnd + ',"A")&" / "&COUNTIF(Rates!F6:F' + rEnd + ',"B")&" / "&COUNTIF(Rates!F6:F' + rEnd + ',"C")'), null],
-        ['Open checks + open queries', null, null]].forEach(function (x) { cell(Sm, sr, 1, x[0]); cell(Sm, sr, 2, x[1], { fmt: x[2], fill: INT }); sr++; });
-      var openRow = sr - 1; sr++;
+        ['Tender sum without the SOR uplift', null, M], ['Open checks + open queries', null, null]].forEach(function (x) { cell(Sm, sr, 1, x[0]); cell(Sm, sr, 2, x[1], { fmt: x[2], fill: INT }); sr++; });
+      var openRow = sr - 1, plainRow = sr - 2; sr++;
       cell(Sm, sr, 1, 'CHECK  STATUS >>>', { bold: true, al: 'right' }); [2, 3, 4].forEach(function (c) { cell(Sm, sr, c, null); });
       Sm.mergeCells('B' + sr + ':D' + sr); Sm.getCell('B' + sr).value = f('IF(B' + openRow + '=0,"READY TO SUBMIT",B' + openRow + '&" item(s) to clear - see Queries & checks")'); Sm.getCell('B' + sr).font = { bold: true, size: 12 };
       Sm.getCell('B' + sr).alignment = { horizontal: 'center', vertical: 'middle' };
@@ -635,13 +675,23 @@
       var qh = 13; Q.getCell('A' + (qh - 1)).value = 'B.  QUERIES TO THE CLIENT / ASSUMPTIONS'; Q.getCell('A' + (qh - 1)).font = { bold: true, color: { argb: HEADC.qs } };
       head(Q, qh, ['#', 'Item', 'Issue (what the document says)', 'How it is priced now', 'Ask the client', 'Risk (B$)', 'Status', 'Closed: date / by / result']); Q.views = [{ showGridLines: false }];
       var qa = qh + 1, qb = qh + 25, qn = 0;
-      lines.filter(function (l) { return l.note && !/^\[SSOR/.test(l.note); }).slice(0, 25).forEach(function (l) {
+      lines.filter(function (l) { return l.note && !/^\[S?SOR/.test(l.note); }).slice(0, 25).forEach(function (l) {
         var rr = qa + qn++; cell(Q, rr, 1, qn); cell(Q, rr, 2, l.item_id); cell(Q, rr, 3, l.note); cell(Q, rr, 4, (KIND[l.skind || l.ckind] || '') + (l.rate != null ? ' B$' + money(l.rate) : '')); cell(Q, rr, 7, 'Open');
       });
       for (var rr = qa; rr <= qb; rr++) { for (var c = 1; c <= 8; c++) Q.getRow(rr).getCell(c).border = BOX; Q.getCell('G' + rr).dataValidation = { type: 'list', allowBlank: true, formulae: ['"Open,Critical,Closed"'] }; Q.getCell('F' + rr).numFmt = M; }
       Q.addConditionalFormatting({ ref: 'G7:G' + qb, rules: [['"Closed"', ST_OK, 'FF000000'], ['"OK"', ST_OK, 'FF000000'], ['"Open"', ST_OPEN, 'FF000000'], ['"INFO"', ST_OPEN, 'FF000000'],
         ['"Critical"', ST_CRIT, 'FFFFFFFF'], ['"CHECK"', ST_CRIT, 'FFFFFFFF']].map(function (x) { return { type: 'cellIs', operator: 'equal', formulae: [x[0]], style: { fill: sfill(x[1]), font: { bold: true, color: { argb: x[2] } } } }; }) });
       cell(Q, qb + 2, 3, 'Open items (checks + queries)', { bold: true }); cell(Q, qb + 2, 4, f('COUNTIF(G7:G11,"CHECK")+COUNTIF(G' + qa + ':G' + qb + ',"Open")+COUNTIF(G' + qa + ':G' + qb + ',"Critical")'), { bold: true, fill: INT });
+      // v5.42.0: the lines at a SOR rate, with our own rate beside it
+      var up = lines.filter(function (l) { return isSor(l.skind); }), u0 = qb + 5, u1 = u0 + 1;
+      Q.getCell('A' + (u0 - 1)).value = 'C.  LINES AT A SOR RATE (class rule: Conf. C lower than the SOR, or no ASOR rate)'; Q.getCell('A' + (u0 - 1)).font = { bold: true, color: { argb: HEADC.qs } };
+      head(Q, u0, ['#', 'Item', 'Description', 'Source', 'Reason for the uplift', 'Without uplift (B$)', 'Rate (B$)', 'Effect on the total (B$)']); Q.views = [{ showGridLines: false }];
+      up.forEach(function (l, i) { var x = u1 + i; cell(Q, x, 1, i + 1); cell(Q, x, 2, l.item_id); cell(Q, x, 3, l.description); cell(Q, x, 4, l.src); cell(Q, x, 5, l.swhy || (Number(l.sup) > 0.1 ? d.sor_why : ''));
+        cell(Q, x, 6, l.plain == null ? null : Number(l.plain), { fmt: M }); cell(Q, x, 7, f('Rates!K' + at[l.id], Number(l.rate)), { fmt: M });
+        var qy = l.qty == null ? '1' : 'Rates!D' + at[l.id]; cell(Q, x, 8, f('ROUND(' + qy + '*G' + x + ',2)-ROUND(' + qy + '*F' + x + ',2)', Math.round((Number(l.amount) - Math.round((l.qty == null ? 1 : Number(l.qty)) * Number(l.plain) * 100) / 100) * 100) / 100), { fmt: M }); });
+      var u2 = u1 + Math.max(up.length, 1); if (!up.length) cell(Q, u1, 3, 'None');
+      cell(Q, u2, 3, 'Total effect of the uplift', { bold: true }); cell(Q, u2, 8, f('SUM(H' + u1 + ':H' + (u2 - 1) + ')', Number(d.total) - Number(d.total_plain) || 0), { fmt: M, bold: true });
+      Sm.getCell('B' + plainRow).value = f('C' + sTot + "-'Queries & checks'!H" + u2, Number(d.total_plain) || 0);
       Sm.getCell('B' + openRow).value = f("'Queries & checks'!D" + (qb + 2));
       // house style: Calibri everywhere, codes / units / conf. / status centred, totals 12 pt bold
       wb.eachSheet(function (ws) {
@@ -656,7 +706,7 @@
           });
         });
       });
-      Q.getCell('A5').alignment = { horizontal: 'left', vertical: 'middle' }; Q.getCell('A' + (qh - 1)).alignment = { horizontal: 'left', vertical: 'middle' };
+      Q.getCell('A5').alignment = { horizontal: 'left', vertical: 'middle' }; Q.getCell('A' + (qh - 1)).alignment = { horizontal: 'left', vertical: 'middle' }; Q.getCell('A' + (u0 - 1)).alignment = { horizontal: 'left', vertical: 'middle' };
       wb.calcProperties.fullCalcOnLoad = true;
       return wb.xlsx.writeBuffer();
     }).then(function (buf) {
