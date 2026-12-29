@@ -2,6 +2,11 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.42.1 — 2026-12-29
+
+- Estimate Engine: the search of the MOE and MINDEF schedules is about twice as fast, so Class rule and Find suggestions stay well inside the time limit of the database. The matches and rates are the same as before.
+- Database: one new column (sor_words) on sor_items and on client_sor, filled by itself. No Code.gs change.
+
 ## v5.42.0 — 2026-12-29
 
 - Estimate Engine: new button Class rule, for tenders of every client. Conf. A or B keeps the ASOR rate. Conf. C takes the SOR rate + 10% to 20% when our rate is lower than the SOR; when it is equal or higher, the ASOR rate stays. A line with no ASOR rate takes the SOR rate + 10% to 20%; with no SOR item either, it is listed to build up and quote.
