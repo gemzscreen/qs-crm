@@ -1,5 +1,5 @@
 -- v5.3.0 Estimating engine: blank BQ loaded into an estimate, suggestions from the rate library and the SSOR, cost basis / selling rate per line,
--- tender mark-up with line override, the SSOR rule on Conf. C lines (never below our cost), reload keeps choices, send to the tendered BQ, freeze, roles.
+-- tender mark-up with line override, SOR rates picked by hand, reload keeps choices, send to the tendered BQ, freeze, roles.
 -- Runs after t_tender_analysis.sql (users 1 admin, 2 qs, 3 viewer, 7 Pricing viewer; library oh 0.06 / pr 0.04; SSOR ZZ1 B$25, ZZ2 B$9). Synthetic data only.
 \set QUIET on
 create or replace function pg_temp.ok(c boolean, msg text) returns void language plpgsql as $$
@@ -20,10 +20,11 @@ create or replace function pg_temp.lid(itm text) returns bigint language sql as
 $$ select id from public.est_lines where arza_no = 'T970' and item_id = itm $$;
 
 reset role;
+update public.tenders set client_group = 'MOE' where arza_no = (select arza_no from public.sor_items where item_id = 'ZZ1');   -- v5.42.0: the MOE schedule = the contract of an MOE client
 insert into public.tenders (arza_no, title, client, client_group, status, closing_date) values ('T970', 'Sample school repairs', 'Sample ministry', 'MOE', 'Pricing', now() + interval '10 days');
 select pg_temp.as_user(2);
-select pg_temp.ok((public.crm_est('{"arza_no":"T970"}') ->> 'exists')::boolean is false and (public.crm_est('{"arza_no":"T970"}') ->> 'ssor_rule')::boolean
-  and (public.crm_est('{"arza_no":"T970"}') ->> 'oh')::numeric = 0.06, 'no estimate yet; SSOR rule on by default for MOE; library mark-up shown');
+select pg_temp.ok((public.crm_est('{"arza_no":"T970"}') ->> 'exists')::boolean is false and (public.crm_est('{"arza_no":"T970"}') ->> 'sor_up')::numeric = 0.10
+  and (public.crm_est('{"arza_no":"T970"}') ->> 'oh')::numeric = 0.06, 'no estimate yet; uplift on SOR rates 10%; library mark-up shown');
 select pg_temp.err('select public.crm_estload(''{"arza_no":"T970","items":[]}''::jsonb)', 'No BQ lines', 'an empty BQ is refused');
 select pg_temp.err('select public.crm_estload(''{"arza_no":"T970","items":[{"item_id":"B1.1.A"},{"item_id":"B1.1.A"}]}''::jsonb)', 'used twice', 'duplicate item IDs refused');
 
@@ -59,12 +60,6 @@ select pg_temp.ok(pg_temp.ln('B1.1.D') ->> 'ckind' = 'res' and not pg_temp.ln('B
 update public.est_lines set heading = 'PAINTING' where arza_no = 'T970' and item_id = 'B1.1.D';
 select pg_temp.ok(pg_temp.ln('B1.1.D') -> 'flags' ? 'material only', 'material price on an ordinary line: flagged material only');
 select public.crm_estline(jsonb_build_object('arza_no', 'T970', 'id', pg_temp.lid('B1.1.D'), 'ckind', ''));
-select public.crm_estline(jsonb_build_object('arza_no', 'T970', 'id', pg_temp.lid('B1.1.A'), 'ckind', 'net', 'cnet', 1));
-update public.est_lines set unit = 'nos' where arza_no = 'T970' and item_id = 'B1.1.A';
-select public.crm_estaccept('{"arza_no":"T970","ssor":true,"min_score":0.5}') as r \gset
-select pg_temp.ok(pg_temp.ln('B1.1.A') ->> 'skind' = '' and (:'r'::jsonb ->> 'skipped')::int = 1, 'SSOR rule: a rate per another unit is not used');
-update public.est_lines set unit = 'm2' where arza_no = 'T970' and item_id = 'B1.1.A';
-select public.crm_estline(jsonb_build_object('arza_no', 'T970', 'id', pg_temp.lid('B1.1.A'), 'ckind', ''));
 
 -- cost basis and selling rate per line
 select public.crm_estaccept('{"arza_no":"T970","kind":"bu","min_score":0.3}');
@@ -85,16 +80,12 @@ select pg_temp.err('select public.crm_estline(jsonb_build_object(''arza_no'', ''
 select pg_temp.err('select public.crm_estline(jsonb_build_object(''arza_no'', ''T970'', ''id'', pg_temp.lid(''B1.1.A''), ''skind'', ''ssor'', ''sref'', ''ZZ9''))', 'not found', 'unknown SSOR item refused');
 select pg_temp.err('select public.crm_estline(jsonb_build_object(''arza_no'', ''T970'', ''id'', pg_temp.lid(''B1.1.A''), ''oh'', 5))', 'fractions', 'mark-up over 100% refused');
 
--- SSOR rule: Conf. C lines take the SSOR rate, unless it is below our cost
-select public.crm_estaccept('{"arza_no":"T970","ssor":true,"min_score":0.5}') as r \gset
-select pg_temp.ok((:'r'::jsonb ->> 'applied')::int = 1 and (:'r'::jsonb ->> 'below_cost')::int = 1, 'SSOR rule: 1 applied, 1 left (below cost)');
+-- a SOR rate picked by the QS: + 10%, or as it is (the class rule has its own test, t_classrule.sql)
+select public.crm_estline(jsonb_build_object('arza_no', 'T970', 'id', pg_temp.lid('B1.1.B'), 'skind', 'ssor', 'sref', 'ZZ2'));
+select pg_temp.ok((pg_temp.ln('B1.1.B') ->> 'rate')::numeric = 9.90 and (pg_temp.ln('B1.1.B') ->> 'sbase')::numeric = 9, 'plaster: SOR ZZ2 B$9 + 10% = B$9.90');
+select public.crm_estline(jsonb_build_object('arza_no', 'T970', 'id', pg_temp.lid('B1.1.B'), 'sup', 0));
 select pg_temp.ok(pg_temp.ln('B1.1.B') ->> 'skind' = 'ssor' and (pg_temp.ln('B1.1.B') ->> 'rate')::numeric = 9 and (pg_temp.ln('B1.1.B') ->> 'margin')::numeric = 60,
-  'plaster: SSOR ZZ2 B$9 replaces our rate (cost B$6, margin B$60)');
-select pg_temp.ok(pg_temp.ln('B1.1.A') ->> 'skind' = '' and (pg_temp.ln('B1.1.A') ->> 'rate')::numeric = round(30 * 1.05 * 1.10, 2)
-  and pg_temp.ln('B1.1.A') ->> 'note' ~ 'SSOR ZZ1 B\$25.00 below cost', 'waterproofing: SSOR B$25 below our cost B$30 - our rate kept, flagged');
-select public.crm_estaccept('{"arza_no":"T970","ssor":true,"min_score":0.5}');
-select pg_temp.ok((select count(*) from regexp_matches(pg_temp.ln('B1.1.A') ->> 'note', 'below cost', 'g')) = 1, 'running the rule again does not repeat the flag');
-select pg_temp.ok(pg_temp.ln('B1.1.D') ->> 'skind' = '', 'Conf. A line is never replaced by SSOR');
+  'plaster: the SOR as it is, B$9 (cost B$6, margin B$60)');
 select public.crm_estline(jsonb_build_object('arza_no', 'T970', 'id', pg_temp.lid('B1.1.C'), 'skind', 'rate', 'srate', 1));
 select pg_temp.ok(pg_temp.ln('B1.1.C') -> 'flags' ? 'below cost', 'a typed rate below cost is flagged');
 select public.crm_estline(jsonb_build_object('arza_no', 'T970', 'id', pg_temp.lid('B1.1.C'), 'skind', ''));

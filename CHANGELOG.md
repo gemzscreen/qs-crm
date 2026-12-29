@@ -2,6 +2,16 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.42.0 — 2026-12-29
+
+- Estimate Engine: new button Class rule, for tenders of every client. Conf. A or B keeps the ASOR rate. Conf. C takes the SOR rate + 10% to 20% when our rate is lower than the SOR; when it is equal or higher, the ASOR rate stays. A line with no ASOR rate takes the SOR rate + 10% to 20%; with no SOR item either, it is listed to build up and quote.
+- You see the result first: every line it changes with both rates, and the total with and without the uplift. Nothing is saved until you press Apply. Rates you picked or typed yourself are not touched, and you can run it again after classes or prices change.
+- The uplift starts at 10%. Above 10% needs a written market reason, 20% is the limit, and one line can have its own uplift. 0 = the SOR as it is.
+- MINDEF rates are now suggested beside the MOE rates. The client’s own schedule comes first, then MOE, then MINDEF. Only the same work, numbers and unit counts as a firm match; loose matches are listed and change nothing. Whole-dollar SOR rates under B$10 are never used, and you can mark other SOR rates as doubtful.
+- Priced BQ (Excel): the source of each rate in the internal columns, a list of the lines at a SOR rate, and the tender sum without the uplift. Also fixed: the prelims total showed an error when there were no prelims.
+- This replaces the SSOR rule of 16 December and its tick box. Submitted and locked tenders do not change.
+- Database: one new table (sor_doubt), new columns on est and est_lines, two new functions (crm_estrule, crm_sordoubt). No Code.gs change.
+
 ## v5.41.0 — 2026-12-29
 
 - ASOR › MINDEF and JKR: new button Import from Excel, for accounts that may change the Rate Library. It shows the items and rates found per section first, and names every row that must be fixed. Nothing is loaded until you press Load.
