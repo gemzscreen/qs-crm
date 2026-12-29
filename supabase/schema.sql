@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.42.1
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.43.0
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -11582,6 +11582,79 @@ begin
   end loop;
   for f in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'public' and p.proname in ('crm_estcheck', 'crm_tbids', 'crm_prmerge', 'crm_tprep', 'crm_tndates', 'crm_tnalerts', 'crm_bidstats', 'crm_prclient', 'crm_prclientimport') loop
+    execute format('revoke all on function %s from public, anon', f.sig);
+    execute format('grant execute on function %s to authenticated', f.sig);
+  end loop;
+end $$;
+
+-- v5.43.0: problem reports (the Report tab at the right edge of every page, report.js). Admin only. A report is a few words, a kind, the page it was made on,
+-- the last error messages and up to 4 screenshots. The pictures are kept in the database (a private table), and go 30 days after the report is resolved.
+create table if not exists public.bug_reports (
+  id bigint generated always as identity primary key, kind text not null default 'Error', urgent boolean not null default false, detail text not null,
+  place text not null default '', page text not null default '', version text not null default '', device text not null default '', errors jsonb not null default '[]',
+  status text not null default 'Open' check (status in ('Open', 'Resolved')), fixed_in text, fix_note text, resolved_at timestamptz,
+  by_id uuid, by_name text, at timestamptz not null default now()
+);
+create table if not exists public.bug_shots (
+  id bigint generated always as identity primary key, report_id bigint not null references public.bug_reports (id) on delete cascade, data text not null
+);
+create index if not exists bug_shots_report on public.bug_shots (report_id);
+do $$ begin execute 'alter table public.bug_reports enable row level security'; execute 'alter table public.bug_shots enable row level security'; end $$;
+revoke all on public.bug_reports, public.bug_shots from public, anon, authenticated;
+/* the list: open ones (stops-my-work first, then oldest first), or the resolved ones (newest first, 100 at most) */
+create or replace function public.crm_buglist(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare me profiles := crm_need(false, true); st text := case when coalesce((p ->> 'resolved')::boolean, false) then 'Resolved' else 'Open' end;
+begin
+  return jsonb_build_object('open', (select count(*) from bug_reports where status = 'Open'), 'resolved', (select count(*) from bug_reports where status = 'Resolved'),
+    'items', coalesce((select jsonb_agg(jsonb_build_object('id', b.id, 'kind', b.kind, 'urgent', b.urgent, 'detail', b.detail, 'place', b.place, 'page', b.page, 'version', b.version, 'device', b.device,
+        'errors', b.errors, 'status', b.status, 'fixed_in', b.fixed_in, 'fix_note', b.fix_note, 'resolved_at', crm_ftz(b.resolved_at), 'by', b.by_name, 'at', crm_ftz(b.at),
+        'shots', coalesce((select jsonb_agg(s.id order by s.id) from bug_shots s where s.report_id = b.id), '[]')) order by b.n)
+      from (select x.*, row_number() over (order by case when st = 'Open' then not x.urgent end, x.resolved_at desc nulls last, x.id) n from bug_reports x where x.status = st order by n limit case when st = 'Open' then 500 else 100 end) b), '[]'));
+end $$;
+create or replace function public.crm_bugsave(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare me profiles := crm_need(false, true); v_id bigint; k text := coalesce(nullif(p ->> 'kind', ''), 'Error'); t text := btrim(coalesce(p ->> 'detail', '')); sh jsonb := coalesce(p -> 'shots', '[]'); er jsonb := coalesce(p -> 'errors', '[]');
+begin
+  if k not in ('Error', 'Wrong figure', 'Layout', 'Idea') then raise exception 'Kind must be Error, Wrong figure, Layout or Idea'; end if;
+  if t = '' then raise exception 'Say in a few words what went wrong'; end if;
+  if length(t) > 4000 then raise exception 'Too long (4,000 characters at most)'; end if;
+  if jsonb_typeof(sh) <> 'array' or jsonb_array_length(sh) > 4 then raise exception 'At most 4 screenshots'; end if;
+  if exists (select 1 from jsonb_array_elements_text(sh) x where length(x) > 700000) then raise exception 'A screenshot is too large'; end if;
+  if exists (select 1 from jsonb_array_elements_text(sh) x where left(x, 23) <> 'data:image/jpeg;base64,' or substr(x, 24) !~ '^[A-Za-z0-9+/]+=*$') then raise exception 'A screenshot must be a JPG picture'; end if;
+  if jsonb_typeof(er) <> 'array' or length(er::text) > 8000 then er := '[]'; end if;
+  insert into bug_reports (kind, urgent, detail, place, page, version, device, errors, by_id, by_name)
+    values (k, coalesce((p ->> 'urgent')::boolean, false), t, left(coalesce(p ->> 'place', ''), 300), left(coalesce(p ->> 'page', ''), 200), left(coalesce(p ->> 'version', ''), 20), left(coalesce(p ->> 'device', ''), 200), er, me.id, crm_actor())
+    returning id into v_id;
+  insert into bug_shots (report_id, data) select v_id, x from jsonb_array_elements_text(sh) with ordinality y(x, o) order by o;
+  delete from bug_shots s using bug_reports b where b.id = s.report_id and b.status = 'Resolved' and b.resolved_at < now() - interval '30 days';
+  return jsonb_build_object('id', v_id);
+end $$;
+create or replace function public.crm_bugshot(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare me profiles := crm_need(false, true); d text;
+begin
+  select data into d from bug_shots where id = nullif(p ->> 'id', '')::bigint; if not found then raise exception 'Screenshot not found'; end if;
+  return jsonb_build_object('data', d);
+end $$;
+/* resolve, reopen or delete (delete = reported by mistake) */
+create or replace function public.crm_bugset(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare me profiles := crm_need(false, true); v_id bigint := nullif(p ->> 'id', '')::bigint; a text := coalesce(p ->> 'do', '');
+begin
+  perform 1 from bug_reports where id = v_id for update; if not found then raise exception 'Report not found'; end if;
+  if a = 'resolve' then update bug_reports set status = 'Resolved', resolved_at = now() where id = v_id and status = 'Open';
+  elsif a = 'reopen' then update bug_reports set status = 'Open', resolved_at = null, fixed_in = null, fix_note = null where id = v_id;
+  elsif a = 'delete' then delete from bug_reports where id = v_id;
+  else raise exception 'Do what? resolve, reopen or delete'; end if;
+  return jsonb_build_object('id', v_id);
+end $$;
+/* after a release, run in the database by whoever fixed them: select crm_bugfixed(array[3, 4], '5.43.1', 'what was changed'). Nobody can call it through the app; returns the numbers it closed */
+create or replace function public.crm_bugfixed(p_ids bigint[], p_version text, p_note text default null) returns setof bigint language sql security definer set search_path = public as $$
+  update bug_reports set status = 'Resolved', resolved_at = now(), fixed_in = p_version, fix_note = p_note where id = any (p_ids) and status = 'Open' returning id
+$$;
+revoke all on function public.crm_bugfixed(bigint[], text, text) from public, anon, authenticated;
+do $$
+declare f record;
+begin
+  for f in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where n.nspname = 'public' and p.proname in ('crm_buglist', 'crm_bugsave', 'crm_bugshot', 'crm_bugset') loop
     execute format('revoke all on function %s from public, anon', f.sig);
     execute format('grant execute on function %s to authenticated', f.sig);
   end loop;

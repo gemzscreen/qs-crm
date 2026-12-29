@@ -2,6 +2,14 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.43.0 — 2026-12-29
+
+- New Report tab at the right edge of every page, ASOR and the Estimate Engine included (admin only). Say what went wrong, press Capture screen, paste or add up to 4 screenshots, and send. The page, the version, your device and the last error messages go along by themselves.
+- Open problems in the same panel: the list of what is still to fix. Copy the list for Claude puts all of it on the clipboard. Mark resolved takes a report off the list; it stays under Resolved, where you can reopen it.
+- After a release that fixes a report, the report is closed in the database with the version that fixed it. Screenshots of resolved reports are deleted after 30 days to save space.
+- Drag the tab up or down when it covers something.
+- Database: two new private tables (bug_reports, bug_shots) and five functions (crm_buglist, crm_bugsave, crm_bugshot, crm_bugset, crm_bugfixed). No Code.gs change.
+
 ## v5.42.1 — 2026-12-29
 
 - Estimate Engine: the search of the MOE and MINDEF schedules is about twice as fast, so Class rule and Find suggestions stay well inside the time limit of the database. The matches and rates are the same as before.
