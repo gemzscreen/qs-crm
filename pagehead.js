@@ -45,7 +45,9 @@
     }).join('');
   }
   function avatar(m) { return m.avatar && /^data:image\//.test(m.avatar) ? '<span class="av pic"><img src="' + esc(m.avatar) + '" alt=""></span>' : '<span class="av">' + esc(initials(m)) + '</span>'; }
+  var CL = null;   // the page's Supabase client, given to auth()
   function me(m) {
+    if (window.BugReport) BugReport.me(m, CL);   // v5.43.0: Report tab (admin)
     $('top').classList.toggle('out', !m); $('brandNm').textContent = m ? 'QS CRM' : 'ARZA SCHEDULE OF RATES (ASOR)';   // v5.19.1: the sign-in page carries the name of ASOR
     document.querySelectorAll('[data-in]').forEach(function (e) { e.hidden = !m; });
     if (!m) { closeAll(); return; }
@@ -136,6 +138,7 @@
   }
   /* call once at the start; the page looks for a session after it and shows the sign-in card with the message it resolves to */
   function auth(client) {
+    CL = client;
     $('lgForm').insertAdjacentHTML('beforeend', '<p style="margin-bottom:0"><button class="lgf" id="lgForgot" type="button">Forgot password?</button></p>');
     $('lgForgot').onclick = function () { forgot(client); };
     $('btnPw').onclick = function () { closeAll(); pwDialog(client, 'Change password'); };
