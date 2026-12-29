@@ -2,6 +2,11 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.40.1 — 2026-12-29
+
+- ASOR › MOE: the button could do nothing after an update, because the browser still used its saved copy of the older page script. Every page now asks for the scripts and styles of its own version, so an update shows at once.
+- No change to rates or to the database. No Code.gs change.
+
 ## v5.40.0 — 2026-12-28
 
 - ASOR: three new buttons at the top right, MOE, MINDEF and JKR, for the schedules of rates of these clients. They are on the Rate Library and the Estimate Engine pages.
