@@ -2,6 +2,14 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.45.0 — 2026-12-31
+
+- New page Reports › Rate compare: every line of a tender beside our rates for the same work in other tenders, by date and client, with the lowest, highest and middle rate. Lines more than 20% above or below are flagged; the limit is yours to change. Same work means the same unit, sizes and kind of work; lump sums are left out.
+- Price indexes: type in a yearly % or published index figures, each with its source, and older rates are shown at today’s prices. The app has no figures of its own and never fills one in.
+- Estimate Engine: a line now shows the same work in other tenders. A button types the middle rate in the Rate box; it counts only when you press Use rate.
+- The page names the submitted tenders that have no priced BQ in the app, because their rates cannot be compared.
+- Database: two new tables (rate_series, rate_points) and functions crm_bench, crm_rateidx, crm_rateidxsave. No rate, claim or BQ is changed. No Code.gs change.
+
 ## v5.44.0 — 2026-12-31
 
 - Estimate Engine: new button Client file, for what goes out of the office. These files hold our rates and amounts only; net cost, build-ups, suppliers and margin are not in them.
