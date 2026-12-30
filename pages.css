@@ -29,7 +29,8 @@ header.top{background:var(--bar);color:#fff;padding:0 18px;height:58px;display:f
 .top .av{width:32px;height:32px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#fff;background:#a85d1c;flex:none;overflow:hidden}
 .top .av img{width:100%;height:100%;object-fit:cover;display:block}
 .top .rolechip{display:inline-block;padding:1px 7px;border-radius:9px;font-size:10.5px;font-style:normal;font-weight:600;background:rgba(255,255,255,.16);color:#fff;text-transform:uppercase;letter-spacing:.05em}
-@media (max-width:1240px){.top .mebtn .hi,.top .mebtn .rolechip{display:none}.top .mebtn{padding:3px}}
+@media (min-width:981px) and (max-width:1200px){.top .nav{margin-left:2px}.top .nav>a,.top .ddb{padding:7px 7px;font-size:13px}.top .brand span,.top .brand i{display:none}}
+@media (max-width:1400px){.top .mebtn .hi,.top .mebtn .rolechip{display:none}.top .mebtn{padding:3px}}
 @media (max-width:980px){
   .top .brand i,.top .brand span{display:none}.top .burger{display:inline-flex}
   .top .nav{display:none;position:absolute;top:58px;left:0;right:0;flex-direction:column;align-items:stretch;margin:0;padding:10px 12px 14px;background:var(--bar);box-shadow:0 12px 30px rgba(8,6,50,.3);max-height:calc(100vh - 58px);overflow-y:auto}

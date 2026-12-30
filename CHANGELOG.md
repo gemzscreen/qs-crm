@@ -2,6 +2,14 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.49.0 — 2026-12-31
+
+- The ASOR pages, the ASOR health card on the Dashboard and the bell answer much faster. The health card had run out of time on the live app (8 seconds) when it was opened several times in a row; each past wording is now compared once instead of at every line.
+- The check of who may do what, which every page runs many times, is about a hundred times faster. The rules themselves are the same.
+- Reports › Rate compare is ready for whole tenders being loaded.
+- The menu fits screens from 985 to 1,440 px wide, on every page. On a small laptop the account button was cut off.
+- Documents is also in the menu of the ASOR and Estimate Engine pages.
+
 ## v5.48.0 — 2026-12-30
 
 - New tab Site records on every project: the site diary and one register each for RFIs, site instructions, submittals, inspections, non-conformances, permits to work, incidents, toolbox talks, transmittals and letters. It is OFF until the admin turns it on in Admin Settings › Connections, so nothing changes for the team before management agrees.

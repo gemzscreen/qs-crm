@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.48.0
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.49.0
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -248,8 +248,10 @@ create or replace function public.crm_perms() returns table (role text, area tex
     ('project', 'money'), ('project', 'create'), ('project', 'manage'), ('project', 'claim'), ('config', 'write'), ('log', 'read'), ('users', 'write'),
     ('pricing', 'read'), ('pricing', 'write')) m(a, x)
 $$;
-create or replace function public.crm_can(p_role text, p_area text, p_action text) returns boolean language sql immutable as
-$$ select exists (select 1 from public.crm_perms() m where m.role = p_role and m.area = p_area and m.action = p_action) $$;
+-- v5.49.0: the matrix as one list of keys, worked out once in a session; every page asks crm_can many times
+create or replace function public.crm_permkeys() returns text[] language sql immutable set search_path = public as $$ select array_agg(m.role || '.' || m.area || '.' || m.action) from public.crm_perms() m $$;
+create or replace function public.crm_can(p_role text, p_area text, p_action text) returns boolean language plpgsql immutable set search_path = public as
+$$ begin return coalesce(p_role || '.' || p_area || '.' || p_action = any (public.crm_permkeys()), false); end $$;
 /* the signed-in user's role may do it (row-level security policies use this) */
 create or replace function public.crm_area_ok(p_area text, p_action text default 'read') returns boolean language sql stable security definer set search_path = public as
 $$ select exists (select 1 from profiles where id = auth.uid() and active and crm_can(role, p_area, p_action)) $$;
@@ -2200,13 +2202,17 @@ create table if not exists public.project_members (
 );
 create index if not exists project_members_user on public.project_members (user_id);
 /* may the signed-in user <action> (read | write | money) project p_no? (all projects with readall / writeall, else only as a member) */
-create or replace function public.crm_project_ok(p_no text, p_action text default 'read') returns boolean language sql stable security definer set search_path = public as $$
-  select exists (select 1 from profiles me where me.id = auth.uid() and me.active and (
-    case when p_action = 'money' then crm_can(me.role, 'project', 'money')
-           and (crm_can(me.role, 'project', 'readall') or exists (select 1 from project_members m where m.arza_no = p_no and m.user_id = me.id))
-         else crm_can(me.role, 'project', p_action || 'all')
-           or (crm_can(me.role, 'project', p_action) and exists (select 1 from project_members m where m.arza_no = p_no and m.user_id = me.id)) end))
-$$;
+create or replace function public.crm_project_ok(p_no text, p_action text default 'read') returns boolean language plpgsql stable security definer set search_path = public as $$
+declare r text; mem boolean;
+begin
+  select role into r from profiles where id = auth.uid() and active;
+  if not found then return false; end if;
+  if p_action <> 'money' and crm_can(r, 'project', p_action || 'all') then return true; end if;
+  if not crm_can(r, 'project', p_action) then return false; end if;
+  if p_action = 'money' and crm_can(r, 'project', 'readall') then return true; end if;
+  select exists (select 1 from project_members m where m.arza_no = p_no and m.user_id = auth.uid()) into mem;
+  return mem;
+end $$;
 create or replace function public.crm_needproject(p_no text, p_action text default 'read') returns public.profiles
 language plpgsql stable security definer set search_path = public as $$
 declare me profiles := crm_needs('project', case when p_action = 'money' then 'money' else p_action end);
@@ -8703,31 +8709,35 @@ create or replace function public.crm_prloose(q pricing.quotes) returns boolean 
 $$;
 /* v5.10.0: why a quote cannot be used for its resource ('' = it can). A quote per roll / length is never compared with a price per m:
    convert it to the resource's unit first */
-create or replace function public.crm_prwhy(q pricing.quotes) returns text language sql stable set search_path = public as $$
-  select case when q.status = 'Rejected' then 'rejected'
-    when q.status = 'Superseded' then 'superseded'                             -- v5.20.0
-    when not coalesce(q.compliant, false) then 'non-compliant'
-    when crm_prkey(q.data, 'Package') <> '' then 'part of a package: ' || crm_prkey(q.data, 'Package')                             -- v5.15.0
-    when btrim(coalesce(q.code, '')) = '' and crm_prkey(q.data, 'No code') <> '' then 'history only: ' || crm_prkey(q.data, 'No code')
-    when btrim(coalesce(q.code, '')) = '' then 'no resource code'
-    when coalesce(q.price, 0) <= 0 then 'no price'
-    when crm_unit(q.unit) <> '' and exists (select 1 from pricing.resources r where r.code = q.code and crm_unit(r.unit) <> '' and crm_unit(r.unit) <> crm_unit(q.unit))
-      then 'per ' || btrim(q.unit) || ', resource is per ' || (select btrim(r.unit) from pricing.resources r where r.code = q.code)
-    when q.data ->> 'Price basis' ~* '^\s*(ex[- ]?works?|exw|fob|cif|cfr|c&f)\M' then 'price is ' || btrim(q.data ->> 'Price basis') || ', not landed on site'   -- v5.11.0
-    when coalesce(q.valid_until, q.quote_date + 30) is null then 'no quote date'
-    when coalesce(q.valid_until, q.quote_date + 30) < crm_today() then 'expired'
-    else '' end
-$$;
-create or replace function public.crm_prvalid(q pricing.quotes) returns boolean language sql stable set search_path = public as $$
-  select crm_prwhy(q) = ''
-$$;
+create or replace function public.crm_prwhy(q pricing.quotes) returns text language plpgsql stable set search_path = public as $$
+declare ru text; u text; k text := btrim(coalesce(q.code, '')); b text;   -- v5.49.0: step by step (the resource is read once); the same rules, about ten times faster on the ASOR pages
+begin
+  if q.status = 'Rejected' then return 'rejected'; end if;
+  if q.status = 'Superseded' then return 'superseded'; end if;                             -- v5.20.0
+  if not coalesce(q.compliant, false) then return 'non-compliant'; end if;
+  b := btrim(coalesce(q.data ->> 'Package', '')); if b <> '' then return 'part of a package: ' || b; end if;                             -- v5.15.0
+  if k = '' then b := btrim(coalesce(q.data ->> 'No code', '')); return case when b <> '' then 'history only: ' || b else 'no resource code' end; end if;
+  if coalesce(q.price, 0) <= 0 then return 'no price'; end if;
+  u := crm_unit(q.unit);
+  if u <> '' then
+    select r.unit into ru from pricing.resources r where r.code = q.code;
+    if crm_unit(ru) not in ('', u) then return 'per ' || btrim(q.unit) || ', resource is per ' || btrim(ru); end if;
+  end if;
+  b := q.data ->> 'Price basis'; if b ~* '^\s*(ex[- ]?works?|exw|fob|cif|cfr|c&f)\M' then return 'price is ' || btrim(b) || ', not landed on site'; end if;   -- v5.11.0
+  if coalesce(q.valid_until, q.quote_date + 30) is null then return 'no quote date'; end if;
+  if coalesce(q.valid_until, q.quote_date + 30) < crm_today() then return 'expired'; end if;
+  return '';
+end $$;
+create or replace function public.crm_prvalid(q pricing.quotes) returns boolean language plpgsql stable set search_path = public as $$
+begin return (select crm_prwhy(q) = '');
+end $$;
 /* best quote for one resource code: {n, price, basis, conf, quote_id, supplier} or null when no valid quote */
 /* v5.20.0: the newest valid quote of each supplier counts once, so three quotes from one supplier are no longer Conf. A */
-create or replace function public.crm_prsup(q pricing.quotes) returns text language sql immutable set search_path = public as $$
-  select coalesce(nullif(lower(btrim(q.supplier)), ''), q.id)
-$$;
-create or replace function public.crm_prbest(p_code text) returns jsonb language sql stable security definer set search_path = public as $$
-  with v as (select distinct on (crm_prsup(q)) q.* from pricing.quotes q where q.code = p_code and crm_prvalid(q) order by crm_prsup(q), q.quote_date desc nulls last, q.id desc),
+create or replace function public.crm_prsup(q pricing.quotes) returns text language plpgsql immutable set search_path = public as $$
+begin return (select coalesce(nullif(lower(btrim(q.supplier)), ''), q.id));
+end $$;
+create or replace function public.crm_prbest(p_code text) returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin return (with v as (select distinct on (crm_prsup(q)) q.* from pricing.quotes q where q.code = p_code and crm_prvalid(q) order by crm_prsup(q), q.quote_date desc nulls last, q.id desc),
        s as (select count(*) n, percentile_cont(0.5) within group (order by price) med, max(price) hi from v)
   select case when s.n = 0 then null else jsonb_build_object('n', s.n,
     'price', round(case when s.n >= 3 then s.med else s.hi end::numeric, 2),
@@ -8735,31 +8745,31 @@ create or replace function public.crm_prbest(p_code text) returns jsonb language
     'conf', case when s.n >= 3 then 'A' else 'B' end,
     'quote_id', (select id from v order by abs(v.price - case when s.n >= 3 then s.med else s.hi end), v.quote_date desc nulls last limit 1),
     'supplier', (select supplier from v order by abs(v.price - case when s.n >= 3 then s.med else s.hi end), v.quote_date desc nulls last limit 1)) end
-  from s
-$$;
+  from s);
+end $$;
 /* v5.10.0: the best quote of every resource that has one, in one pass (same rule as crm_prbest). v5.20.0: nq = its valid quotes, so the page does not
    test every quote a second time */
 drop function if exists public.crm_prbestall();
 create or replace function public.crm_prbestall() returns table (code text, best jsonb, nq bigint) language sql stable security definer set search_path = public as $$
   select c.code, crm_prbest(c.code), c.n from (select q.code, count(*) n from pricing.quotes q where crm_prvalid(q) group by q.code) c
 $$;
-create or replace function public.crm_prage(d date) returns text language sql stable set search_path = public as $$
-  select case when d is null then 'nodate' when crm_today() - d > 365 then 'red' when crm_today() - d > 182 then 'amber' else '' end
-$$;
-create or replace function public.crm_prrj(r pricing.resources, p_best jsonb, p_quotes bigint) returns jsonb language sql stable security definer set search_path = public as $$
-  select jsonb_build_object('code', r.code, 'grp', r.grp, 'name', r.name, 'unit', r.unit, 'price', r.price, 'conf', r.conf,
+create or replace function public.crm_prage(d date) returns text language plpgsql stable set search_path = public as $$
+begin return (select case when d is null then 'nodate' when crm_today() - d > 365 then 'red' when crm_today() - d > 182 then 'amber' else '' end);
+end $$;
+create or replace function public.crm_prrj(r pricing.resources, p_best jsonb, p_quotes bigint) returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin return (select jsonb_build_object('code', r.code, 'grp', r.grp, 'name', r.name, 'unit', r.unit, 'price', r.price, 'conf', r.conf,
     'price_date', r.price_date, 'source', r.source, 'age', crm_prage(r.price_date),
     'eff_conf', case when crm_prage(r.price_date) = 'red' then 'C' else r.conf end,
-    'updated_at', crm_ftz(r.updated_at), 'updated_by', r.updated_by, 'data', r.data, 'best', p_best, 'quotes', p_quotes)
-$$;
+    'updated_at', crm_ftz(r.updated_at), 'updated_by', r.updated_by, 'data', r.data, 'best', p_best, 'quotes', p_quotes));
+end $$;
 create or replace function public.crm_prrj(r pricing.resources) returns jsonb language sql stable security definer set search_path = public as $$
   select crm_prrj(r, crm_prbest(r.code), (select count(*) from pricing.quotes q where q.code = r.code))
 $$;
-create or replace function public.crm_prqj(q pricing.quotes) returns jsonb language sql stable security definer set search_path = public as $$
-  select jsonb_build_object('id', q.id, 'supplier_id', q.supplier_id, 'supplier', q.supplier, 'code', q.code, 'item', q.item, 'unit', q.unit,
+create or replace function public.crm_prqj(q pricing.quotes) returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin return (select jsonb_build_object('id', q.id, 'supplier_id', q.supplier_id, 'supplier', q.supplier, 'code', q.code, 'item', q.item, 'unit', q.unit,
     'currency', q.currency, 'price_quoted', q.price_quoted, 'fx', q.fx, 'price', q.price, 'quote_date', q.quote_date, 'valid_until', q.valid_until,
-    'status', q.status, 'compliant', q.compliant, 'valid', crm_prvalid(q), 'why', crm_prwhy(q), 'data', q.data)
-$$;
+    'status', q.status, 'compliant', q.compliant, 'valid', crm_prvalid(q), 'why', crm_prwhy(q), 'data', q.data));
+end $$;
 create or replace function public.crm_prsj(s pricing.suppliers) returns jsonb language sql stable security definer set search_path = public as $$
   select jsonb_build_object('id', s.id, 'name', s.name, 'country', s.country, 'specialty', s.specialty, 'contact', s.contact, 'email', s.email,
     'phone', s.phone, 'data', s.data, 'quotes', (select count(*) from pricing.quotes q where q.supplier_id = s.id))
@@ -9726,10 +9736,11 @@ revoke all on function public.crm_prsame(text, text) from public, anon, authenti
 create or replace function public.crm_prtop(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare me profiles := crm_needs('pricing', 'read'); n int := least(greatest(coalesce(crm_prnum(p -> 'n'), 50)::int, 1), 500); tot numeric; out jsonb; oth numeric;
 begin
-  with u0 as materialized (
-    select r.code, crm_prsame(l ->> 'description', r.name) same, a.tender, l ->> 'description' d,
-      coalesce(crm_prnum(l -> 'bill_amount'), crm_prnum(l -> 'amount') * coalesce(crm_prnum(a.data -> 'bill_qty'), 1)) v
-    from pricing.past a cross join lateral jsonb_array_elements(a.lines) l join pricing.resources r on r.code = upper(l ->> 'res')),
+  with k0 as materialized (
+    select upper(l ->> 'res') code, a.tender, l ->> 'description' d, coalesce(crm_prnum(l -> 'bill_amount'), crm_prnum(l -> 'amount') * coalesce(crm_prnum(a.data -> 'bill_qty'), 1)) v
+    from pricing.past a cross join lateral jsonb_array_elements(a.lines) l),
+  k1 as materialized (select z.code, z.d, crm_prsame(z.d, r.name) same from (select distinct code, d from k0) z join pricing.resources r on r.code = z.code),   -- v5.49.0: each wording is compared once
+  u0 as materialized (select k0.code, k1.same, k0.tender, k0.d, k0.v from k0 join k1 on k1.code = k0.code and k1.d is not distinct from k0.d),
   u as (select * from u0 where same),
   t as (select code, sum(v) value, count(distinct tender) tenders, (array_agg(tender order by pricing.natkey(tender) desc))[1] last_tender,
       mode() within group (order by d) past_name from u group by code having sum(v) > 0)
@@ -9746,19 +9757,15 @@ end $$;
 
 /* rate library health for the QS CRM dashboard */
 create or replace function public.crm_prhealth(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
-declare me profiles := crm_needs('pricing', 'read'); top jsonb; nv bigint; nx bigint;
+declare me profiles := crm_needs('pricing', 'read'); top jsonb; nv bigint; nx bigint; c record;
 begin
+  select count(*) n, count(z.price) priced, count(*) filter (where z.price is not null and z.g = '') fresh, count(*) filter (where z.price is not null and z.g = 'amber') amber, count(*) filter (where z.price is not null and z.g = 'red') red,
+      count(*) filter (where z.price is not null and z.g = 'nodate') nodate, count(*) filter (where z.conf = 'A') a, count(*) filter (where z.conf = 'B') b, count(*) filter (where z.conf = 'C') c
+    into c from (select price, conf, crm_prage(price_date) g from pricing.resources) z;   -- v5.49.0: one pass
   select count(*), count(*) filter (where coalesce(q.valid_until, q.quote_date + 30) <= crm_today() + 30) into nv, nx from pricing.quotes q where crm_prvalid(q);
   top := crm_prtop(jsonb_build_object('n', 50));
   return jsonb_build_object(
-    'resources', (select count(*) from pricing.resources),
-    'priced', (select count(*) from pricing.resources where price is not null),
-    'fresh', (select count(*) from pricing.resources where price is not null and crm_prage(price_date) = ''),
-    'amber', (select count(*) from pricing.resources where price is not null and crm_prage(price_date) = 'amber'),
-    'red', (select count(*) from pricing.resources where price is not null and crm_prage(price_date) = 'red'),
-    'nodate', (select count(*) from pricing.resources where price is not null and crm_prage(price_date) = 'nodate'),
-    'conf', jsonb_build_object('A', (select count(*) from pricing.resources where conf = 'A'), 'B', (select count(*) from pricing.resources where conf = 'B'),
-      'C', (select count(*) from pricing.resources where conf = 'C')),
+    'resources', c.n, 'priced', c.priced, 'fresh', c.fresh, 'amber', c.amber, 'red', c.red, 'nodate', c.nodate, 'conf', jsonb_build_object('A', c.a, 'B', c.b, 'C', c.c),
     'quotes_valid', nv,
     'quotes_expiring', nx,
     'build_ups', (select count(*) from pricing.bu), 'bu_errors', (select count(*) from pricing.bu where err <> ''),
@@ -10102,9 +10109,9 @@ language sql stable security definer set search_path = public set jit = off set 
 $$;
 
 /* the words of a BQ line as the matching uses them (a short description borrows its heading), and the numbers in it */
-create or replace function public.crm_estkey(p_desc text, p_head text) returns text[] language sql immutable set search_path = public as $$
-  select crm_estwords(coalesce(p_desc, '') || case when length(coalesce(p_desc, '')) < 40 then ' ' || coalesce(p_head, '') else '' end)
-$$;
+create or replace function public.crm_estkey(p_desc text, p_head text) returns text[] language plpgsql immutable set search_path = public as $$
+begin return (select crm_estwords(coalesce(p_desc, '') || case when length(coalesce(p_desc, '')) < 40 then ' ' || coalesce(p_head, '') else '' end));
+end $$;
 create or replace function public.crm_estnums(w text[]) returns text[] language sql immutable set search_path = public as $$
   select coalesce(array_agg(m[1] order by m[1]), '{}') from unnest(w) x, regexp_matches(x, '(\d+(?:\.\d+)?)', 'g') m
 $$;
@@ -11784,13 +11791,13 @@ begin
         from est_lines l where l.arza_no = no and (one is null or l.id = one);
     end if;
   end if;
-  with l as materialized (select o, x ->> 'i' i, x ->> 'b' b, x ->> 'ds' ds, x ->> 'un' un, crm_prnum(x -> 'q') q, crm_prnum(x -> 'r') r, crm_estunit(x ->> 'un') u, crm_estkey(x ->> 'ds', x ->> 'h') w from jsonb_array_elements(ln) with ordinality z(x, o)),
+  with l as materialized (select y.*, crm_estnums(y.w) nm, crm_estact(y.w) act from (select o, x ->> 'i' i, x ->> 'b' b, x ->> 'ds' ds, x ->> 'un' un, crm_prnum(x -> 'q') q, crm_prnum(x -> 'r') r, crm_estunit(x ->> 'un') u, crm_estkey(x ->> 'ds', x ->> 'h') w from jsonb_array_elements(ln) with ordinality z(x, o)) y),
   c as materialized (select *, row_number() over () cid, cardinality(z.w) nw, crm_estnums(z.w) nm, crm_estact(z.w) act from crm_benchpast(no) z where (cl = '' or z.client = cl) and (not won or z.status = 'Won')),
   f as materialized (select k.no, crm_idxf(sid, k.d, d1) f from (select distinct c.no, c.d from c) k),
   lw as (select o, u, unnest(w) word from l where u <> 'ls'), cw as (select cid, u, unnest(w) word from c),
   h as (select lw.o, cw.cid, count(*) n from lw join cw on cw.word = lw.word and cw.u = lw.u group by lw.o, cw.cid),
   m as materialized (select h.o, c.no, c.d, c.client, c.status, c.src, c.item, c.description, c.unit, c.rate, round(c.rate * f.f, 2) adj, round(2.0 * h.n / (cardinality(l.w) + c.nw), 2) s
-    from h join l on l.o = h.o join c on c.cid = h.cid join f on f.no = c.no where 2.0 * h.n / (cardinality(l.w) + c.nw) >= 0.6 and crm_estnums(l.w) = c.nm and crm_estact(l.w) = c.act)
+    from h join l on l.o = h.o join c on c.cid = h.cid join f on f.no = c.no where 2.0 * h.n / (cardinality(l.w) + c.nw) >= 0.6 and l.nm = c.nm and l.act = c.act)
   select jsonb_build_object('lines', coalesce((select jsonb_agg(jsonb_build_object('item', l.i, 'bill', l.b, 'description', l.ds, 'unit', l.un, 'qty', l.q, 'rate', l.r, 'ls', l.u = 'ls') || coalesce(g.j, '{"n":0}') order by l.o)
       from l left join lateral (select jsonb_build_object('n', count(*), 'tenders', count(distinct m.no), 'min', min(m.rate), 'max', max(m.rate), 'med', round((percentile_cont(0.5) within group (order by m.rate))::numeric, 2),
           'adj', round((percentile_cont(0.5) within group (order by m.adj))::numeric, 2), 'noadj', count(*) filter (where m.adj is null), 'past', (select jsonb_agg(jsonb_build_object('no', y.no, 'd', crm_fd(y.d), 'client', y.client,
@@ -11798,7 +11805,7 @@ begin
         from m where m.o = l.o having count(*) > 0) g on true), '[]'),
     'past_n', (select count(*) from c), 'past_t', (select count(distinct c.no) from c)) into r;
   return r || jsonb_build_object('arza_no', no, 'from', src, 'to', crm_fd(d1), 'series', nullif(sid, 0), 'can_write', crm_can(me.role, 'library', 'write'),
-    'clients', (select coalesce(jsonb_agg(distinct z.client), '[]') from crm_benchpast(null) z),
+    'clients', (select coalesce(jsonb_agg(distinct coalesce(nullif(t.client_group, ''), nullif(t.client, ''), 'Not set')), '[]') from (select distinct arza_no from bq_items where rate > 0 and bq_set <> 'Draft' union select distinct tender from pricing.past_bq where rate > 0) z left join tenders t on t.arza_no = z.arza_no),
     'tenders', (select coalesce(jsonb_agg(jsonb_build_object('arza_no', t.arza_no, 'title', left(coalesce(nullif(t.title_en, ''), t.title), 80), 'status', t.status, 'd', crm_fd(crm_tdate(t)), 'bq', b.n > 0, 'est', s.n > 0) order by crm_tdate(t) desc nulls last, t.arza_no desc), '[]')
       from tenders t cross join lateral (select count(*) n from bq_items where arza_no = t.arza_no and bq_set = 'Tendered' and rate > 0) b cross join lateral (select count(*) n from est_lines where arza_no = t.arza_no) s where b.n > 0 or s.n > 0),
     'nobq', (select coalesce(jsonb_agg(t.arza_no order by pricing.natkey(t.arza_no)), '[]') from tenders t where t.status in ('Submitted', 'Won', 'Lost') and t.arza_no ~ '^T' and not exists (select 1 from bq_items where arza_no = t.arza_no and bq_set = 'Tendered' and rate > 0)
