@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.49.0
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.50.0
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -10609,7 +10609,7 @@ create index if not exists est_prelims_no on public.est_prelims (arza_no);
 create or replace function public.crm_bell(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
 declare me profiles := crm_need(false); out jsonb := '{}'; bad text[] := '{}'; k text; r jsonb;
 begin
-  foreach k in array array['tc', 'prog', 'mp', 'po', 'val', 'cost', 'fm', 'pj', 'tn', 'pr', 'doc', 'site'] loop
+  foreach k in array array['tc', 'prog', 'mp', 'po', 'val', 'cost', 'fm', 'pj', 'tn', 'pr', 'doc', 'site', 'ppm'] loop
     if not (case k when 'pr' then crm_can(me.role, 'pricing', 'write') when 'tn' then crm_can(me.role, 'tender', 'write') when 'fm' then crm_can(me.role, 'project', 'money') else crm_can(me.role, 'project', 'read') end) then continue; end if;
     begin
       execute format('select public.%I($1)', 'crm_' || k || 'alerts') into r using '{}'::jsonb;
@@ -12144,5 +12144,83 @@ do $$ declare f record; begin
   for f in select p.oid::regprocedure::text sig, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ('crm_sitekinds', 'crm_siteon', 'crm_siteswitch', 'crm_siteneed', 'crm_siteno', 'crm_siterj', 'crm_siteclean', 'crm_site', 'crm_siteday', 'crm_sitedaysave', 'crm_siterec', 'crm_sitesave', 'crm_siteset', 'crm_sitealerts') loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
     if f.proname in ('crm_siteswitch', 'crm_site', 'crm_siteday', 'crm_sitedaysave', 'crm_siterec', 'crm_sitesave', 'crm_siteset', 'crm_sitealerts') then execute format('grant execute on function %s to authenticated', f.sig); end if;
+  end loop;
+end $$;
+
+-- =====================================================================================================
+-- v5.50.0: planned maintenance (PPM) of the FM contract. The plan comes from the BQ: an item counted 20 times in 60 months is a quarterly round, 5 times a yearly one.
+--   A round is done when the visit record has a passed visit in its months, or a counted item was claimed for one of them (a monthly item is claimed every month, so that says nothing). fm_ppm only keeps what a person changed: other months, a team, left out.
+--   No amounts here. Claims are not changed.
+-- =====================================================================================================
+create table if not exists public.fm_ppm (
+  item_id bigint primary key references public.fm_items (id) on delete cascade, every int check (every in (1, 2, 3, 4, 6, 12, 24)), first date check (extract(day from first) = 1),
+  team text not null default '', off boolean not null default false, by_name text, at timestamptz not null default now());
+alter table public.fm_ppm enable row level security;
+revoke all on public.fm_ppm from public, anon, authenticated;
+
+/* every round between two months: item, its frequency, the month it is due, what is on record for it. st: done | failed | late | missed (not done, but the item was done again since) | due | plan */
+create or replace function public.crm_fmrounds(p_no text, p_from date, p_to date) returns table (item_id bigint, every int, due date, st text, on_date date, ref text, claim_no int) language sql stable security definer set search_path = public as $$
+  with c as (select date_trunc('month', coalesce(pr.commencement_date, crm_today()))::date cs, coalesce(t.months, 60) mo from projects pr left join fm_terms t on t.arza_no = pr.arza_no where pr.arza_no = p_no),
+  i as materialized (select i.id, i.basis, coalesce(m.every, (12 / (i.qty * 12 / c.mo))::int) ev, coalesce(m.first, (c.cs + make_interval(months => coalesce(m.every, (12 / (i.qty * 12 / c.mo))::int) - 1))::date) f, (c.cs + make_interval(months => c.mo) - interval '1 month')::date z
+    from fm_items i cross join c left join fm_ppm m on m.item_id = i.id
+    where i.arza_no = p_no and i.active and not coalesce(m.off, false) and (m.every is not null or (i.basis = 'Quantity' and i.qty > 1 and i.bill !~ '^[AB]' and round(i.qty * 12 / c.mo, 4) in (1, 2, 3, 4, 6, 12)))),
+  r as materialized (select i.id, i.ev, k, (i.f + make_interval(months => i.ev * k))::date due from i cross join lateral generate_series(0, 400) k where i.f + make_interval(months => i.ev * k) between p_from and least(p_to, i.z)),
+  -- each visit and each claimed month belongs to one round: number k = months after the first due month, in steps of the frequency, rounded up
+  v as materialized (select i.id item_id, ceil((extract(year from v.on_date) * 12 + extract(month from v.on_date) - extract(year from i.f) * 12 - extract(month from i.f)) / i.ev)::int k, v.on_date, v.ref, (v.result = 'Pass' or v.fixed_on is not null) ok
+    from fm_visits v join fm_visit_items vi on vi.visit_id = v.id join i on i.id = vi.item_id where v.arza_no = p_no and v.kind <> 'Attendance' and v.on_date >= p_from - 740),
+  vk as (select distinct on (item_id, k) item_id, k, on_date, ref, ok from v order by item_id, k, ok desc, on_date desc), vl as (select item_id, max(on_date) d from v where ok group by 1),
+  g as materialized (select g.item_id, g.period, max(g.claim_no) n from crm_fmitemlog(p_no, (select coalesce(array_agg(id), '{}') from i where basis = 'Quantity'), (p_from - interval '24 months')::date, (greatest(p_to, crm_today()) + interval '1 month')::date) g where g.q > 0 group by 1, 2),
+  gk as (select g.item_id, ceil((extract(year from g.period) * 12 + extract(month from g.period) - extract(year from i.f) * 12 - extract(month from i.f)) / i.ev)::int k, max(g.n) n from g join i on i.id = g.item_id group by 1, 2), gl as (select item_id, max(period) d from g group by 1)
+  select r.id, r.ev, r.due, case when vk.ok or gk.n is not null then 'done' when not vk.ok and coalesce(vl.d <= vk.on_date, true) then 'failed'
+      when r.due < date_trunc('month', crm_today()) then case when vl.d >= r.due + interval '1 month' or gl.d > r.due then 'missed' else 'late' end when r.due = date_trunc('month', crm_today()) then 'due' else 'plan' end, vk.on_date, vk.ref, gk.n
+  from r left join vk on vk.item_id = r.id and vk.k = r.k left join gk on gk.item_id = r.id and gk.k = r.k left join vl on vl.item_id = r.id left join gl on gl.item_id = r.id
+$$;
+/* p = {arza_no, year: contract year 1..} */
+create or replace function public.crm_fmppm(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public set timezone to 'Asia/Brunei' as $$
+declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles := crm_fmvneed(v_no, 'read'); cs date; mo int; y int; ys date; ye date;
+begin
+  select date_trunc('month', coalesce(pr.commencement_date, crm_today()))::date, coalesce(t.months, 60) into cs, mo from projects pr left join fm_terms t on t.arza_no = pr.arza_no where pr.arza_no = v_no;
+  y := least(greatest(coalesce(crm_prnum(p -> 'year')::int, (extract(year from age(crm_today(), cs)) + 1)::int), 1), greatest(ceil(mo / 12.0)::int, 1));
+  ys := (cs + make_interval(years => y - 1))::date; ye := (ys + interval '11 months')::date;
+  return jsonb_build_object('arza_no', v_no, 'title', (select coalesce(nullif(title_en, ''), title) from tenders where arza_no = v_no), 'today', crm_fd(crm_today()), 'year', y, 'years', ceil(mo / 12.0)::int, 'from', crm_fd(ys), 'no_start', (select commencement_date is null from projects where arza_no = v_no),
+    'can', crm_project_ok(v_no, 'write'), 'used', exists (select 1 from fm_ppm m join fm_items i on i.id = m.item_id where i.arza_no = v_no),
+    'items', (select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'label', crm_fmitem_label(i), 'bill', i.bill, 'bldg', coalesce(nullif(i.bldg, ''), 'General'), 'd', left(i.description, 160), 'unit', i.unit, 'basis', i.basis, 'every', z.every, 'team', coalesce(m.team, ''), 'first', crm_fd(m.first), 'own', m.item_id is not null, 'off', coalesce(m.off, false), 'r', coalesce(z.r, '[]')) order by i.seq), '[]')
+      from fm_items i left join fm_ppm m on m.item_id = i.id left join (select r.item_id, max(r.every) every, jsonb_agg(jsonb_build_object('m', to_char(r.due, 'YYYY-MM'), 's', r.st, 'on', crm_fd(r.on_date), 'ref', r.ref, 'c', r.claim_no) order by r.due) r from crm_fmrounds(v_no, ys, ye) r group by 1) z on z.item_id = i.id
+      where i.arza_no = v_no and i.active and (z.item_id is not null or m.item_id is not null)),
+    'more', (select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'label', crm_fmitem_label(i), 'bill', i.bill, 'bldg', coalesce(nullif(i.bldg, ''), 'General'), 'd', left(i.description, 100)) order by i.seq), '[]') from fm_items i
+      where i.arza_no = v_no and i.active and i.bill !~ '^[AB]' and i.basis in ('Monthly', 'Quantity') and coalesce((p ->> 'more')::boolean, false) and not exists (select 1 from fm_ppm m where m.item_id = i.id) and not exists (select 1 from crm_fmrounds(v_no, ys, ye) r where r.item_id = i.id)));
+end $$;
+/* p = {arza_no, items: [id..], every?, first?: YYYY-MM, team?, off?} : only the fields given change; {reset: true} = back to the BQ */
+create or replace function public.crm_fmppmsave(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles := crm_fmvneed(v_no, 'write'); ids bigint[]; n int; ev int := crm_prnum(p -> 'every')::int; f date;
+begin
+  select array_agg(distinct x::bigint) into ids from jsonb_array_elements_text(case when jsonb_typeof(p -> 'items') = 'array' then p -> 'items' else '[]' end) x;
+  if coalesce(cardinality(ids), 0) = 0 then raise exception 'Tick at least one item'; end if;
+  if (select count(*) from fm_items where arza_no = v_no and id = any (ids)) <> cardinality(ids) then raise exception 'An item is not in this FM BQ'; end if;
+  if coalesce((p ->> 'reset')::boolean, false) then delete from fm_ppm where item_id = any (ids); get diagnostics n = row_count;
+  else
+    if ev is not null and ev not in (1, 2, 3, 4, 6, 12, 24) then raise exception 'Every 1, 2, 3, 4, 6, 12 or 24 months'; end if;
+    if coalesce(p ->> 'first', '') <> '' then if (p ->> 'first') !~ '^\d{4}-(0[1-9]|1[0-2])$' then raise exception 'The first month must be YYYY-MM'; end if; f := ((p ->> 'first') || '-01')::date; end if;
+    insert into fm_ppm (item_id, every, first, team, off, by_name) select x, ev, f, left(btrim(coalesce(p ->> 'team', '')), 80), coalesce((p ->> 'off')::boolean, false), crm_actor() from unnest(ids) x
+      on conflict (item_id) do update set every = coalesce(excluded.every, fm_ppm.every), first = coalesce(excluded.first, fm_ppm.first), team = case when p ? 'team' then excluded.team else fm_ppm.team end, off = case when p ? 'off' then excluded.off else fm_ppm.off end, by_name = excluded.by_name, at = now();
+    n := cardinality(ids);
+  end if;
+  perform crm_log('project', v_no, 'Maintenance plan changed for ' || n || ' item(s)');
+  return jsonb_build_object('items', n);
+end $$;
+/* bell: only where somebody set the plan. Rounds of the last 12 months that are late, and what is due this month */
+create or replace function public.crm_ppmalerts(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare me profiles := crm_need(false); o jsonb := '[]'; r record; m date := date_trunc('month', crm_today())::date; l int; d int; f int;
+begin
+  for r in select distinct i.arza_no from fm_ppm x join fm_items i on i.id = x.item_id join projects pr on pr.arza_no = i.arza_no where pr.status not in ('Archived', 'Cancelled') and crm_project_ok(i.arza_no, 'write') loop
+    select count(distinct z.item_id) filter (where z.st = 'late'), count(*) filter (where z.st = 'due'), count(distinct z.item_id) filter (where z.st = 'failed') into l, d, f from crm_fmrounds(r.arza_no, (m - interval '12 months')::date, m) z;
+    if l + d + f > 0 then o := o || jsonb_build_object('arza_no', r.arza_no, 'late', l, 'due', d, 'failed', f); end if;
+  end loop;
+  return o;
+end $$;
+do $$ declare f record; begin
+  for f in select p.oid::regprocedure::text sig, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ('crm_fmrounds', 'crm_fmppm', 'crm_fmppmsave', 'crm_ppmalerts') loop
+    execute format('revoke all on function %s from public, anon, authenticated', f.sig);
+    if f.proname <> 'crm_fmrounds' then execute format('grant execute on function %s to authenticated', f.sig); end if;
   end loop;
 end $$;
