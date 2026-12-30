@@ -43,6 +43,8 @@ jobs:
         run: node test/t_val.js
       - name: Cost & final account - workbook budget reader, cost-line import, cost report, final account statement (src/cost.js)
         run: node test/t_cost.js
+      - name: Our rates in the client's own BQ file (src/bq-client.js)
+        run: node test/t_bq_client.js
       - name: FM claim workbook check (src/fmcheck.js)
         run: node test/t_fmcheck.js
       - name: FM 5-year claim view tests

@@ -2,6 +2,21 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.44.0 — 2026-12-31
+
+- Estimate Engine: new button Client file, for what goes out of the office. These files hold our rates and amounts only; net cost, build-ups, suppliers and margin are not in them.
+- Fill the client’s own Excel file: choose their blank BQ and only the rate and amount cells are filled. Their layout, logo, print set-up and formulas stay as they are. You see first how many lines match, the total against our estimate, lines missing on either side, different quantities or units, and the page, bill and summary totals it will fill.
+- Clean client copy, for a BQ that came as a PDF: the same bills, pages and items in a plain layout, with page totals, bill totals, a summary and a place to sign.
+- Flat list for CostX: code, item ID, description, quantity, unit, with or without our rates.
+- Loading a blank BQ now also reads client files with other sheet names (Bill 2 Substructure) and other column names (Ref., Particulars, Quantity, Unit Rate, Total).
+- No database change and no Code.gs change.
+
+## v5.43.1 — 2026-12-31
+
+- Phone dashboard: Needs action is now one line with the count, like the other cards. Tap it to see the first 6 items, then Show all; tap again to fold it.
+- Phone: the bell list has its own Close button, stays shorter than the screen, and closes when you tap the dimmed area beside it. Before, a tap beside the list did nothing on an iPhone. The account menu closes the same way.
+- No database change and no Code.gs change. Computers and tablets look the same as before.
+
 ## v5.43.0 — 2026-12-29
 
 - New Report tab at the right edge of every page, ASOR and the Estimate Engine included (admin only). Say what went wrong, press Capture screen, paste or add up to 4 screenshots, and send. The page, the version, your device and the last error messages go along by themselves.

@@ -42,19 +42,30 @@
     return out;
   }
 
+  /* the sheet as rows from A1, so that row and column numbers are those of Excel (v5.44.0: also when the first rows or columns are empty) */
+  function grid(ws, XLSX) {
+    if (!ws || !ws['!ref']) return []; var g = XLSX.utils.decode_range(ws['!ref']); g.s = { r: 0, c: 0 };
+    return XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null, blankrows: true, range: g });
+  }
+
+  /* v5.44.0: no known sheet name: every sheet with a BQ header row is a bill, numbered from its name (Bill 2 Substructure) or in order */
+  function headedSheets(wb, XLSX) {
+    var hs = wb.SheetNames.filter(function (n) { return !/summary|collection|cover|index|content/i.test(n) && findHeader(grid(wb.Sheets[n], XLSX)); });
+    if (hs.length === 1 && !/\d/.test(hs[0])) return [{ sheet: hs[0], bill: null, single: true, legacy: true }];
+    var used = {}, out = hs.map(function (n) { var m = n.match(/(\d+)/), k = m && 'B' + parseInt(m[1], 10); if (!k || used[k]) k = null; else used[k] = 1; return { sheet: n, bill: k, legacy: true }; }), i = 1;
+    out.forEach(function (o) { if (o.bill) return; while (used['B' + i]) i++; o.bill = 'B' + i; used[o.bill] = 1; });
+    return out;
+  }
+
+  /* v5.44.0: client files name their columns in many ways (Ref., Particulars, Quantity, Unit Rate, Total B$, Malay headings) */
+  var HEADS = [['page', /^page( no)?$/], ['item', /^(item|items|item no|item ref|ref|no|s\/?n|bil)$/], ['desc', /^(descriptions?( of works?)?|particulars|keterangan|butiran|perihal)$/], ['qty', /^(qty|quantity|quantities|kuantiti)$/],
+    ['unit', /^(units?|uom)$/], ['rate', /^(rate|unit rate|unit price|price|kadar)/], ['amount', /^(amount|total amount|total( b\$)?$|total price|jumlah)/], ['remarks', /^remarks?$/]];
   function findHeader(rows) {
     for (var r = 0; r < Math.min(rows.length, 40); r++) {
       var cols = {};
       (rows[r] || []).forEach(function (v, c) {
-        var t = String(v == null ? '' : v).trim().toLowerCase();
-        if (t === 'page') cols.page = c;
-        else if (t === 'item' || t === 'item no.' || t === 'item no' || t === 'no' || t === 'no.') cols.item = c;
-        else if (t === 'description' || t === 'descriptions') cols.desc = c;
-        else if (t === 'qty' || t === 'quantity') cols.qty = c;
-        else if (t === 'unit') cols.unit = c;
-        else if (/^rate/.test(t)) cols.rate = c;
-        else if (/^amount/.test(t)) cols.amount = c;
-        else if (t === 'remarks' || t === 'remark') cols.remarks = c;
+        var t = String(v == null ? '' : v).toLowerCase().replace(/[().:]/g, ' ').replace(/\s+/g, ' ').trim();
+        HEADS.some(function (h) { if (!h[1].test(t)) return false; if (cols[h[0]] == null || h[0] !== 'item') cols[h[0]] = c; return true; });
       });
       if (cols.item != null && cols.desc != null && cols.qty != null) { cols.row = r; return cols; }
     }
@@ -88,13 +99,14 @@
   function readBQ(wb, opts) {
     opts = opts || {};
     var XLSX = opts.XLSX || root.XLSX;
-    var sheets = billSheets(wb);
+    var sheets = billSheets(wb), named = !!sheets.length;
+    if (!named) sheets = headedSheets(wb, XLSX);
     var res = { scheme: opts.scheme || null, items: [], bills: {}, total: 0, issues: [], layout: '' };
-    if (!sheets.length) { res.issues.push('No bill sheets found (expected B1, B2 … or BQ)'); return res; }
-    res.layout = sheets[0].section ? 'one sheet per section (A, B, C)' : sheets[0].single ? 'single BQ sheet (legacy quotation)' : (sheets[0].legacy ? 'Bill No.n sheets (legacy)' : 'standard B-sheets');
+    if (!sheets.length) { res.issues.push('No bill sheets found (expected B1, B2 … or BQ, or sheets with a header row Item | Description | Qty | Unit)'); return res; }
+    res.layout = !named ? 'sheets with a BQ header row' : sheets[0].section ? 'one sheet per section (A, B, C)' : sheets[0].single ? 'single BQ sheet (legacy quotation)' : (sheets[0].legacy ? 'Bill No.n sheets (legacy)' : 'standard B-sheets');
 
     var parsed = sheets.map(function (sh) {
-      var rows = XLSX.utils.sheet_to_json(wb.Sheets[sh.sheet], { header: 1, raw: true, defval: null });
+      var rows = grid(wb.Sheets[sh.sheet], XLSX);
       var h = findHeader(rows);
       if (!h) res.issues.push(sh.sheet + ': header row not found');
       return { sh: sh, rows: rows, h: h };
@@ -129,7 +141,7 @@
         var itemS = item == null ? '' : String(item).trim();
         var hasUnit = unit != null && String(unit).trim() !== '';
         var hasQty = qtyRaw != null && String(qtyRaw).trim() !== '';
-        if (!itemS) { if (desc && !/^(sub-?total|collection|total|from page|carried)/i.test(String(desc).trim())) heading = String(desc).trim(); return; }
+        if (!itemS) { if (desc && !/^(sub-?total|page total|page [\w.\/-]*\d|to collection|collection|total|from page|carried|brought)/i.test(String(desc).trim())) heading = String(desc).trim(); return; }
         var isLetter = /^\(?[A-Za-z]{1,2}[.)]*$/.test(itemS);
         if (!hasUnit && !hasQty) {
           // heading line carrying an item code: section letter (SEC), parent of sub-items, or group heading
@@ -179,7 +191,7 @@
     });
   }
 
-  var api = { readBQ: readBQ, billSheets: billSheets, normUnit: normUnit };
+  var api = { readBQ: readBQ, billSheets: billSheets, normUnit: normUnit, findHeader: findHeader, headedSheets: headedSheets, num: num, grid: grid };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.BQRead = api;
 })(this);
