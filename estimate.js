@@ -159,8 +159,8 @@
       '<button class="btn" id="bAccBu" type="button" title="Unpriced lines take their best ARZA SOR build-up when the match is 60% or more and the unit is the same">Accept build-up matches</button>' +
       '<button class="btn" id="bAccRes" type="button" title="Unpriced lines take their best library resource when the match is 60% or more and the unit is the same. Material prices have no labour, so they are only taken for lines that say supply only">Accept resource matches</button>' +
       '<button class="btn" id="bRule" type="button" title="Conf. A and B keep the ASOR rate. Conf. C below the SOR, or no ASOR rate = SOR + 10% to 20%. You see the result before anything is saved">Class rule…</button>' +
-      '<span style="flex:1"></span><button class="btn" id="bChk" type="button" title="Lines and prices to look at before this estimate goes out">Check before sending</button><button class="btn" id="bXl" type="button">Priced BQ (Excel)</button><button class="btn pri" id="bSend" type="button">Send to tendered BQ…</button></div>';
-    if (!w) html += '<div class="acts" style="margin-bottom:12px"><button class="btn" id="bXl" type="button">Priced BQ (Excel)</button></div>';
+      '<span style="flex:1"></span><button class="btn" id="bChk" type="button" title="Lines and prices to look at before this estimate goes out">Check before sending</button><button class="btn" id="bXl" type="button" title="Our own file, with net cost, build-ups and checks. Not for the client">Priced BQ (Excel)</button><button class="btn" id="bCl" type="button" title="Rates and amounts only: in the client’s own Excel file, as a clean copy, or as a flat list for CostX">Client file…</button><button class="btn pri" id="bSend" type="button">Send to tendered BQ…</button></div>';
+    if (!w) html += '<div class="acts" style="margin-bottom:12px"><button class="btn" id="bXl" type="button">Priced BQ (Excel)</button><button class="btn" id="bCl" type="button">Client file…</button></div>';
     html += '</div>';
     html += '<div class="seg" style="margin-bottom:10px">' + [['lines', 'BQ lines'], ['bills', 'Bills & mark-up'], ['prelims', 'Prelims']].map(function (o) {
       return '<button type="button" data-pane="' + o[0] + '"' + (S.pane === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>'; }).join('') + '</div>';
@@ -260,6 +260,7 @@
     if ($('bRule')) $('bRule').onclick = ruleDlg;
     if ($('bSend')) $('bSend').onclick = sendDlg;
     if ($('bXl')) $('bXl').onclick = exportXlsx;
+    if ($('bCl')) $('bCl').onclick = clientDlg;
     document.querySelectorAll('tr[data-id]').forEach(function (r) { r.onclick = function (ev) { if (ev.target.closest('.hint')) return; pick(Number(r.dataset.id)); }; });
     document.querySelectorAll('.hint').forEach(function (b) {
       b.onclick = function () { if (!writer()) { pick(Number(b.dataset.id)); return; } use(Number(b.dataset.id), b.dataset.hk, b.dataset.hr); };
@@ -717,6 +718,82 @@
     }).catch(function (e) { toast(errMsg(e), true); });
   }
 
+  /* ---------- v5.44.0: files for outside: rates and amounts only (src/bq-client.js) ---------- */
+  function saveFile(buf, name, macro) {
+    var a = document.createElement('a'), url = URL.createObjectURL(new Blob([buf], { type: macro ? 'application/vnd.ms-excel.sheet.macroEnabled.12' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  }
+  function today() { return new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10); }
+  function clientDlg() {
+    var un = lines().filter(function (l) { return l.rate == null; }).length;
+    openDlg('<h2>Client file · ' + esc(S.d.tender.arza_no) + '</h2><p class="s">These files hold our rates and amounts only. Net cost, build-ups, suppliers and margin are not in them.</p>' +
+      (un ? '<div class="note w">' + un + ' line(s) have no rate yet. They stay blank.</div>' : '') +
+      '<h3>1. Fill the client’s own Excel file</h3><p class="s">Their layout, logo and print set-up stay as they are; only the rate and amount cells are filled. You see the result first.</p><button class="btn pri" id="cFill" type="button">Choose the client’s file…</button>' +
+      '<h3>2. Clean client copy</h3><p class="s">For a BQ that came as a PDF: the same bills, pages and items in a plain layout, with page totals and a summary, ready to print or to copy from.</p><button class="btn" id="cClean" type="button">Download clean copy</button>' +
+      '<h3>3. Flat list for CostX</h3><p class="s">One table: code, item ID, description, quantity, unit. Match the columns when you import it.</p><label class="chkrow"><input type="checkbox" id="cRates" checked> With our rates and amounts</label> <button class="btn" id="cFlat" type="button">Download list</button>');
+    $('cFill').onclick = function () { needXlsx().catch(function () {}); $('clFile').value = ''; $('clFile').click(); };
+    $('cClean').onclick = cleanCopy;
+    $('cFlat').onclick = function () { var w = $('cRates').checked; needXlsx().then(function (X) {
+      var ws = X.utils.aoa_to_sheet(window.BQClient.flat(lines(), w)), wb = X.utils.book_new(); ws['!cols'] = [{ wch: 9 }, { wch: 12 }, { wch: 80 }, { wch: 11 }, { wch: 7 }, { wch: 12 }, { wch: 14 }];
+      X.utils.book_append_sheet(wb, ws, 'BQ'); saveFile(X.write(wb, { type: 'array', bookType: 'xlsx' }), 'BQ list - ' + S.d.tender.arza_no + ' - ' + today() + '.xlsx'); toast('List downloaded');
+    }).catch(function (e) { toast(errMsg(e), true); }); };
+  }
+  function clientChosen() {
+    var f = $('clFile').files[0]; if (!f) return; if (f.size > 20 * 1024 * 1024) { toast('File is larger than 20 MB.', true); return; }
+    if (/\.xls$/i.test(f.name)) { toast('This is an old .xls file. Open it in Excel, use Save As > Excel Workbook (.xlsx), and choose that file.', true); return; }
+    needXlsx().then(function (X) { return f.arrayBuffer().then(function (buf) { fillDlg(X, new Uint8Array(buf), f.name, true); }); }).catch(function (e) { toast(errMsg(e), true); });
+  }
+  function fillDlg(X, bytes, name, totals) {
+    var P = window.BQClient.plan(X.read(bytes, { type: 'array', cellDates: false, sheetStubs: true }), lines(), { XLSX: X, scheme: S.d.tender.id_scheme || undefined, totals: totals });
+    var list = function (t, xs, fn, open) { return xs.length ? '<details class="cdt"' + (open ? ' open' : '') + '><summary>' + t + ': ' + xs.length + '</summary><div class="s">' + xs.slice(0, 60).map(fn).join('<br>') + (xs.length > 60 ? '<br>… and ' + (xs.length - 60) + ' more' : '') + '</div></details>' : ''; };
+    var our = Number(S.d.total) || 0, gap = window.BQClient.r2(P.sum - our), ok = P.done > 0;
+    openDlg('<h2>' + esc(name) + '</h2>' +
+      (P.norate.length ? '<div class="note w">No Rate and Amount columns found on: ' + P.norate.map(esc).join(', ') + '. Those lines cannot be filled.</div>' : '') +
+      '<div class="tiles">' + tile(P.done + ' / ' + lines().length, 'lines filled', P.done === lines().length ? 'ok' : 'amb') + tile('B$' + money(P.sum), 'amounts in the file', '') + tile('B$' + money(our), 'our estimate', '') + tile('B$' + money(gap), 'difference', gap ? 'red' : 'ok') + '</div>' +
+      (!ok ? '<div class="note w">No line of the estimate was found in this file. Is it the same tender and the same BQ issue?</div>' : '') +
+      list('Not in the client’s file', P.missing, function (l) { return esc(l.item_id) + ' ' + esc(String(l.description || '').slice(0, 90)); }, true) +
+      list('In the client’s file but not in our estimate, left blank', P.extra, function (x) { return esc(x.id) + ' (' + esc(x.at) + ') ' + esc(String(x.description || '').slice(0, 90)); }, true) +
+      list('Different quantity, unit or description', P.diff, function (x) { return esc(x.id) + ' (' + esc(x.at) + '): ' + esc(x.why); }, true) +
+      list('No rate in our estimate, left blank', P.blank, function (l) { return esc(l.item_id) + ' ' + esc(String(l.description || '').slice(0, 90)); }) +
+      list('Rate cells that hold a formula of the client, not touched', P.held, esc, true) +
+      list('Totals filled with a formula', P.totals, function (t) { return esc(t.at) + ' ' + esc(t.text.slice(0, 70)) + ': B$' + money(t.v); }) +
+      list('Totals to fill by hand', P.hand, function (t) { return esc(t.at) + ' ' + esc(t.text.slice(0, 90)); }, true) +
+      '<label class="chkrow"><input type="checkbox" id="cTot"' + (totals ? ' checked' : '') + '> Fill the empty page, bill and summary totals too</label>' +
+      '<p class="s">Amounts use the quantity in the client’s file. Look through the file in Excel before it goes out.</p>' +
+      '<div class="acts"><button class="btn" id="cBack" type="button">Back</button><button class="btn pri" id="cGo" type="button"' + (ok ? '' : ' disabled') + '>Download the filled file</button></div>');
+    $('cBack').onclick = clientDlg; $('cTot').onchange = function () { fillDlg(X, bytes, name, this.checked); };
+    $('cGo').onclick = function () { try { saveFile(window.BQClient.write(bytes, P.edits, X.CFB), name.replace(/(\.xls[xm])$/i, ' - priced$1'), /\.xlsm$/i.test(name)); toast('Filled file downloaded'); } catch (e) { toast(errMsg(e), true); } };
+  }
+  function cleanCopy() {
+    var t = S.d.tender; toast('Preparing the Excel file…');
+    needExcelJS().then(function (EJ) {
+      var wb = new EJ.Workbook(); wb.creator = 'ARZA SDN BHD'; var NAVY = 'FF1F3864', M = '#,##0.00', bd = { style: 'thin', color: { argb: 'FFBFC5D2' } }, BOX = { top: bd, left: bd, bottom: bd, right: bd }, used = {}, sums = [];
+      var cell = function (ws, r, i, v, o) { var x = ws.getRow(r).getCell(i); x.value = v; x.font = { name: 'Calibri', size: 10.5, bold: !!(o && o.b), color: o && o.w ? { argb: 'FFFFFFFF' } : undefined }; if (o && o.box) x.border = BOX; if (o && o.w) x.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: NAVY } }; x.alignment = { vertical: 'top', wrapText: true, horizontal: o && o.h }; if (o && o.f) x.numFmt = o.f; return x; };
+      var top = function (ws, n) { ws.mergeCells(1, 1, 1, n); ws.mergeCells(2, 1, 2, n); cell(ws, 1, 1, t.title || '', { b: 1 }); cell(ws, 2, 1, t.client || ''); ws.getRow(1).height = 15 * Math.max(1, Math.ceil(String(t.title || '').length / 85)); ws.pageSetup = { orientation: 'portrait', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.5, right: 0.4, top: 0.6, bottom: 0.6, header: 0.3, footer: 0.3 } }; ws.headerFooter = { oddFooter: '&L&8ARZA SDN BHD&R&8&A, page &P of &N' }; };
+      var SM = wb.addWorksheet('Summary'); used.summary = 1;
+      bills().forEach(function (b) {
+        var L = lines().filter(function (l) { return l.bill === b; }), ws = wb.addWorksheet(sheetName(b, used)), W = [9, 8, 56, 10, 8, 13, 15], r = 5, hd = null, pg = null, from = 0, pt = [], ps = 0, bs = 0, paged = L.some(function (l) { return l.page && l.page !== L[0].page; });
+        W.forEach(function (w, i) { ws.getColumn(i + 1).width = w; }); top(ws, 7); ['Page', 'Item', 'Description', 'Qty', 'Unit', 'Rate (B$)', 'Amount (B$)'].forEach(function (h, i) { cell(ws, 4, i + 1, h, { b: 1, w: 1, box: 1, h: 'center' }); }); ws.views = [{ state: 'frozen', ySplit: 4 }]; ws.pageSetup.printTitlesRow = '4:4';
+        var close = function () { if (!from) return; for (var i = 1; i < 7; i++) cell(ws, r, i, i === 3 ? 'Page ' + pg + ' total' : '', { b: 1, box: 1 }); cell(ws, r, 7, { formula: 'SUM(G' + from + ':G' + (r - 1) + ')', result: window.BQClient.r2(ps) }, { b: 1, box: 1, f: M }); pt.push('G' + r); r++; from = 0; ps = 0; };
+        L.forEach(function (l) {
+          if (paged && pg !== l.page) { close(); pg = l.page; hd = null; } if (!from) from = r;
+          if (l.heading && l.heading !== hd) { hd = l.heading; for (var i = 1; i < 8; i++) cell(ws, r, i, i === 3 ? hd : '', { b: 1, box: 1 }); r++; }
+          [l.page || '', l.item || l.item_id, l.description || '', l.qty == null ? 1 : Number(l.qty), l.unit || '', l.rate == null ? null : Number(l.rate)].forEach(function (v, i) { cell(ws, r, i + 1, v, { box: 1, h: i === 2 ? 'left' : i === 3 || i === 5 ? 'right' : 'center', f: i === 3 ? '#,##0.###' : i === 5 ? M : null }); });
+          var am = l.rate == null ? 0 : window.BQClient.r2((l.qty == null ? 1 : Number(l.qty)) * Number(l.rate)); ps += am; bs += am;
+          cell(ws, r, 7, l.rate == null ? null : { formula: 'ROUND(D' + r + '*F' + r + ',2)', result: am }, { box: 1, f: M }); r++;
+        });
+        if (paged) close();
+        for (var i = 1; i < 7; i++) cell(ws, r, i, i === 3 ? 'Bill ' + String(b).replace(/^B(?=\d)/, '') + ' total, carried to Summary' : '', { b: 1, w: 1, box: 1 });
+        cell(ws, r, 7, { formula: pt.length ? pt.join('+') : 'SUM(G' + from + ':G' + (r - 1) + ')', result: window.BQClient.r2(bs) }, { b: 1, w: 1, box: 1, f: M }); sums.push({ b: b, v: window.BQClient.r2(bs), ref: "'" + ws.name.replace(/'/g, "''") + "'!G" + r });
+      });
+      [12, 60, 20].forEach(function (w, i) { SM.getColumn(i + 1).width = w; }); top(SM, 3); ['Bill', 'Description', 'Amount (B$)'].forEach(function (h, i) { cell(SM, 4, i + 1, h, { b: 1, w: 1, box: 1, h: 'center' }); });
+      sums.forEach(function (x, i) { cell(SM, 5 + i, 1, String(x.b).replace(/^B(?=\d)/, ''), { box: 1, h: 'center' }); cell(SM, 5 + i, 2, 'Bill ' + String(x.b).replace(/^B(?=\d)/, ''), { box: 1 }); cell(SM, 5 + i, 3, { formula: x.ref, result: x.v }, { box: 1, f: M }); });
+      var e = 5 + sums.length; cell(SM, e, 1, '', { w: 1, box: 1 }); cell(SM, e, 2, 'TENDER SUM', { b: 1, w: 1, box: 1 }); cell(SM, e, 3, { formula: 'SUM(C5:C' + (e - 1) + ')', result: window.BQClient.r2(sums.reduce(function (a, x) { return a + x.v; }, 0)) }, { b: 1, w: 1, box: 1, f: M });
+      ['Signature of tenderer', 'Name', 'Company stamp', 'Date'].forEach(function (x, i) { cell(SM, e + 3 + i * 2, 2, x + ': ______________________________'); });
+      wb.calcProperties.fullCalcOnLoad = true; return wb.xlsx.writeBuffer();
+    }).then(function (buf) { saveFile(buf, 'BQ - ' + t.arza_no + ' - client copy - ' + today() + '.xlsx'); toast('Clean copy downloaded'); }).catch(function (e) { toast(errMsg(e), true); });
+  }
+
   /* ---------- v5.18.0: what to look at before the estimate goes out ---------- */
   function checkHtml(r) {
     var L = r.lines || [], P = r.prices || [], t = r.typed || {}, share = function (v) { return Number(r.net) > 0 ? ' (' + Math.round(v / r.net * 100) + '% of net cost)' : ''; };
@@ -770,7 +847,7 @@
   $('dlgX').onclick = closeDlg;
   $('dlg').onclick = function (ev) { if (ev.target === $('dlg')) closeDlg(); };
   document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && !$('dlg').hidden) closeDlg(); });
-  $('bqFile').onchange = fileChosen;
+  $('bqFile').onchange = fileChosen; $('clFile').onchange = clientChosen;
   window.addEventListener('hashchange', function () { closeDlg(); S.q = ''; S.bill = ''; S.view = ''; load(); });
   try {
     PageHead.auth(client).then(function (msg) { return client().auth.getSession().then(function (r) { if (r.data && r.data.session) load(); else showLogin(msg); }); });
