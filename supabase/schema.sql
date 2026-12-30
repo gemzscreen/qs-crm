@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.45.0
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.46.0
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -10577,7 +10577,7 @@ create index if not exists est_prelims_no on public.est_prelims (arza_no);
 create or replace function public.crm_bell(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
 declare me profiles := crm_need(false); out jsonb := '{}'; bad text[] := '{}'; k text; r jsonb;
 begin
-  foreach k in array array['tc', 'prog', 'mp', 'po', 'val', 'cost', 'fm', 'pj', 'tn', 'pr'] loop
+  foreach k in array array['tc', 'prog', 'mp', 'po', 'val', 'cost', 'fm', 'pj', 'tn', 'pr', 'doc'] loop
     if not (case k when 'pr' then crm_can(me.role, 'pricing', 'write') when 'tn' then crm_can(me.role, 'tender', 'write') when 'fm' then crm_can(me.role, 'project', 'money') else crm_can(me.role, 'project', 'read') end) then continue; end if;
     begin
       execute format('select public.%I($1)', 'crm_' || k || 'alerts') into r using '{}'::jsonb;
@@ -11784,5 +11784,117 @@ do $$ declare f record; begin
   for f in select p.oid::regprocedure::text sig, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ('crm_idxf', 'crm_benchpast', 'crm_rateidx', 'crm_rateidxsave', 'crm_bench') loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
     if f.proname in ('crm_rateidx', 'crm_rateidxsave', 'crm_bench') then execute format('grant execute on function %s to authenticated', f.sig); end if;
+  end loop;
+end $$;
+
+-- =====================================================================================================
+-- v5.46.0: document vault: the register of tender, project and company documents, each with its revisions and a link (Drive). The files stay in Drive;
+--   only the link is kept here. "money" = the document shows amounts: Project engineers never see it. Expiry dates (bonds, insurance, licences) go to the bell.
+-- =====================================================================================================
+create table if not exists public.docs (
+  id bigint generated always as identity primary key, arza_no text references public.tenders (arza_no) on update cascade on delete restrict,   -- null = company document
+  kind text not null, no text not null default '', title text not null, note text not null default '', money boolean not null default false, expires date,
+  status text not null default 'Current' check (status in ('Current', 'Void')), by_id uuid, by_name text, at timestamptz not null default now(), edited_at timestamptz);
+create table if not exists public.doc_revs (
+  id bigint generated always as identity primary key, doc_id bigint not null references public.docs (id) on delete cascade, rev text not null default '', rev_date date not null, url text not null, note text not null default '',
+  by_id uuid, by_name text, at timestamptz not null default now());
+create index if not exists docs_no on public.docs (arza_no);
+create index if not exists doc_revs_doc on public.doc_revs (doc_id, rev_date desc, id desc);
+do $$ begin execute 'alter table public.docs enable row level security'; execute 'alter table public.doc_revs enable row level security'; end $$;
+revoke all on public.docs, public.doc_revs from public, anon, authenticated;
+
+create or replace function public.crm_dockinds() returns text[] language sql immutable set search_path = public as $$
+  select array['Tender document', 'Addendum', 'Drawing', 'Specification', 'BQ', 'Quotation', 'Letter of award / contract', 'Bond / guarantee', 'Insurance', 'Licence / registration', 'Permit', 'Certificate', 'Letter received', 'Letter sent', 'Minutes', 'Programme', 'Method statement', 'Report', 'Warranty', 'Photos', 'Other']
+$$;
+/* may this person read / change the documents of a tender or project (null = company)? */
+create or replace function public.crm_docok(me public.profiles, p_no text, p_write boolean, p_money boolean) returns boolean language sql stable security definer set search_path = public as $$
+  select case when p_no is null then crm_can(me.role, 'tender', case when p_write then 'write' else 'read' end) and me.role <> 'pm'
+    else (crm_can(me.role, 'tender', case when p_write then 'write' else 'read' end) or (exists (select 1 from projects where arza_no = p_no) and crm_project_ok(p_no, case when p_write then 'write' else 'read' end)))
+      and (not p_money or crm_can(me.role, 'project', 'money') or crm_can(me.role, 'tender', 'write')) end
+$$;
+create or replace function public.crm_docj(d public.docs, me public.profiles) returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('id', d.id, 'arza_no', d.arza_no, 'kind', d.kind, 'no', d.no, 'title', d.title, 'note', d.note, 'money', d.money, 'expires', crm_fd(d.expires), 'status', d.status, 'by', d.by_name,
+    'mine', d.by_id = me.id, 'can_write', crm_docok(me, d.arza_no, true, d.money), 'days', d.expires - crm_today(),
+    'revs', (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'rev', r.rev, 'date', crm_fd(r.rev_date), 'url', r.url, 'note', r.note, 'by', r.by_name, 'at', crm_ftz(r.at)) order by r.rev_date desc, r.id desc), '[]') from doc_revs r where r.doc_id = d.id))
+$$;
+
+/* p = {arza_no?: T.. / P.. / 'company', kind?, kinds?: [..], q?, void?} */
+create or replace function public.crm_docs(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare me profiles := crm_need(false); v_no text := nullif(btrim(coalesce(p ->> 'arza_no', '')), ''); w text[] := regexp_split_to_array(lower(btrim(coalesce(p ->> 'q', ''))), '\s+'); lst jsonb;
+begin
+  if not (crm_can(me.role, 'project', 'read') or crm_can(me.role, 'tender', 'read')) then raise exception 'No access: % accounts cannot open Documents', crm_role_label(me.role); end if;
+  select coalesce(jsonb_agg(crm_docj(d, me) order by d.arza_no is null desc, pricing.natkey(d.arza_no) desc, d.kind, d.no, d.title), '[]') into lst from docs d
+    where (v_no is null or d.arza_no = v_no or (v_no = 'company' and d.arza_no is null)) and (coalesce(p ->> 'kind', '') = '' or d.kind = p ->> 'kind') and (not p ? 'kinds' or d.kind in (select jsonb_array_elements_text(p -> 'kinds')))
+      and (d.status = 'Current' or coalesce((p ->> 'void')::boolean, false)) and crm_docok(me, d.arza_no, false, d.money)
+      and not exists (select 1 from unnest(w) x where x <> '' and position(x in lower(d.no || ' ' || d.title || ' ' || d.note || ' ' || d.kind || ' ' || coalesce(d.arza_no, 'company'))) = 0);
+  return jsonb_build_object('docs', lst, 'kinds', to_jsonb(crm_dockinds()), 'company', crm_docok(me, null, false, false), 'can_company', crm_docok(me, null, true, false), 'upload', crm_can(me.role, 'tender', 'write'), 'admin', me.role = 'admin',
+    'places', (select coalesce(jsonb_agg(jsonb_build_object('arza_no', t.arza_no, 'title', left(coalesce(nullif(t.title_en, ''), t.title), 70), 'write', crm_docok(me, t.arza_no, true, false)) order by pricing.natkey(t.arza_no) desc), '[]') from tenders t where crm_docok(me, t.arza_no, false, false)));
+end $$;
+
+create or replace function public.crm_docrow(p_id jsonb, p_write boolean) returns public.docs language plpgsql stable security definer set search_path = public as $$
+declare me profiles := crm_need(false); d docs;
+begin
+  select * into d from docs where id = crm_prnum(p_id); if not found or not crm_docok(me, d.arza_no, false, d.money) then raise exception 'Document not found'; end if;
+  if p_write and not crm_docok(me, d.arza_no, true, d.money) then raise exception 'Read-only: you cannot change the documents of %', coalesce(d.arza_no, 'the company'); end if; return d;
+end $$;
+create or replace function public.crm_docurl(u text) returns text language plpgsql immutable set search_path = public as $$
+begin u := btrim(coalesce(u, '')); if u !~* '^https://[^\s"<>]+$' or length(u) > 1000 then raise exception 'Give the link of the file (it starts with https://)'; end if; return u; end $$;
+
+/* p = {id?, arza_no | null, kind, no, title, note, money, expires, rev: {rev, date, url, note}}; rev is needed for a new document. {id, rev} alone adds a revision */
+create or replace function public.crm_docsave(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare me profiles := crm_need(false); d docs; v_no text := nullif(btrim(coalesce(p ->> 'arza_no', '')), ''); r jsonb := p -> 'rev'; who text := coalesce(nullif(me.full_name, ''), me.email); ex date := nullif(p ->> 'expires', '')::date; m boolean := coalesce((p ->> 'money')::boolean, false); isnew boolean := false; rd date;
+begin
+  if nullif(p ->> 'id', '') is not null then d := crm_docrow(p -> 'id', true); if d.status = 'Void' then raise exception 'This document is void. Open it again first'; end if;
+  else
+    if v_no is not null then perform crm_tender(v_no); end if;
+    if not crm_docok(me, v_no, true, m) then raise exception 'Read-only: you cannot add documents to %', coalesce(v_no, 'the company'); end if;
+    isnew := true; if r is null or jsonb_typeof(r) <> 'object' then raise exception 'Give the link of the file (it starts with https://)'; end if;
+  end if;
+  if isnew or p ? 'title' then
+    if length(btrim(coalesce(p ->> 'title', ''))) < 3 then raise exception 'Give the document a title'; end if;
+    if not coalesce(p ->> 'kind', '') = any (crm_dockinds()) then raise exception 'Choose the kind of document'; end if;
+    if m and not crm_docok(me, coalesce(d.arza_no, v_no), true, true) then raise exception 'Your account does not see amounts'; end if;
+    if btrim(coalesce(p ->> 'no', '')) <> '' and exists (select 1 from docs x where x.arza_no is not distinct from coalesce(d.arza_no, v_no) and x.kind = p ->> 'kind' and lower(x.no) = lower(btrim(p ->> 'no')) and x.status = 'Current' and x.id is distinct from d.id) then
+      raise exception '% % is already in the register. Open it and add a revision', p ->> 'kind', btrim(p ->> 'no'); end if;
+    if isnew then insert into docs (arza_no, kind, no, title, note, money, expires, by_id, by_name) values (v_no, p ->> 'kind', left(btrim(coalesce(p ->> 'no', '')), 80), left(btrim(p ->> 'title'), 200), left(btrim(coalesce(p ->> 'note', '')), 500), m, ex, me.id, who) returning * into d;
+    else update docs set kind = p ->> 'kind', no = left(btrim(coalesce(p ->> 'no', '')), 80), title = left(btrim(p ->> 'title'), 200), note = left(btrim(coalesce(p ->> 'note', '')), 500), money = m, expires = ex, edited_at = now() where id = d.id returning * into d; end if;
+  end if;
+  if r is not null and jsonb_typeof(r) = 'object' then
+    rd := coalesce(nullif(r ->> 'date', '')::date, crm_today()); if rd > crm_today() + 366 then raise exception 'The revision date is too far in the future'; end if;
+    if btrim(coalesce(r ->> 'rev', '')) <> '' and exists (select 1 from doc_revs where doc_id = d.id and lower(rev) = lower(btrim(r ->> 'rev'))) then raise exception 'Revision % is already there', btrim(r ->> 'rev'); end if;
+    insert into doc_revs (doc_id, rev, rev_date, url, note, by_id, by_name) values (d.id, left(btrim(coalesce(r ->> 'rev', '')), 20), rd, crm_docurl(r ->> 'url'), left(btrim(coalesce(r ->> 'note', '')), 300), me.id, who);
+  end if;
+  perform crm_log(case when isnew then 'Document added' when r is not null then 'Document revised' else 'Document changed' end, d.arza_no, d.kind || ' ' || concat_ws(' ', nullif(d.no, ''), d.title) || coalesce(' rev ' || nullif(btrim(r ->> 'rev'), ''), ''));
+  return crm_docj(d, me);
+end $$;
+
+/* p = {id, do: void | reopen | delete, rev_id?}: void keeps it in the register; delete (admin, or the person who added it within a day) removes the entry, never the file */
+create or replace function public.crm_docset(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare me profiles := crm_need(false); d docs := crm_docrow(p -> 'id', true); k text := p ->> 'do'; v_rev bigint := crm_prnum(p -> 'rev_id');
+begin
+  if k in ('void', 'reopen') then update docs set status = case when k = 'void' then 'Void' else 'Current' end, edited_at = now() where id = d.id returning * into d;
+  elsif k = 'delete' then
+    if me.role <> 'admin' and not (d.by_id = me.id and d.at > now() - interval '1 day') then raise exception 'Only the admin can delete it (you can within a day of adding it). Mark it void instead'; end if;
+    if v_rev is not null then
+      if (select count(*) from doc_revs where doc_id = d.id) < 2 then raise exception 'A document keeps at least one revision'; end if;
+      delete from doc_revs where id = v_rev and doc_id = d.id;
+    else delete from docs where id = d.id; perform crm_log('Document deleted', d.arza_no, d.kind || ' ' || d.title); return jsonb_build_object('deleted', d.id); end if;
+  else raise exception 'Unknown action'; end if;
+  perform crm_log('Document ' || case k when 'void' then 'marked void' when 'reopen' then 'opened again' else 'revision deleted' end, d.arza_no, d.kind || ' ' || d.title);
+  return crm_docj(d, me);
+end $$;
+
+/* bell: documents that ran out or run out within 30 days */
+create or replace function public.crm_docalerts(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare me profiles := crm_need(false);
+begin
+  return (select coalesce(jsonb_agg(jsonb_build_object('id', d.id, 'arza_no', d.arza_no, 'kind', d.kind, 'title', concat_ws(' ', nullif(d.no, ''), d.title), 'expires', crm_fd(d.expires), 'days', d.expires - crm_today()) order by d.expires), '[]')
+    from docs d left join projects pr on pr.arza_no = d.arza_no where d.status = 'Current' and d.expires <= crm_today() + 30 and coalesce(pr.status, '') not in ('Archived', 'Cancelled') and crm_docok(me, d.arza_no, true, d.money));
+end $$;
+
+do $$ declare f record; begin
+  for f in select p.oid::regprocedure::text sig, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ('crm_dockinds', 'crm_docok', 'crm_docj', 'crm_docs', 'crm_docrow', 'crm_docurl', 'crm_docsave', 'crm_docset', 'crm_docalerts') loop
+    execute format('revoke all on function %s from public, anon, authenticated', f.sig);
+    if f.proname in ('crm_docs', 'crm_docsave', 'crm_docset', 'crm_docalerts') then execute format('grant execute on function %s to authenticated', f.sig); end if;
   end loop;
 end $$;

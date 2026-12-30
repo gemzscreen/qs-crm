@@ -2,6 +2,15 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.46.0 — 2026-12-31
+
+- New page Documents: one register for tender, project and company documents (letters of award, bonds, insurance, licences, drawings, letters, minutes). Each has its number, title, revisions, a link to the file in Google Drive and, where it applies, the date it runs out.
+- Documents that ran out or run out within 30 days show in the bell, so a bond or licence is renewed in time.
+- A new revision keeps the old ones, marked superseded. A document that no longer counts is marked void and stays in the register.
+- Every project has a Documents tab with its own documents. Project engineers see and add documents of their own projects; those marked Shows amounts stay hidden from them. Company papers are for the admin, QS and Management.
+- QS and admin can upload a file straight to the Drive folder of the tender; everyone else pastes the link.
+- Database: two new private tables (docs, doc_revs) and functions crm_docs, crm_docsave, crm_docset, crm_docalerts; the bell also reads the expiry dates. No Code.gs change.
+
 ## v5.45.0 — 2026-12-31
 
 - New page Reports › Rate compare: every line of a tender beside our rates for the same work in other tenders, by date and client, with the lowest, highest and middle rate. Lines more than 20% above or below are flagged; the limit is yours to change. Same work means the same unit, sizes and kind of work; lump sums are left out.
