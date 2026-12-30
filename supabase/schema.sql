@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.51.0
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.54.0
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -997,6 +997,10 @@ create table if not exists public.supplier_contacts (
   preferred text not null default '' check (preferred in ('', 'email', 'whatsapp', 'phone')), notes text, sort int default 0
 );
 create index if not exists supplier_contacts_sup on public.supplier_contacts (supplier_id);
+-- v5.52.0: the company is real (verification) and the contact answers (ok_at) are two things. verify_own: a person set the verification, the app leaves it
+alter table public.suppliers add column if not exists verify_own boolean not null default false;
+alter table public.supplier_contacts add column if not exists ok_at timestamptz;
+alter table public.supplier_contacts add column if not exists ok_note text;
 
 create table if not exists public.supplier_categories (
   supplier_id text not null references public.suppliers (supplier_id) on update cascade on delete cascade,
@@ -1025,7 +1029,7 @@ create or replace function public.crm_supj(s public.suppliers) returns jsonb lan
   select to_jsonb(s) - 'created_by' - 'updated_by' - 'dedup_keys' || jsonb_build_object(
     'found_on', crm_fd(s.found_on), 'verified_at', crm_ftz(s.verified_at), 'created_at', crm_ftz(s.created_at), 'updated_at', crm_ftz(s.updated_at),
     'contacts', coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'name', coalesce(c.name, ''), 'role', coalesce(c.role, ''), 'email', coalesce(c.email, ''),
-        'phone', coalesce(c.phone, ''), 'whatsapp', coalesce(c.whatsapp, ''), 'preferred', c.preferred, 'notes', coalesce(c.notes, '')) order by c.sort, c.id)
+        'phone', coalesce(c.phone, ''), 'whatsapp', coalesce(c.whatsapp, ''), 'preferred', c.preferred, 'notes', coalesce(c.notes, ''), 'ok_at', crm_ftz(c.ok_at), 'ok_note', coalesce(c.ok_note, '')) order by c.sort, c.id)
       from supplier_contacts c where c.supplier_id = s.supplier_id), '[]'),
     'categories', coalesce((select jsonb_agg(jsonb_build_object('code', sc.code, 'specialty', coalesce(sc.specialty, '')) order by k.sort)
       from supplier_categories sc join categories k on k.code = sc.code where sc.supplier_id = s.supplier_id), '[]'))
@@ -1086,7 +1090,7 @@ end $$;
 /* write a supplier row (new id or existing) + replace its contacts and categories */
 create or replace function public.crm_supwrite(p_id text, f jsonb, cats jsonb, cons jsonb, p_keys text[], me public.profiles) returns public.suppliers
 language plpgsql security definer set search_path = public set timezone to 'Asia/Brunei' as $$
-declare s suppliers; isnew boolean := p_id is null;
+declare s suppliers; isnew boolean := p_id is null; ok jsonb;
 begin
   perform crm_supcheck(f, cats, cons);
   if isnew then
@@ -1106,6 +1110,7 @@ begin
     whatsapp = case when exists (select 1 from supplier_contacts c where c.supplier_id = p_id and c.whatsapp = x.whatsapp) then null else x.whatsapp end,
     phone = case when exists (select 1 from supplier_contacts c where c.supplier_id = p_id and c.phone = x.phone) then null else x.phone end
   where x.supplier_id = p_id and exists (select 1 from rfqs r where r.rfq_no = x.rfq_no and r.status not in ('Priced', 'Cancelled'));
+  select jsonb_agg(jsonb_build_object('e', lower(c.email), 'p', c.phone, 'w', c.whatsapp, 'at', c.ok_at, 'n', c.ok_note)) into ok from supplier_contacts c where c.supplier_id = p_id and c.ok_at is not null;
   delete from supplier_contacts where supplier_id = p_id;
   insert into supplier_contacts (supplier_id, name, role, email, phone, whatsapp, preferred, notes, sort)
   select p_id, nullif(btrim(coalesce(c ->> 'name', '')), ''), nullif(btrim(coalesce(c ->> 'role', '')), ''), nullif(lower(btrim(coalesce(c ->> 'email', ''))), ''),
@@ -1113,6 +1118,9 @@ begin
     nullif(btrim(coalesce(c ->> 'notes', '')), ''), o::int
   from jsonb_array_elements(coalesce(cons, '[]')) with ordinality x(c, o)
   where btrim(coalesce(c ->> 'name', '') || coalesce(c ->> 'email', '') || coalesce(c ->> 'phone', '') || coalesce(c ->> 'whatsapp', '')) <> '';
+  -- v5.52.0: a contact that answered stays marked while its email, or without one its number, is the same
+  update supplier_contacts c set ok_at = (o ->> 'at')::timestamptz, ok_note = o ->> 'n' from jsonb_array_elements(coalesce(ok, '[]')) o
+    where c.supplier_id = p_id and case when coalesce(o ->> 'e', '') <> '' then lower(c.email) = o ->> 'e' else (c.phone = o ->> 'p' or c.whatsapp = o ->> 'w') end;
   delete from supplier_categories where supplier_id = p_id;
   insert into supplier_categories (supplier_id, code, specialty)
   select distinct on (c ->> 'code') p_id, c ->> 'code', nullif(btrim(coalesce(c ->> 'specialty', '')), '') from jsonb_array_elements(cats) c;
@@ -1187,7 +1195,7 @@ begin
     raise exception 'Say how it was %: e.g. "replied to RFQ-2611-002", "call OK 9 Nov", "email bounced, phone dead"', lower(v); end if;
   if st = 'Blacklisted' and st is distinct from s.status and length(note) < 5 then raise exception 'Give the reason for blacklisting'; end if;
   if v is not null and v is distinct from s.verification then
-    update suppliers set verification = v, verification_note = nullif(note, ''), verified_at = case when v = 'Verified' then now() else verified_at end,
+    update suppliers set verification = v, verification_note = nullif(note, ''), verified_at = case when v = 'Verified' then now() else verified_at end, verify_own = v <> 'Verified',
       updated_at = now(), updated_by = me.id where supplier_id = s.supplier_id;
     msg := msg || ('verification ' || s.verification || ' -> ' || v);
   end if;
@@ -1272,7 +1280,7 @@ begin
         end if;
         v := case when it ->> 'verification' = 'Checked' then 'Checked' else 'Unverified' end;
         s := crm_supwrite(null, f, it -> 'categories', it -> 'contacts', v_keys, me);
-        update suppliers set verification = v, dns = c.dns, candidate_id = c.id where supplier_id = s.supplier_id returning * into s;
+        update suppliers set verification = case when verification = 'Verified' then verification else v end, dns = c.dns, candidate_id = c.id where supplier_id = s.supplier_id returning * into s;
         update discovery_candidates set status = 'Approved', supplier_id = s.supplier_id, keys = v_keys, decided_at = now(), decided_by = me.id where id = c.id;
         perform crm_log('supplier', s.supplier_id, 'Approved from the review queue (' || coalesce(c.source_file, c.batch) || '): ' || crm_supsummary(s) || ', ' || v
           || case when jsonb_array_length(d) > 0 then '; kept although it shares details with ' || (select string_agg(x ->> 'supplier_id', ', ') from jsonb_array_elements(d) x) else '' end);
@@ -1708,6 +1716,11 @@ begin
   where rfq_no = r.rfq_no and supplier_id = x.supplier_id returning * into x;
   msg := s.supplier_id || ' ' || s.name || ': ' || old || ' -> ' || st || case when st = 'Quoted' then case when x.valid_quote then ' (valid)' else ' (not valid)' end else '' end
     || coalesce(' - ' || nullif(btrim(p ->> 'note'), ''), '');
+  -- v5.52.0: the contact that the RFQ went to answers
+  if st in ('Replied', 'Quoted', 'Declined') then
+    update supplier_contacts c set ok_at = coalesce(x.replied_at, now()), ok_note = case st when 'Quoted' then 'quoted for ' when 'Declined' then 'declined ' else 'replied to ' end || r.rfq_no
+      where c.id = (select k.id from supplier_contacts k where k.supplier_id = s.supplier_id and (lower(k.email) = lower(x.email) or k.whatsapp = x.whatsapp or k.phone = x.phone) order by (lower(k.email) = lower(x.email)) desc nulls last, k.sort, k.id limit 1);
+  end if;
   if st in ('Replied', 'Quoted', 'Declined') and s.verification <> 'Verified' then
     update suppliers set verification = 'Verified', verification_note = 'replied to ' || r.rfq_no, verified_at = now(), updated_at = now(), updated_by = me.id where supplier_id = s.supplier_id;
     perform crm_log('supplier', s.supplier_id, s.name || ': verification ' || s.verification || ' -> Verified - replied to ' || r.rfq_no);
@@ -12224,3 +12237,122 @@ do $$ declare f record; begin
     if f.proname <> 'crm_fmrounds' then execute format('grant execute on function %s to authenticated', f.sig); end if;
   end loop;
 end $$;
+
+-- =====================================================================================================
+-- v5.52.0: suppliers verified by what we already have. A quote in ASOR or an issued order shows that the company is real: Unverified or Checked becomes Verified, with the reason.
+--   Found by name (without Sdn Bhd, Co., Ltd ..., or by an alias), and only when one supplier has that name. ASOR and RFQ number their suppliers apart, so the number is never compared.
+--   Failed, blacklisted and what a person set (verify_own) stay. Whether the contact answers is its own mark: a reply to an RFQ, or a person who got through (crm_supcontact).
+-- =====================================================================================================
+create or replace function public.crm_supkey(t text) returns text language plpgsql immutable set search_path = public as $$
+begin return regexp_replace(regexp_replace(lower(coalesce(t, '')), '\m(sdn|sendirian|bhd|berhad|co|company|ltd|limited|llc|inc|pte|plc|corp|corporation)\M', ' ', 'g'), '[^a-z0-9]', '', 'g'); end $$;
+create or replace function public.crm_supkeys(s public.suppliers) returns text[] language plpgsql immutable set search_path = public as $$
+begin return (select coalesce(array_agg(distinct k), '{}') from (select crm_supkey(x) k from unnest(array[s.name] || regexp_split_to_array(coalesce(s.aliases, ''), '[;,/|]')) x) z where length(k) >= 4); end $$;
+/* p_id: one supplier, null = all. Returns how many became Verified */
+create or replace function public.crm_supauto(p_id text default null) returns int language plpgsql security definer set search_path = public as $$
+declare c suppliers; ks text[]; e record; o record; n int := 0; note text;
+begin
+  for c in select s.* from suppliers s where (p_id is null or s.supplier_id = p_id) and s.verification in ('Unverified', 'Checked') and not s.verify_own and s.status <> 'Blacklisted' order by s.supplier_id loop
+    ks := crm_supkeys(c); note := null;
+    select po.po_no, po.po_date into o from purchase_orders po where po.status not in ('Draft', 'Cancelled') and (po.supplier_id = c.supplier_id or (po.supplier_id is null and crm_supkey(po.supplier_name) = any (ks))) order by po.po_date desc, po.po_no desc limit 1;
+    if o.po_no is not null then note := 'order ' || o.po_no || ' of ' || to_char(o.po_date, 'DD Mon YYYY');
+    elsif cardinality(ks) > 0 and not exists (select 1 from suppliers t where t.supplier_id <> c.supplier_id and crm_supkeys(t) && ks) then
+      select count(*) n, max(q.quote_date) d into e from pricing.quotes q where crm_supkey(q.supplier) = any (ks);
+      if e.n > 0 then note := e.n || case when e.n = 1 then ' quote' else ' quotes' end || ' in ASOR' || coalesce(', the last of ' || to_char(e.d, 'DD Mon YYYY'), ''); end if;
+    end if;
+    if note is not null then
+      update suppliers set verification = 'Verified', verification_note = note || ' (automatic)', verified_at = now() where supplier_id = c.supplier_id;
+      perform crm_log('supplier', c.supplier_id, c.name || ': verification ' || c.verification || ' -> Verified - ' || note || ' (automatic)'); n := n + 1;
+    end if;
+  end loop;
+  return n;
+end $$;
+create or replace function public.crm_supauto_t() returns trigger language plpgsql security definer set search_path = public as $$
+declare k text; i text;
+begin
+  if tg_table_name = 'suppliers' then perform crm_supauto(new.supplier_id); return null; end if;
+  if tg_table_name = 'purchase_orders' then if new.status in ('Draft', 'Cancelled') then return null; end if; if new.supplier_id is not null then perform crm_supauto(new.supplier_id); return null; end if; k := crm_supkey(new.supplier_name);
+  else k := crm_supkey(new.supplier); end if;
+  if length(k) >= 4 then for i in select s.supplier_id from suppliers s where s.verification in ('Unverified', 'Checked') and not s.verify_own and s.status <> 'Blacklisted' and k = any (crm_supkeys(s)) loop perform crm_supauto(i); end loop; end if;
+  return null;
+end $$;
+drop trigger if exists supauto_i on public.suppliers; create trigger supauto_i after insert on public.suppliers for each row execute function public.crm_supauto_t();
+drop trigger if exists supauto_u on public.suppliers; create trigger supauto_u after update of name, aliases on public.suppliers for each row when (old.name is distinct from new.name or old.aliases is distinct from new.aliases) execute function public.crm_supauto_t();
+drop trigger if exists supauto_i on public.purchase_orders; create trigger supauto_i after insert or update of status, supplier_id, supplier_name on public.purchase_orders for each row execute function public.crm_supauto_t();
+drop trigger if exists supauto_i on pricing.quotes; create trigger supauto_i after insert on pricing.quotes for each row execute function public.crm_supauto_t();
+drop trigger if exists supauto_u on pricing.quotes; create trigger supauto_u after update of supplier on pricing.quotes for each row when (old.supplier is distinct from new.supplier) execute function public.crm_supauto_t();
+/* a person got through to a contact, or it was marked by mistake. p = {supplier_id, contact_id, ok, note} */
+create or replace function public.crm_supcontact(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare me profiles := crm_needs('rfq', 'write'); s suppliers := crm_sup(p ->> 'supplier_id'); c supplier_contacts; yes boolean := coalesce((p ->> 'ok')::boolean, true); v_note text := left(btrim(coalesce(p ->> 'note', '')), 200); w text;
+begin
+  select * into c from supplier_contacts where supplier_id = s.supplier_id and id = crm_prnum(p -> 'contact_id')::bigint; if not found then raise exception 'This contact is not on the card any more. Close the card and open it again'; end if;
+  if yes and length(v_note) < 5 then raise exception 'Say how it answered, for example "called on 9 Nov, spoke to sales"'; end if;
+  w := coalesce(nullif(c.name, ''), c.email, c.phone, c.whatsapp, 'contact');
+  update supplier_contacts set ok_at = case when yes then now() end, ok_note = case when yes then v_note end where id = c.id;
+  perform crm_log('supplier', s.supplier_id, s.name || ': ' || w || case when yes then ' answered - ' || v_note else ' no longer marked as answered' end);
+  if yes and s.verification <> 'Verified' then
+    update suppliers set verification = 'Verified', verification_note = v_note, verified_at = now(), verify_own = false, updated_at = now(), updated_by = me.id where supplier_id = s.supplier_id;
+    perform crm_log('supplier', s.supplier_id, s.name || ': verification ' || s.verification || ' -> Verified - ' || v_note);
+  end if;
+  return crm_out(jsonb_build_object('supplier', crm_supj(crm_sup(s.supplier_id))));
+end $$;
+do $$ declare f record; begin
+  for f in select p.oid::regprocedure::text sig, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ('crm_supkey', 'crm_supkeys', 'crm_supauto', 'crm_supauto_t', 'crm_supcontact') loop
+    execute format('revoke all on function %s from public, anon, authenticated', f.sig);
+    if f.proname = 'crm_supcontact' then execute format('grant execute on function %s to authenticated', f.sig); end if;
+  end loop;
+  -- once: contacts that answered an RFQ before this version
+  if not exists (select 1 from settings where key = 'sup_contact_ok') then
+    update supplier_contacts c set ok_at = x.at, ok_note = 'answered ' || x.rfq_no from (select distinct on (k.id) k.id, coalesce(r.replied_at, r.updated_at) at, r.rfq_no from rfq_recipients r join supplier_contacts k on k.supplier_id = r.supplier_id
+      and (lower(k.email) = lower(r.email) or k.whatsapp = r.whatsapp or k.phone = r.phone) where r.status in ('Replied', 'Quoted', 'Declined') order by k.id, r.replied_at desc nulls last) x where c.id = x.id and c.ok_at is null;
+    insert into settings (key, value) values ('sup_contact_ok', 'true');
+  end if;
+end $$;
+select public.crm_supauto();
+
+-- =====================================================================================================
+-- v5.53.0: one search box for the whole app. p = {q}: every word must be found. Six of a kind at most, the exact number first. Only what the account may open, and no amounts.
+-- =====================================================================================================
+create or replace function public.crm_find(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare me profiles := crm_need(false); q text := lower(btrim(left(coalesce(p ->> 'q', ''), 100))); w text[] := array_remove(regexp_split_to_array(q, '\s+'), ''); o jsonb := '[]'; g jsonb; pj text[]; fm text[]; t boolean; money text[];
+begin
+  if length(q) < 2 then return '[]'; end if;
+  t := crm_can(me.role, 'tender', 'read');
+  select coalesce(array_agg(arza_no), '{}'), coalesce(array_agg(arza_no) filter (where is_fm), '{}') into pj, fm from projects where crm_project_ok(arza_no, 'read');
+  select coalesce(array_agg(x), '{}') into money from unnest(fm) x where crm_project_ok(x, 'money');
+  if t then
+    select jsonb_agg(z.j order by z.r, z.n desc) into g from (select jsonb_build_object('k', 'Tender', 'no', x.arza_no, 't', left(coalesce(nullif(x.title_en, ''), x.title, x.tender_ref), 110), 's', concat_ws(' · ', nullif(x.tender_ref, ''), nullif(x.client, ''), x.status), 'go', 'tender:' || x.arza_no) j, (lower(x.arza_no) <> q)::int r, pricing.natkey(x.arza_no) n
+      from tenders x where x.arza_no ~ '^T' and crm_has(concat_ws(' ', x.arza_no, x.tender_ref, x.title, x.title_en, x.client, x.location, x.project_no), w) order by 2, 3 desc limit 6) z; o := o || coalesce(g, '[]');
+  end if;
+  select jsonb_agg(z.j order by z.r, z.n desc) into g from (select jsonb_build_object('k', case when pr.is_fm then 'FM contract' else 'Project' end, 'no', x.arza_no, 't', left(coalesce(nullif(x.title_en, ''), x.title), 110), 's', concat_ws(' · ', nullif(pr.contract_no, ''), nullif(x.client, ''), pr.status), 'go', case when pr.is_fm then 'fmt:' || x.arza_no || ':contract' else 'proj:' || x.arza_no end) j, (lower(x.arza_no) <> q)::int r, pricing.natkey(x.arza_no) n
+    from projects pr join tenders x on x.arza_no = pr.arza_no where pr.arza_no = any (pj) and crm_has(concat_ws(' ', x.arza_no, x.tender_ref, x.title, x.title_en, x.client, x.location, pr.contract_no, pr.consultant, case when pr.is_fm then 'fm facility maintenance' end), w) order by 2, 3 desc limit 6) z; o := o || coalesce(g, '[]');
+  select jsonb_agg(z.j order by z.r, z.id desc) into g from (select jsonb_build_object('k', 'OCCM', 'no', c.ref_no, 't', left(coalesce(nullif(c.scope, ''), c.label, c.building), 110), 's', concat_ws(' · ', nullif(c.building, ''), nullif(c.client_occm_no, ''), c.status), 'go', 'occm:' || c.arza_no || ':' || case when c.arza_no = any (money) then c.id::text else '' end) j, (lower(c.ref_no) <> q)::int r, c.id
+    from occm c where c.arza_no = any (fm) and crm_has(concat_ws(' ', 'occm', c.ref_no, c.label, c.building, c.scope, c.client_occm_no, c.category), w) order by 2, 3 desc limit 6) z; o := o || coalesce(g, '[]');
+  select jsonb_agg(z.j order by z.r, z.n desc) into g from (select jsonb_build_object('k', 'FM claim', 'no', 'Claim ' || c.claim_no, 't', to_char(c.period, 'FMMonth YYYY'), 's', c.arza_no || ' · ' || c.status, 'go', 'fmt:' || c.arza_no || ':claims') j, (not c.claim_no::text = any (w))::int r, c.claim_no n
+    from fm_claims c where c.arza_no = any (money) and crm_has(concat_ws(' ', 'claim', c.claim_no, to_char(c.period, 'FMMonth YYYY'), c.arza_no, c.cert_ref), w) order by 2, 3 desc limit 6) z; o := o || coalesce(g, '[]');
+  select jsonb_agg(z.j order by z.r, z.id desc) into g from (select jsonb_build_object('k', 'Work order', 'no', x.wo_no, 't', left(x.description, 110), 's', concat_ws(' · ', nullif(x.location, ''), nullif(x.client_wo_no, ''), x.status), 'go', case when x.arza_no = any (fm) then 'fmt:' || x.arza_no || ':wo' else 'tc:' || x.arza_no || ':wo' end) j, (lower(x.wo_no) <> q)::int r, x.id
+    from work_orders x where x.arza_no = any (pj) and crm_has(concat_ws(' ', x.wo_no, x.client_wo_no, x.location, x.description, x.category), w) order by 2, 3 desc limit 6) z; o := o || coalesce(g, '[]');
+  if crm_can(me.role, 'rfq', 'read') then
+    select jsonb_agg(z.j order by z.r, z.n desc) into g from (select jsonb_build_object('k', 'RFQ', 'no', x.rfq_no, 't', left(coalesce(nullif(x.title, ''), x.short_desc), 110), 's', concat_ws(' · ', nullif(x.project, ''), x.status), 'go', 'rfq:' || x.rfq_no) j, (lower(x.rfq_no) <> q)::int r, x.rfq_no n
+      from rfqs x where crm_has(concat_ws(' ', x.rfq_no, x.title, x.short_desc, x.project, x.arza_no, (select string_agg(i.description, ' ') from rfq_items i where i.rfq_no = x.rfq_no)), w) order by 2, 3 desc limit 6) z; o := o || coalesce(g, '[]');
+    select jsonb_agg(z.j order by z.r, z.n) into g from (select jsonb_build_object('k', 'Supplier', 'no', x.supplier_id, 't', x.name, 's', concat_ws(' · ', nullif(x.city, ''), left(x.specialty, 70), x.verification), 'go', 'sup:' || x.supplier_id) j, (position(q in lower(x.name)) <> 1)::int r, x.name n
+      from suppliers x where crm_has(concat_ws(' ', x.supplier_id, x.name, x.aliases, x.city, x.specialty, (select string_agg(concat_ws(' ', c.name, c.email, c.phone, c.whatsapp), ' ') from supplier_contacts c where c.supplier_id = x.supplier_id)), w) order by 2, 3 limit 6) z; o := o || coalesce(g, '[]');
+  end if;
+  if crm_can(me.role, 'pricing', 'read') then
+    select jsonb_agg(z.j order by z.r, z.n) into g from (select jsonb_build_object('k', 'ASOR price', 'no', x.code, 't', left(x.name, 110), 's', concat_ws(' · ', nullif(x.unit, ''), nullif(x.conf, '')), 'go', 'res:' || x.code) j, (lower(x.code) <> q)::int r, x.sort n
+      from pricing.resources x where crm_has(concat_ws(' ', x.code, x.name), w) order by 2, 3 limit 6) z; o := o || coalesce(g, '[]');
+  end if;
+  if crm_can(me.role, 'project', 'read') or t then
+    select jsonb_agg(z.j order by z.n desc) into g from (select jsonb_build_object('k', 'Document', 'no', coalesce(nullif(d.no, ''), d.kind), 't', left(d.title, 110), 's', concat_ws(' · ', coalesce(d.arza_no, 'Company'), d.kind), 'go', 'doc:' || coalesce(d.arza_no, 'company') || ':' || coalesce(nullif(d.no, ''), d.title)) j, d.id n
+      from docs d where d.status = 'Current' and crm_docok(me, d.arza_no, false, d.money) and crm_has(concat_ws(' ', d.no, d.title, d.kind, d.note, d.arza_no), w) order by 2 desc limit 6) z; o := o || coalesce(g, '[]');
+  end if;
+  if crm_siteon() then
+    select jsonb_agg(z.j order by z.n desc) into g from (select jsonb_build_object('k', 'Site record', 'no', x.kind || '-' || lpad(x.seq::text, 3, '0'), 't', left(x.title, 110), 's', concat_ws(' · ', x.arza_no, nullif(x.party, ''), x.status), 'go', 'site:' || x.arza_no || ':' || x.kind) j, x.id n
+      from site_recs x where x.arza_no = any (pj) and crm_has(concat_ws(' ', x.kind || '-' || lpad(x.seq::text, 3, '0'), x.title, x.party, x.arza_no), w) order by 2 desc limit 6) z; o := o || coalesce(g, '[]');
+  end if;
+  return o;
+end $$;
+create or replace function public.crm_has(hay text, w text[]) returns boolean language plpgsql immutable set search_path = public as $$
+declare x text; h text := lower(coalesce(hay, ''));
+begin foreach x in array w loop if position(x in h) = 0 then return false; end if; end loop; return true; end $$;
+revoke all on function public.crm_has(text, text[]), public.crm_find(jsonb) from public, anon, authenticated;
+grant execute on function public.crm_find(jsonb) to authenticated;

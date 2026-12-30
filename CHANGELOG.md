@@ -2,6 +2,26 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.54.0 — 2026-12-31
+
+- FM › OCCM › Follow-up letter: a letter on the ARZA letterhead with the OCCMs that wait for the client’s approval and the completed ones that wait for a CPC, with the days each one waits.
+- Set the number of days, untick what should stay out, change the opening paragraph, and show or hide the values. The address and the attention line are kept on this device for the next letter.
+- It prints or saves as PDF. The app sends nothing.
+
+## v5.53.0 — 2026-12-31
+
+- Search everything: the magnifier in the header, or press / or Ctrl+K. One box finds tenders, projects, FM contracts, OCCMs, FM claims, work orders, RFQs, suppliers, ASOR prices, documents, site records and the pages of the menu.
+- Type any words, in any order: a number, a title, a place, a contact or a phone number. The exact number comes first. Enter opens it.
+- An empty box shows the last eight things you opened on this device.
+- Each account finds only what it may open, and the results show no amounts.
+
+## v5.52.0 — 2026-12-31
+
+- Suppliers become Verified by themselves when ASOR holds a quote of them or an order was issued to them. The reason is written on the card, for example 3 quotes in ASOR, the last of 12 Nov 2026.
+- The match is by name, without Sdn Bhd, Co. or Ltd, or by an alias. Two suppliers with the same name are left to you. Failed, blacklisted, and what you set by hand stay as they are.
+- A contact has its own mark now: Answers. It is set when the contact replies to an RFQ, or when you press It answered and say how. A verified company alone does not mean that its email or number works.
+- Suppliers has a card and a filter for contacts that answer. The send list of an RFQ puts them first among equal suppliers.
+
 ## v5.51.0 — 2026-12-31
 
 - Load the priced BQs of several tenders at once: BQ Library or Reports › Rate compare › Load priced BQs. Pick many workbooks together; the app finds the tender of each file by its reference, its number in the file name, or its title.

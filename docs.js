@@ -9,7 +9,7 @@
   function e(s) { return A.esc(s); }
   function load() { return A.api('docs', { arza_no: fixed || D.no, void: D.void }).then(function (d) { D.d = d; }); }
   function place(no) { return no || 'Company'; }
-  function open(root, app) { fixed = ''; if (window.QSDOC) { D.no = window.QSDOC; D.soon = true; D.kind = D.q = ''; window.QSDOC = ''; } start(root, app); }
+  function open(root, app) { fixed = ''; if (window.QSDOC) { D.no = window.QSDOC; D.soon = true; D.kind = ''; D.q = window.QSDOCQ || ''; D.soon = !D.q; window.QSDOC = window.QSDOCQ = ''; } start(root, app); }
   function tab(root, app, x) { fixed = x.no; start(root, app); }
   function start(root, app) { A = app; el = root; load().then(draw).catch(function (x) { el.innerHTML = '<div class="note w">' + e(x.message) + '</div>'; }); }
   function again() { return load().then(function () { if (el.isConnected) draw(); }).catch(A.fail); }

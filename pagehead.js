@@ -54,7 +54,7 @@
     $('nav').innerHTML = navHtml(m);
     $('hello').innerHTML = avatar(m) + '<span class="hi">Welcome, <b>' + esc(dispName(m)) + '</b></span><i class="rolechip">' + esc(roleName(m.role)) + '</i>' + CHEV;
     $('meHead').innerHTML = '<b>' + esc(m.full_name || dispName(m)) + '</b><span>' + esc(roleName(m.role)) + '</span>';
-    $('btnBell').hidden = m.role === 'prv'; $('lnkProf').hidden = m.role === 'prv';   // Pricing viewers have no QS CRM pages
+    $('btnBell').hidden = $('btnFind').hidden = m.role === 'prv'; $('lnkProf').hidden = m.role === 'prv';   // Pricing viewers have no QS CRM pages
     var e = document.querySelector('.ph a[href="estimate.html"]'), l = document.querySelector('.ph a[href="pricing.html"]');
     if (e) e.hidden = !(perm(m, 'pricing.read') && perm(m, 'tender.read')); if (l) l.hidden = !perm(m, 'pricing.read');
     var c = document.querySelector('.ph .cls'); if (c) c.hidden = !perm(m, 'pricing.read');   // v5.40.0: MOE / MINDEF / JKR schedules of rates
@@ -64,6 +64,7 @@
   function build() {
     $('top').insertAdjacentHTML('beforeend', '<button class="ibtn burger" id="btnMenu" type="button" aria-label="Menu" aria-expanded="false" data-in hidden>' + svg('<path d="M4 6h16M4 12h16M4 18h16"/>') + '</button>' +
       '<nav class="nav" id="nav" aria-label="QS CRM" data-in hidden></nav><span class="sp"></span>' +
+      '<a class="ibtn" id="btnFind" href="index.html#view=find" aria-label="Search" title="Search everything (opens in QS CRM)" data-in hidden>' + svg('<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>') + '</a>' +
       '<a class="ibtn" id="btnBell" href="index.html#view=bell" aria-label="Notifications" title="Notifications (opens in QS CRM)" data-in hidden>' + svg('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/>') + '</a>' +
       '<button class="ibtn" id="btnTheme" type="button"></button>' +
       '<div class="me" data-in hidden><button class="mebtn" id="hello" type="button" aria-haspopup="true" aria-expanded="false" title="My account"></button><div class="ddm right"><div class="mehead" id="meHead"></div>' +
