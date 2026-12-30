@@ -2,6 +2,14 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.50.0 — 2026-12-31
+
+- New page FM › Manpower & visits › PPM schedule: the planned maintenance of the contract. The app reads the frequency from the BQ (20 times in 60 months = every quarter, 5 times = once a year) and sets out the rounds of each contract year.
+- By month: what is late, failed or due, with Record as done for many items at once. It writes to the Visit record, so the claim check and the schedule use the same job sheets.
+- Whole year: a 12-month grid. Print the programme for the client, print the month’s checklist per building for the team, or take both to Excel.
+- Change plan: another first month, frequency or team, or leave an item out. Add an item: plan work that the BQ pays monthly.
+- The bell warns about late and failed rounds once the plan of any item has been set. No amounts are shown and no claim is changed.
+
 ## v5.49.0 — 2026-12-31
 
 - The ASOR pages, the ASOR health card on the Dashboard and the bell answer much faster. The health card had run out of time on the live app (8 seconds) when it was opened several times in a row; each past wording is now compared once instead of at every line.
