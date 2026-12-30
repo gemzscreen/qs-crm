@@ -2,6 +2,16 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.48.0 — 2026-12-30
+
+- New tab Site records on every project: the site diary and one register each for RFIs, site instructions, submittals, inspections, non-conformances, permits to work, incidents, toolbox talks, transmittals and letters. It is OFF until the admin turns it on in Admin Settings › Connections, so nothing changes for the team before management agrees.
+- Site diary: weather, rain hours, work done, plant, time lost by cause with the men affected, instructions, visitors, safety and photo links. Manpower, progress, deliveries and records of the day fill in by themselves. The project manager or QS signs the day, and then it is closed. What is written without a signal stays on the phone.
+- Time lost by cause and rain hours by month, with an Excel list, as support for an extension of time.
+- Each register gives its own number, a due date and a history. Late ones show in the bell. An RFI or a site instruction becomes a draft variation in one press.
+- Inspections and permits have starter checklists to change to the project’s specification. Submittals and inspections keep their revisions.
+- Drawings: who was sent which revision, and who still holds an old one.
+- Every record and the diary print as a form with the letterhead.
+
 ## v5.47.0 — 2026-12-30
 
 - Works › Quantities has a new page, Measure on site, made for a phone. Level, room and date stay while you go from item to item. Enter several rows of Nos × L × W × H at once, copy a row, or mark it as a deduction. The running total shows against the contract quantity.
