@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.47.0
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.48.0
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -2352,7 +2352,7 @@ begin
   return jsonb_build_object('project', crm_projj(pr, crm_project_ok(v_no, 'money')),
     'log', coalesce((select jsonb_agg(jsonb_build_object('from', l.from_status, 'to', l.to_status, 'reason', l.reason, 'note', l.note, 'date', crm_fd(l.eff_date),
         'by', l.by_name, 'at', crm_ftz(l.at)) order by l.id desc) from project_status_log l where l.arza_no = v_no), '[]'),
-    'can_manage', mg, 'can_money', crm_project_ok(v_no, 'money'), 'is_admin', me.role = 'admin',
+    'can_manage', mg, 'can_money', crm_project_ok(v_no, 'money'), 'is_admin', me.role = 'admin', 'site_on', crm_siteon(),
     'users', case when mg then coalesce((select jsonb_agg(jsonb_build_object('id', u.id, 'name', coalesce(nullif(u.full_name, ''), u.email), 'role', u.role) order by u.full_name)
         from profiles u where u.active and u.role in ('admin', 'qs', 'viewer', 'pm', 'site')), '[]') else '[]'::jsonb end);
 end $$;
@@ -10602,7 +10602,7 @@ create index if not exists est_prelims_no on public.est_prelims (arza_no);
 create or replace function public.crm_bell(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
 declare me profiles := crm_need(false); out jsonb := '{}'; bad text[] := '{}'; k text; r jsonb;
 begin
-  foreach k in array array['tc', 'prog', 'mp', 'po', 'val', 'cost', 'fm', 'pj', 'tn', 'pr', 'doc'] loop
+  foreach k in array array['tc', 'prog', 'mp', 'po', 'val', 'cost', 'fm', 'pj', 'tn', 'pr', 'doc', 'site'] loop
     if not (case k when 'pr' then crm_can(me.role, 'pricing', 'write') when 'tn' then crm_can(me.role, 'tender', 'write') when 'fm' then crm_can(me.role, 'project', 'money') else crm_can(me.role, 'project', 'read') end) then continue; end if;
     begin
       execute format('select public.%I($1)', 'crm_' || k || 'alerts') into r using '{}'::jsonb;
@@ -11921,5 +11921,221 @@ do $$ declare f record; begin
   for f in select p.oid::regprocedure::text sig, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ('crm_dockinds', 'crm_docok', 'crm_docj', 'crm_docs', 'crm_docrow', 'crm_docurl', 'crm_docsave', 'crm_docset', 'crm_docalerts') loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
     if f.proname in ('crm_docs', 'crm_docsave', 'crm_docset', 'crm_docalerts') then execute format('grant execute on function %s to authenticated', f.sig); end if;
+  end loop;
+end $$;
+
+-- =====================================================================================================
+-- v5.48.0: site records of a project: the site diary and one register for RFIs, site instructions, submittals, inspections, NCRs, permits to work,
+--   incidents, toolbox talks, transmittals and letters. OFF until the admin turns it on (settings key "site"). Nothing here changes money, claims or the store;
+--   "make a variation" adds a DRAFT variation through crm_vosave, with the rights that page asks for.
+-- =====================================================================================================
+create table if not exists public.site_diary (
+  arza_no text not null references public.projects (arza_no) on update cascade on delete cascade, day date not null,
+  weather_am text not null default '', weather_pm text not null default '', rain_hours numeric(4, 1) not null default 0 check (rain_hours between 0 and 24),
+  data jsonb not null default '{}', by_id uuid, by_name text, at timestamptz not null default now(), edited_by text, edited_at timestamptz,
+  signed_by text, signed_at timestamptz, primary key (arza_no, day));
+create table if not exists public.site_recs (
+  id bigint generated always as identity primary key, arza_no text not null references public.projects (arza_no) on update cascade on delete cascade,
+  kind text not null, seq int not null, title text not null, party text not null default '', rev int not null default 0, status text not null, rec_date date not null, due date, done_on date,
+  data jsonb not null default '{}', vo_id bigint references public.variations (id) on delete set null,
+  by_id uuid, by_name text, at timestamptz not null default now(), edited_at timestamptz, unique (arza_no, kind, seq));
+create table if not exists public.site_events (
+  id bigint generated always as identity primary key, rec_id bigint not null references public.site_recs (id) on delete cascade, what text not null, note text not null default '', day date not null, by_name text, at timestamptz not null default now());
+create index if not exists site_recs_due on public.site_recs (due) where done_on is null;
+create index if not exists site_events_rec on public.site_events (rec_id, id);
+do $$ declare t text; begin foreach t in array array['site_diary', 'site_recs', 'site_events'] loop execute format('alter table public.%I enable row level security', t); end loop; end $$;
+revoke all on public.site_diary, public.site_recs, public.site_events from public, anon, authenticated;
+
+/* the registers: p = number prefix, open = statuses that still wait for something, end = finished; mng = statuses only the project manager, QS or admin may give */
+create or replace function public.crm_sitekinds() returns jsonb language sql immutable set search_path = public as $$
+  select '{"RFI":{"open":["Open"],"end":["Answered"],"mng":[]},
+    "SI":{"open":["Verbal","In writing"],"end":["Done"],"mng":[]},
+    "SUB":{"open":["Preparing","Submitted","Revise and resubmit"],"end":["Approved","Approved with comments","Rejected"],"mng":[]},
+    "INSP":{"open":["Requested","Failed"],"end":["Passed"],"mng":[]},
+    "NCR":{"open":["Open","Corrected"],"end":["Closed"],"mng":["Closed"]},
+    "PTW":{"open":["Issued"],"end":["Closed"],"mng":[]},
+    "INC":{"open":["Open"],"end":["Closed"],"mng":["Closed"]},
+    "TBT":{"open":[],"end":["Held"],"mng":[]},
+    "TRN":{"open":["Sent"],"end":["Received"],"mng":[]},
+    "LET":{"open":["Waits for a reply"],"end":["No reply needed","Answered"],"mng":[]}}'::jsonb
+$$;
+create or replace function public.crm_siteon() returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((select (value ->> 'on')::boolean from settings where key = 'site'), false)
+$$;
+create or replace function public.crm_siteswitch(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare me profiles := crm_need(false, true); v boolean;
+begin
+  if p ? 'on' then
+    v := (p ->> 'on')::boolean;
+    insert into settings (key, value, updated_at, updated_by) values ('site', jsonb_build_object('on', v), now(), me.id) on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = me.id;
+    perform crm_log('settings', null, 'Site records turned ' || case when v then 'on' else 'off' end);
+  end if;
+  return jsonb_build_object('on', crm_siteon(), 'recs', (select count(*) from site_recs), 'days', (select count(*) from site_diary));
+end $$;
+create or replace function public.crm_siteneed(p_no text, p_kind text) returns public.profiles language plpgsql stable security definer set search_path = public as $$
+begin
+  if not crm_siteon() then raise exception 'Site records are turned off (Admin Settings › Connections)'; end if;
+  return crm_pjneed(p_no, p_kind, false);
+end $$;
+create or replace function public.crm_siteno(r public.site_recs) returns text language sql immutable set search_path = public as $$ select r.kind || '-' || lpad(r.seq::text, 3, '0') || case when r.rev > 0 then ' R' || r.rev else '' end $$;
+create or replace function public.crm_siterj(r public.site_recs) returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('id', r.id, 'kind', r.kind, 'no', crm_siteno(r), 'title', r.title, 'party', r.party, 'rev', r.rev, 'status', r.status, 'date', crm_fd(r.rec_date), 'due', crm_fd(r.due), 'done', crm_fd(r.done_on), 'data', r.data,
+    'by', r.by_name, 'by_id', r.by_id, 'vo_id', r.vo_id, 'vo', (select v.vo_no from variations v where v.id = r.vo_id),
+    'open', r.done_on is null and r.status <> 'Void', 'late', case when r.done_on is null and r.status <> 'Void' and r.due < crm_today() then crm_today() - r.due else 0 end)
+$$;
+
+/* text that a form may send: known shape only, short enough, links must be https */
+create or replace function public.crm_siteclean(d jsonb) returns jsonb language plpgsql immutable set search_path = public as $$
+declare x jsonb;
+begin
+  if d is null or jsonb_typeof(d) <> 'object' then return '{}'; end if;
+  if length(d::text) > 60000 then raise exception 'This record is too long. Put the long text in a file and add its link'; end if;
+  if d ? 'links' then
+    if jsonb_typeof(d -> 'links') <> 'array' or jsonb_array_length(d -> 'links') > 60 then raise exception 'Too many links (60 at most)'; end if;
+    for x in select * from jsonb_array_elements(d -> 'links') loop perform crm_docurl(x ->> 'url'); end loop;
+  end if;
+  return d;
+end $$;
+
+/* everything of one project: the registers, the diary days, the figures of the top line */
+create or replace function public.crm_site(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles := crm_siteneed(v_no, 'read'); pr projects; wr boolean; lti date; hrs numeric; hall numeric; st date; nl int;
+begin
+  select * into pr from projects where arza_no = v_no;
+  wr := crm_project_ok(v_no, 'write') and pr.status not in ('Archived', 'Cancelled');
+  select max(rec_date), count(*) into lti, nl from site_recs where arza_no = v_no and kind = 'INC' and status <> 'Void' and data ->> 'type' = 'Lost time injury';
+  select min(entry_date), coalesce(sum(workers * (hours + ot_hours)), 0), coalesce(sum(workers * (hours + ot_hours)) filter (where lti is null or entry_date > lti), 0) into st, hall, hrs from manpower_entries where arza_no = v_no;
+  return jsonb_build_object('arza_no', v_no, 'title', (select coalesce(nullif(title_en, ''), title) from tenders where arza_no = v_no), 'client', (select client from tenders where arza_no = v_no), 'today', crm_fd(crm_today()), 'me', me.id, 'kinds', crm_sitekinds(),
+    'can', jsonb_build_object('write', wr, 'manage', wr and crm_can(me.role, 'project', 'manage'), 'upload', crm_can(me.role, 'tender', 'write'), 'vo', wr and pr.ptype = 'Project'),
+    'recs', (select coalesce(jsonb_agg(crm_siterj(r) order by r.kind, r.seq desc), '[]') from site_recs r where r.arza_no = v_no),
+    'days', (select coalesce(jsonb_agg(jsonb_build_object('day', crm_fd(d.day), 'am', d.weather_am, 'pm', d.weather_pm, 'rain', d.rain_hours, 'work', left(coalesce(d.data ->> 'work', ''), 200), 'delays', coalesce(d.data -> 'delays', '[]'), 'signed', d.signed_by, 'by', d.by_name,
+        'men', coalesce((select sum(m.workers) from manpower_entries m where m.arza_no = v_no and m.entry_date = d.day), 0)) order by d.day desc), '[]') from site_diary d where d.arza_no = v_no),
+    'safe', jsonb_build_object('last_lti', crm_fd(lti), 'days', crm_today() - coalesce(lti, st), 'hours', hrs, 'all_hours', hall, 'lti', nl, 'ltifr', case when hall > 0 then round(nl * 1000000 / hall, 2) end),
+    'drawings', (select coalesce(jsonb_agg(jsonb_build_object('id', d.id, 'kind', d.kind, 'no', d.no, 'title', d.title, 'rev', r.rev, 'date', crm_fd(r.rev_date), 'url', r.url) order by d.kind, pricing.natkey(d.no)), '[]') from docs d
+      cross join lateral (select * from doc_revs x where x.doc_id = d.id order by x.rev_date desc, x.id desc limit 1) r where d.arza_no = v_no and d.status = 'Current' and crm_docok(me, d.arza_no, false, d.money)));
+end $$;
+
+/* one diary day, with what the app already knows of that day: manpower, progress, deliveries, measurements */
+create or replace function public.crm_siteday(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles := crm_siteneed(v_no, 'read'); d date := coalesce(nullif(p ->> 'day', '')::date, crm_today()); s site_diary;
+begin
+  select * into s from site_diary where arza_no = v_no and day = d;
+  return jsonb_build_object('day', crm_fd(d), 'is_new', s.day is null, 'am', coalesce(s.weather_am, ''), 'pm', coalesce(s.weather_pm, ''), 'rain', coalesce(s.rain_hours, 0), 'data', coalesce(s.data, '{}'), 'by', s.by_name, 'edited_by', s.edited_by, 'edited_at', crm_ftz(s.edited_at), 'signed_by', s.signed_by, 'signed_at', crm_ftz(s.signed_at),
+    'plant_before', (select x.data -> 'plant' from site_diary x where x.arza_no = v_no and x.day < d and jsonb_array_length(coalesce(x.data -> 'plant', '[]')) > 0 order by x.day desc limit 1),
+    'men', (select coalesce(jsonb_agg(jsonb_build_object('trade', trade, 'party', party, 'n', n, 'h', h) order by n desc, trade), '[]') from (select trade, party, sum(workers) n, sum(workers * (hours + ot_hours)) h from manpower_entries where arza_no = v_no and entry_date = d group by 1, 2) m),
+    'progress', (select coalesce(jsonb_agg(jsonb_build_object('name', a.name, 'pct', e.pct, 'note', e.note) order by a.sort), '[]') from progress_entries e join prog_activities a on a.id = e.activity_id where e.arza_no = v_no and e.entry_date = d),
+    'deliveries', (select coalesce(jsonb_agg(jsonb_build_object('po', x.po_no, 'do', x.do_no, 'supplier', o.supplier_name, 'note', x.note) order by x.id), '[]') from deliveries x join purchase_orders o on o.po_no = x.po_no where x.store = v_no and x.del_date = d),
+    'measured', (select count(*) from asbuilt_items where arza_no = v_no and measure_set = 'Site' and left(measured_date, 10) = to_char(d, 'YYYY-MM-DD')),
+    'recs', (select coalesce(jsonb_agg(jsonb_build_object('no', crm_siteno(r), 'title', r.title, 'status', r.status) order by r.kind, r.seq), '[]') from site_recs r where r.arza_no = v_no and r.rec_date = d and r.status <> 'Void'));
+end $$;
+/* p = {arza_no, day, am, pm, rain, data}; {.., do: sign | unsign} */
+create or replace function public.crm_sitedaysave(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); k text := coalesce(p ->> 'do', ''); me profiles := crm_siteneed(v_no, case when k in ('sign', 'unsign') then 'manage' else 'write' end); d date := nullif(p ->> 'day', '')::date; s site_diary; who text := crm_actor(); rh numeric := coalesce(crm_prnum(p -> 'rain'), 0); x jsonb; dt jsonb;
+begin
+  if d is null then raise exception 'Give the day'; end if;
+  if d > crm_today() then raise exception 'A diary cannot be written for a day that has not come yet'; end if;
+  select * into s from site_diary where arza_no = v_no and day = d for update;
+  if k = 'sign' then
+    if s.day is null then raise exception 'There is no diary for this day'; end if; if s.signed_by is not null then raise exception 'This day is already signed by %', s.signed_by; end if;
+    update site_diary set signed_by = who, signed_at = now() where arza_no = v_no and day = d;
+  elsif k = 'unsign' then update site_diary set signed_by = null, signed_at = null where arza_no = v_no and day = d;
+  else
+    if s.signed_by is not null then raise exception 'This day is signed by %. The project manager or QS can open it again', s.signed_by; end if;
+    if rh < 0 or rh > 24 then raise exception 'Rain hours are between 0 and 24'; end if;
+    dt := crm_siteclean(p -> 'data');
+    for x in select * from jsonb_array_elements(case when jsonb_typeof(dt -> 'delays') = 'array' then dt -> 'delays' else '[]' end) loop
+      if coalesce(btrim(x ->> 'cause'), '') = '' then raise exception 'Give the cause of the delay'; end if;
+      if coalesce(crm_prnum(x -> 'h'), 0) not between 0 and 24 then raise exception 'Hours lost are between 0 and 24'; end if;
+    end loop;
+    insert into site_diary (arza_no, day, weather_am, weather_pm, rain_hours, data, by_id, by_name) values (v_no, d, left(coalesce(p ->> 'am', ''), 40), left(coalesce(p ->> 'pm', ''), 40), rh, dt, me.id, who)
+      on conflict (arza_no, day) do update set weather_am = excluded.weather_am, weather_pm = excluded.weather_pm, rain_hours = excluded.rain_hours, data = excluded.data, edited_by = who, edited_at = now();
+  end if;
+  perform crm_log('site', v_no, 'Site diary ' || to_char(d, 'YYYY-MM-DD') || case k when 'sign' then ' signed' when 'unsign' then ' opened again' else case when s.day is null then ' written' else ' changed' end end);
+  return crm_siteday(jsonb_build_object('arza_no', v_no, 'day', d));
+end $$;
+
+/* a record with its history */
+create or replace function public.crm_siterec(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare r site_recs; me profiles;
+begin
+  select * into r from site_recs where id = crm_prnum(p -> 'id'); if not found then raise exception 'Record not found'; end if;
+  me := crm_siteneed(r.arza_no, 'read');
+  return crm_siterj(r) || jsonb_build_object('events', (select coalesce(jsonb_agg(jsonb_build_object('what', e.what, 'note', e.note, 'day', crm_fd(e.day), 'by', e.by_name, 'at', crm_ftz(e.at)) order by e.id), '[]') from site_events e where e.rec_id = r.id));
+end $$;
+/* add or change: p = {id?, arza_no, kind, title, party, date, due, status?, data} */
+create or replace function public.crm_sitesave(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare r site_recs; me profiles; v_no text; k text; ks jsonb; who text := crm_actor(); st text; isnew boolean := nullif(p ->> 'id', '') is null; d0 date := coalesce(nullif(p ->> 'date', '')::date, crm_today()); d1 date := nullif(p ->> 'due', '')::date; dt jsonb := crm_siteclean(p -> 'data');
+begin
+  if isnew then v_no := upper(btrim(coalesce(p ->> 'arza_no', ''))); k := coalesce(p ->> 'kind', '');
+  else select * into r from site_recs where id = crm_prnum(p -> 'id') for update; if not found then raise exception 'Record not found'; end if; v_no := r.arza_no; k := r.kind; end if;
+  me := crm_siteneed(v_no, 'write'); ks := crm_sitekinds() -> k; if ks is null then raise exception 'Unknown register %', k; end if;
+  if length(btrim(coalesce(p ->> 'title', ''))) < 3 then raise exception 'Give it a title'; end if;
+  if d0 > crm_today() + 366 then raise exception 'The date is too far in the future'; end if;
+  if d1 < d0 then raise exception 'The due date is before the date of the record'; end if;
+  if isnew then
+    st := coalesce(nullif(p ->> 'status', ''), ks -> 'open' ->> 0, ks -> 'end' ->> 0);
+    if not (ks -> 'open' ? st or ks -> 'end' ? st) then raise exception 'Unknown status %', st; end if;
+    if ks -> 'mng' ? st and not crm_can(me.role, 'project', 'manage') then raise exception 'Only the project manager, QS or admin can close it'; end if;
+    perform pg_advisory_xact_lock(hashtext('site ' || v_no || k));
+    insert into site_recs (arza_no, kind, seq, title, party, status, rec_date, due, done_on, data, by_id, by_name)
+      values (v_no, k, (select coalesce(max(seq), 0) + 1 from site_recs where arza_no = v_no and kind = k), left(btrim(p ->> 'title'), 250), left(btrim(coalesce(p ->> 'party', '')), 150), st, d0, d1, case when ks -> 'end' ? st then d0 end, dt, me.id, who) returning * into r;
+  else
+    if r.done_on is not null or r.status = 'Void' then raise exception '% is %. Open it again first', crm_siteno(r), lower(r.status); end if;
+    update site_recs set title = left(btrim(p ->> 'title'), 250), party = left(btrim(coalesce(p ->> 'party', '')), 150), rec_date = d0, due = d1, data = dt, edited_at = now() where id = r.id returning * into r;
+  end if;
+  insert into site_events (rec_id, what, day, by_name) values (r.id, case when isnew then r.status else 'Changed' end, crm_today(), who);
+  perform crm_log('site', v_no, crm_siteno(r) || case when isnew then ' added: ' else ' changed: ' end || r.title);
+  return crm_siterec(jsonb_build_object('id', r.id));
+end $$;
+/* p = {id, do: status (to) | rev | void | reopen | note | vo, to, day, due, note, data: fields to add} */
+create or replace function public.crm_siteset(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare r site_recs; me profiles; k text := coalesce(p ->> 'do', ''); ks jsonb; t text := coalesce(p ->> 'to', ''); d date := coalesce(nullif(p ->> 'day', '')::date, crm_today()); n text := left(btrim(coalesce(p ->> 'note', '')), 2000); who text := crm_actor(); mg boolean; w text; vj jsonb;
+begin
+  select * into r from site_recs where id = crm_prnum(p -> 'id') for update; if not found then raise exception 'Record not found'; end if;
+  me := crm_siteneed(r.arza_no, 'write'); mg := crm_can(me.role, 'project', 'manage'); ks := crm_sitekinds() -> r.kind;
+  if d > crm_today() then raise exception 'The date is in the future'; end if;
+  if r.status = 'Void' and k <> 'reopen' then raise exception '% is void. Open it again first', crm_siteno(r); end if;
+  if k = 'status' then
+    if not (ks -> 'open' ? t or ks -> 'end' ? t) then raise exception 'Unknown status %', t; end if;
+    if t = r.status then raise exception '% is already %', crm_siteno(r), lower(t); end if;
+    if r.done_on is not null then raise exception '% is %. Open it again first', crm_siteno(r), lower(r.status); end if;
+    if ks -> 'mng' ? t and not mg then raise exception 'Only the project manager, QS or admin can close it'; end if;
+    if t in ('Answered', 'Failed', 'Corrected', 'Revise and resubmit', 'Rejected') and n = '' then raise exception 'Write what was said or done'; end if;
+    update site_recs set status = t, done_on = case when ks -> 'end' ? t then d end, due = case when p ? 'due' then nullif(p ->> 'due', '')::date else due end, data = data || crm_siteclean(p -> 'data'), edited_at = now() where id = r.id returning * into r; w := t;
+  elsif k = 'rev' then
+    if r.kind not in ('SUB', 'INSP') then raise exception 'Only submittals and inspections have revisions'; end if;
+    if r.done_on is not null and r.status <> 'Rejected' then raise exception '% is %', crm_siteno(r), lower(r.status); end if;
+    t := case r.kind when 'SUB' then 'Submitted' else 'Requested' end;
+    update site_recs set rev = rev + 1, status = t, done_on = null, rec_date = d, due = nullif(p ->> 'due', '')::date, data = data || crm_siteclean(p -> 'data'), edited_at = now() where id = r.id returning * into r; w := t || ' again, R' || r.rev;
+  elsif k = 'void' then
+    if not mg and r.by_id is distinct from me.id then raise exception 'Only the person who added it, the project manager or QS can void it'; end if;
+    update site_recs set status = 'Void', done_on = d, edited_at = now() where id = r.id returning * into r; w := 'Void';
+  elsif k = 'reopen' then
+    if not mg then raise exception 'Only the project manager, QS or admin can open it again'; end if;
+    update site_recs set status = coalesce(ks -> 'open' ->> 0, ks -> 'end' ->> 0), done_on = case when jsonb_array_length(ks -> 'open') = 0 then d end, edited_at = now() where id = r.id returning * into r; w := 'Opened again';
+  elsif k = 'note' then if n = '' then raise exception 'Write the note'; end if; w := 'Note';
+  elsif k = 'vo' then
+    if r.vo_id is not null then raise exception '% already has a variation', crm_siteno(r); end if;
+    vj := crm_vosave(jsonb_build_object('arza_no', r.arza_no, 'title', r.title, 'description', left(coalesce(r.data ->> 'text', ''), 2000), 'source', case r.kind when 'SI' then 'Site instruction' else 'Design change' end, 'instr_ref', left(coalesce(nullif(r.data ->> 'ref', ''), crm_siteno(r)), 100), 'instr_date', crm_fd(r.rec_date)));
+    update site_recs set vo_id = (vj ->> 'id')::bigint where id = r.id returning * into r; w := 'Variation ' || (select vo_no from variations where id = r.vo_id) || ' raised (draft)';
+  else raise exception 'Unknown action'; end if;
+  insert into site_events (rec_id, what, note, day, by_name) values (r.id, w, n, d, who);
+  perform crm_log('site', r.arza_no, crm_siteno(r) || ': ' || lower(w));
+  return crm_siterec(jsonb_build_object('id', r.id));
+end $$;
+/* bell: what is late in the registers of the projects this person works on */
+create or replace function public.crm_sitealerts(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare me profiles := crm_need(false);
+begin
+  if not crm_siteon() then return '[]'; end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('arza_no', z.arza_no, 'kind', z.kind, 'n', z.n, 'days', z.d, 'first', z.f) order by z.d desc), '[]') from (
+    select r.arza_no, r.kind, count(*) n, max(crm_today() - r.due) d, (array_agg(crm_siteno(r) || ' ' || left(r.title, 60) order by r.due))[1] f from site_recs r join projects pr on pr.arza_no = r.arza_no
+      where r.done_on is null and r.due < crm_today() and pr.status not in ('Archived', 'Cancelled') and crm_project_ok(r.arza_no, 'write') group by 1, 2) z);
+end $$;
+
+do $$ declare f record; begin
+  for f in select p.oid::regprocedure::text sig, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ('crm_sitekinds', 'crm_siteon', 'crm_siteswitch', 'crm_siteneed', 'crm_siteno', 'crm_siterj', 'crm_siteclean', 'crm_site', 'crm_siteday', 'crm_sitedaysave', 'crm_siterec', 'crm_sitesave', 'crm_siteset', 'crm_sitealerts') loop
+    execute format('revoke all on function %s from public, anon, authenticated', f.sig);
+    if f.proname in ('crm_siteswitch', 'crm_site', 'crm_siteday', 'crm_sitedaysave', 'crm_siterec', 'crm_sitesave', 'crm_siteset', 'crm_sitealerts') then execute format('grant execute on function %s to authenticated', f.sig); end if;
   end loop;
 end $$;
