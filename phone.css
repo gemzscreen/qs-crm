@@ -68,7 +68,10 @@ table.pct>thead th:has(input)::after{content:'All';margin-left:6px}table.pc>*>tr
 #vDB .pfold>h3>.n{display:none}#vDB .pfold>h3>.pfs{flex:1;min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;text-align:right;font-size:12.5px;font-weight:400;color:var(--ink2)}
 #vDB .pfold>h3::after{content:'';flex:none;width:8px;height:8px;border:solid var(--ink3);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px);transition:transform .15s}#vDB .pfold.open>h3::after{transform:rotate(225deg) translate(-2px,-2px)}
 #vDB .pfold:not(.open)>:not(h3){display:none!important}#vDB .pfold.open>:not(h3){margin-left:12px;margin-right:12px}#vDB .pfold.open{padding-bottom:12px}
-.ptodo{display:block!important}
+.ptodo{display:block!important}#vDB .ptodo.pfold:not(.open)>h3>.pfs{color:var(--ink)}
+/* v5.43.1: bell and account lists: a dimmed area behind them closes them, the bell list has its own close button and never fills the screen */
+.me.open::before{content:'';position:fixed;top:58px;left:0;right:0;bottom:0;background:rgba(0,0,0,.45);cursor:pointer}
+.ddm.notif{max-height:min(62vh,520px)}.nt-h{align-items:center;padding:4px 4px 4px 14px}.nt-h .ntx{display:block;color:var(--ink)}.ddm.notif .nt-h a{padding:10px 8px}
 /* ---- pop-ups and the tender drawer: the whole screen, buttons clear of the home bar ---- */
 .modal{padding:0;align-items:stretch}.modal .box,.modal .box.wide,.modal .box.xwide{width:100%;max-height:none;height:100%;border-radius:0}.modal .mb{flex:1;padding:8px 14px 18px;overscroll-behavior:contain}.modal .mh{padding:8px 6px 8px 14px}
 .modal .mf,.df{flex-wrap:wrap;border-radius:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom))}.modal .mf .btn,.df .btn{flex:1 1 auto;justify-content:center;text-align:center}.modal .mf .msg:not(:empty),.df .msg:not(:empty){flex:1 1 100%;margin:0}

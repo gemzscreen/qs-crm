@@ -161,6 +161,7 @@
   }
   /* the heading of a folded dashboard card says what is in it: what needs action first, then the first figures that are not 0 */
   function sum(c) {
+    if (c.classList.contains('ptodo')) return c.dataset.sum || '';   // v5.43.1
     var K = [].map.call(c.querySelectorAll('.kpi'), function (k) { return { v: text(k.querySelector('.v')), l: text(k.querySelector('.l')), a: /\b(act|late)\b/.test(k.className) }; });
     each(c.querySelectorAll('.fmk'), function (k) { K.push({ v: text(k.querySelector('b')), l: text(k.querySelector('span')), a: false }); });
     if (K.length) {

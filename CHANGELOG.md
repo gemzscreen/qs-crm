@@ -2,6 +2,12 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.43.1 — 2026-12-31
+
+- Phone dashboard: Needs action is now one line with the count, like the other cards. Tap it to see the first 6 items, then Show all; tap again to fold it.
+- Phone: the bell list has its own Close button, stays shorter than the screen, and closes when you tap the dimmed area beside it. Before, a tap beside the list did nothing on an iPhone. The account menu closes the same way.
+- No database change and no Code.gs change. Computers and tablets look the same as before.
+
 ## v5.43.0 — 2026-12-29
 
 - New Report tab at the right edge of every page, ASOR and the Estimate Engine included (admin only). Say what went wrong, press Capture screen, paste or add up to 4 screenshots, and send. The page, the version, your device and the last error messages go along by themselves.
