@@ -1,0 +1,13 @@
+// v5.51.0 several priced BQs at once: which tender a file belongs to, and what is ticked. Synthetic data only.
+const M = require('../many.js'); let n = 0; const ok = (c, m) => { n++; if (!c) { console.error('FAIL ' + m); process.exit(1); } };
+const T = [{ arza_no: 'T01', tender_ref: 'SMP/Q/12/2025', title_en: 'Repainting of sample hall and hostel block', our_sum: 1000 }, { arza_no: 'T02', tender_ref: 'SMP/Q/13/2025', title_en: 'New drain at sample clinic', our_sum: 500, _bq_lines: 40 },
+  { arza_no: 'T03', title_en: 'Repainting of sample canteen and store', locked: 'Y' }, { arza_no: 'T11', title_en: 'Roof repair of sample library', _revs: 1 }, { arza_no: 'T12', tender_ref: '', title: 'Naik taraf bilik contoh blok utara' }];
+const m = (f, i) => { const r = M.match(f, i || {}, T); return r.no + ':' + r.how; };
+ok(m('x.xlsx', { tender_ref: 'SMP / Q / 12 / 2025' }) === 'T01:ref', 'reference in the workbook'); ok(m('Priced SMP-Q-13-2025 final.xlsx') === 'T02:ref', 'reference in the file name');
+ok(m('Tender 3 priced.xlsx') === 'T03:number' && m('T11 BQ.xlsx') === 'T11:number', 'number in the file name'); ok(m('Tender 99.xlsx') === ':', 'a number that is not in the register');
+ok(m('a.xlsx', { title: 'NAIK TARAF BILIK CONTOH, BLOK UTARA' }) === 'T12:title', 'title'); ok(m('a.xlsx', { title_en: 'Repainting of sample' }) === ':', 'two tenders fit the title: no guess'); ok(m('BQ.xlsx') === ':', 'nothing to go by'); ok(m('a.xlsx', { tender_ref: 'SMP/Q/99/2025', title_en: 'New drain at sample clinic block' }) === ':', 'same title, another reference: another tender');
+const j = (x, t, h) => M.judge(Object.assign({ items: 10, priced: 10, issues: 0, total: 1000 }, x), t, h);
+ok(j({}, T[0], 'ref').tick && !j({}, T[0], 'ref').warn.length, 'sure and equal to our sum: ticked'); ok(!j({}, T[0], 'title').tick, 'by title: the user ticks'); ok(!j({}, T[1], 'ref').tick && /replaces the 40 lines/.test(j({}, T[1], 'ref').warn.join()), 'a tender with a BQ: the user ticks');
+ok(/locked/.test(j({}, T[2], 'number').bad) && /revisions/.test(j({}, T[3], 'number').bad), 'locked or rationalized: not loaded'); ok(!j({ total: 1200 }, T[0], 'ref').tick && /20.0% above/.test(j({ total: 1200 }, T[0], 'ref').warn.join()), 'another total: the user ticks');
+ok(/blank/.test(j({ priced: 0 }, T[0], 'ref').bad) && /No BQ/.test(j({ items: 0 }, T[0], 'ref').bad) && j({ err: 'bad file' }, T[0], 'ref').bad === 'bad file', 'files that cannot be loaded'); ok(/only 3 of 10/.test(j({ priced: 3 }, T[0], 'ref').warn.join()) && !j({ priced: 3 }, T[0], 'ref').tick, 'mostly without rates'); ok(!j({}, null, '').bad && !j({}, null, '').tick, 'a new tender: the user ticks');
+console.log('t_many: ' + n + ' checks pass');
