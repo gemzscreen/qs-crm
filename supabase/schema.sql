@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.52.0
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.53.0
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -12308,3 +12308,51 @@ do $$ declare f record; begin
   end if;
 end $$;
 select public.crm_supauto();
+
+-- =====================================================================================================
+-- v5.53.0: one search box for the whole app. p = {q}: every word must be found. Six of a kind at most, the exact number first. Only what the account may open, and no amounts.
+-- =====================================================================================================
+create or replace function public.crm_find(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare me profiles := crm_need(false); q text := lower(btrim(left(coalesce(p ->> 'q', ''), 100))); w text[] := array_remove(regexp_split_to_array(q, '\s+'), ''); o jsonb := '[]'; g jsonb; pj text[]; fm text[]; t boolean; money text[];
+begin
+  if length(q) < 2 then return '[]'; end if;
+  t := crm_can(me.role, 'tender', 'read');
+  select coalesce(array_agg(arza_no), '{}'), coalesce(array_agg(arza_no) filter (where is_fm), '{}') into pj, fm from projects where crm_project_ok(arza_no, 'read');
+  select coalesce(array_agg(x), '{}') into money from unnest(fm) x where crm_project_ok(x, 'money');
+  if t then
+    select jsonb_agg(z.j order by z.r, z.n desc) into g from (select jsonb_build_object('k', 'Tender', 'no', x.arza_no, 't', left(coalesce(nullif(x.title_en, ''), x.title, x.tender_ref), 110), 's', concat_ws(' · ', nullif(x.tender_ref, ''), nullif(x.client, ''), x.status), 'go', 'tender:' || x.arza_no) j, (lower(x.arza_no) <> q)::int r, pricing.natkey(x.arza_no) n
+      from tenders x where x.arza_no ~ '^T' and crm_has(concat_ws(' ', x.arza_no, x.tender_ref, x.title, x.title_en, x.client, x.location, x.project_no), w) order by 2, 3 desc limit 6) z; o := o || coalesce(g, '[]');
+  end if;
+  select jsonb_agg(z.j order by z.r, z.n desc) into g from (select jsonb_build_object('k', case when pr.is_fm then 'FM contract' else 'Project' end, 'no', x.arza_no, 't', left(coalesce(nullif(x.title_en, ''), x.title), 110), 's', concat_ws(' · ', nullif(pr.contract_no, ''), nullif(x.client, ''), pr.status), 'go', case when pr.is_fm then 'fmt:' || x.arza_no || ':contract' else 'proj:' || x.arza_no end) j, (lower(x.arza_no) <> q)::int r, pricing.natkey(x.arza_no) n
+    from projects pr join tenders x on x.arza_no = pr.arza_no where pr.arza_no = any (pj) and crm_has(concat_ws(' ', x.arza_no, x.tender_ref, x.title, x.title_en, x.client, x.location, pr.contract_no, pr.consultant, case when pr.is_fm then 'fm facility maintenance' end), w) order by 2, 3 desc limit 6) z; o := o || coalesce(g, '[]');
+  select jsonb_agg(z.j order by z.r, z.id desc) into g from (select jsonb_build_object('k', 'OCCM', 'no', c.ref_no, 't', left(coalesce(nullif(c.scope, ''), c.label, c.building), 110), 's', concat_ws(' · ', nullif(c.building, ''), nullif(c.client_occm_no, ''), c.status), 'go', 'occm:' || c.arza_no || ':' || case when c.arza_no = any (money) then c.id::text else '' end) j, (lower(c.ref_no) <> q)::int r, c.id
+    from occm c where c.arza_no = any (fm) and crm_has(concat_ws(' ', 'occm', c.ref_no, c.label, c.building, c.scope, c.client_occm_no, c.category), w) order by 2, 3 desc limit 6) z; o := o || coalesce(g, '[]');
+  select jsonb_agg(z.j order by z.r, z.n desc) into g from (select jsonb_build_object('k', 'FM claim', 'no', 'Claim ' || c.claim_no, 't', to_char(c.period, 'FMMonth YYYY'), 's', c.arza_no || ' · ' || c.status, 'go', 'fmt:' || c.arza_no || ':claims') j, (not c.claim_no::text = any (w))::int r, c.claim_no n
+    from fm_claims c where c.arza_no = any (money) and crm_has(concat_ws(' ', 'claim', c.claim_no, to_char(c.period, 'FMMonth YYYY'), c.arza_no, c.cert_ref), w) order by 2, 3 desc limit 6) z; o := o || coalesce(g, '[]');
+  select jsonb_agg(z.j order by z.r, z.id desc) into g from (select jsonb_build_object('k', 'Work order', 'no', x.wo_no, 't', left(x.description, 110), 's', concat_ws(' · ', nullif(x.location, ''), nullif(x.client_wo_no, ''), x.status), 'go', case when x.arza_no = any (fm) then 'fmt:' || x.arza_no || ':wo' else 'tc:' || x.arza_no || ':wo' end) j, (lower(x.wo_no) <> q)::int r, x.id
+    from work_orders x where x.arza_no = any (pj) and crm_has(concat_ws(' ', x.wo_no, x.client_wo_no, x.location, x.description, x.category), w) order by 2, 3 desc limit 6) z; o := o || coalesce(g, '[]');
+  if crm_can(me.role, 'rfq', 'read') then
+    select jsonb_agg(z.j order by z.r, z.n desc) into g from (select jsonb_build_object('k', 'RFQ', 'no', x.rfq_no, 't', left(coalesce(nullif(x.title, ''), x.short_desc), 110), 's', concat_ws(' · ', nullif(x.project, ''), x.status), 'go', 'rfq:' || x.rfq_no) j, (lower(x.rfq_no) <> q)::int r, x.rfq_no n
+      from rfqs x where crm_has(concat_ws(' ', x.rfq_no, x.title, x.short_desc, x.project, x.arza_no, (select string_agg(i.description, ' ') from rfq_items i where i.rfq_no = x.rfq_no)), w) order by 2, 3 desc limit 6) z; o := o || coalesce(g, '[]');
+    select jsonb_agg(z.j order by z.r, z.n) into g from (select jsonb_build_object('k', 'Supplier', 'no', x.supplier_id, 't', x.name, 's', concat_ws(' · ', nullif(x.city, ''), left(x.specialty, 70), x.verification), 'go', 'sup:' || x.supplier_id) j, (position(q in lower(x.name)) <> 1)::int r, x.name n
+      from suppliers x where crm_has(concat_ws(' ', x.supplier_id, x.name, x.aliases, x.city, x.specialty, (select string_agg(concat_ws(' ', c.name, c.email, c.phone, c.whatsapp), ' ') from supplier_contacts c where c.supplier_id = x.supplier_id)), w) order by 2, 3 limit 6) z; o := o || coalesce(g, '[]');
+  end if;
+  if crm_can(me.role, 'pricing', 'read') then
+    select jsonb_agg(z.j order by z.r, z.n) into g from (select jsonb_build_object('k', 'ASOR price', 'no', x.code, 't', left(x.name, 110), 's', concat_ws(' · ', nullif(x.unit, ''), nullif(x.conf, '')), 'go', 'res:' || x.code) j, (lower(x.code) <> q)::int r, x.sort n
+      from pricing.resources x where crm_has(concat_ws(' ', x.code, x.name), w) order by 2, 3 limit 6) z; o := o || coalesce(g, '[]');
+  end if;
+  if crm_can(me.role, 'project', 'read') or t then
+    select jsonb_agg(z.j order by z.n desc) into g from (select jsonb_build_object('k', 'Document', 'no', coalesce(nullif(d.no, ''), d.kind), 't', left(d.title, 110), 's', concat_ws(' · ', coalesce(d.arza_no, 'Company'), d.kind), 'go', 'doc:' || coalesce(d.arza_no, 'company') || ':' || coalesce(nullif(d.no, ''), d.title)) j, d.id n
+      from docs d where d.status = 'Current' and crm_docok(me, d.arza_no, false, d.money) and crm_has(concat_ws(' ', d.no, d.title, d.kind, d.note, d.arza_no), w) order by 2 desc limit 6) z; o := o || coalesce(g, '[]');
+  end if;
+  if crm_siteon() then
+    select jsonb_agg(z.j order by z.n desc) into g from (select jsonb_build_object('k', 'Site record', 'no', x.kind || '-' || lpad(x.seq::text, 3, '0'), 't', left(x.title, 110), 's', concat_ws(' · ', x.arza_no, nullif(x.party, ''), x.status), 'go', 'site:' || x.arza_no || ':' || x.kind) j, x.id n
+      from site_recs x where x.arza_no = any (pj) and crm_has(concat_ws(' ', x.kind || '-' || lpad(x.seq::text, 3, '0'), x.title, x.party, x.arza_no), w) order by 2 desc limit 6) z; o := o || coalesce(g, '[]');
+  end if;
+  return o;
+end $$;
+create or replace function public.crm_has(hay text, w text[]) returns boolean language plpgsql immutable set search_path = public as $$
+declare x text; h text := lower(coalesce(hay, ''));
+begin foreach x in array w loop if position(x in h) = 0 then return false; end if; end loop; return true; end $$;
+revoke all on function public.crm_has(text, text[]), public.crm_find(jsonb) from public, anon, authenticated;
+grant execute on function public.crm_find(jsonb) to authenticated;

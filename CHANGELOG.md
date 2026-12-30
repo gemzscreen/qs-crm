@@ -2,6 +2,13 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.53.0 — 2026-12-31
+
+- Search everything: the magnifier in the header, or press / or Ctrl+K. One box finds tenders, projects, FM contracts, OCCMs, FM claims, work orders, RFQs, suppliers, ASOR prices, documents, site records and the pages of the menu.
+- Type any words, in any order: a number, a title, a place, a contact or a phone number. The exact number comes first. Enter opens it.
+- An empty box shows the last eight things you opened on this device.
+- Each account finds only what it may open, and the results show no amounts.
+
 ## v5.52.0 — 2026-12-31
 
 - Suppliers become Verified by themselves when ASOR holds a quote of them or an order was issued to them. The reason is written on the card, for example 3 quotes in ASOR, the last of 12 Nov 2026.

@@ -1102,6 +1102,7 @@
     document.querySelectorAll('#tabs [data-tg]').forEach(function (b) { b.onclick = function () { setTab(S.last[b.dataset.tg]); }; });
     if (location.hash === '#moved' || location.hash === '#bu') { S.tab = 'bu'; S.bf = location.hash === '#moved' ? 'moved' : ''; markTab(); }
     else if (/^#(top|past|quo|res|match|cap)$/.test(location.hash)) { S.tab = location.hash === '#match' ? 'quo' : location.hash.slice(1); S.match = location.hash === '#match'; markTab(); }
+    else if (/^#q=/.test(location.hash)) { S.tab = 'res'; try { S.q = decodeURIComponent(location.hash.slice(3)); } catch (x) { S.q = ''; } markTab(); }   // v5.53.0: from the search box
     route(); window.addEventListener('hashchange', route);
     document.querySelector('.ph a[href="pricing.html"]').onclick = function (e) { if (!S.cl || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); history.pushState(null, '', 'pricing.html'); route(); };
     window.addEventListener('popstate', route);
