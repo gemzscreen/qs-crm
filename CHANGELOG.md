@@ -2,6 +2,15 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.47.0 — 2026-12-30
+
+- Works › Quantities has a new page, Measure on site, made for a phone. Level, room and date stay while you go from item to item. Enter several rows of Nos × L × W × H at once, copy a row, or mark it as a deduction. The running total shows against the contract quantity.
+- No signal on site: the rows stay on the phone and go out when the connection is back. A row sent twice is saved once.
+- Sheet to sign: prints every measurement with its sizes, by item and place, with room for our signature and the client’s.
+- Check before sending (Estimate Engine) now also reads the client’s BQ by fixed rules: no unit, no quantity, a unit that does not suit the work, a missing grade, size, thickness or number of coats, open-ended lump sums and repeated lines. Copy as questions gives a numbered list for the tender clarifications.
+- It also compares our own rates: the same work at two rates, a bigger size at a lower rate, zero rates, provisional sums, and the lines that carry 10% or more of the tender.
+- The comparison with past rates in that check now includes the tendered BQs already in the CRM.
+
 ## v5.46.0 — 2026-12-31
 
 - New page Documents: one register for tender, project and company documents (letters of award, bonds, insurance, licences, drawings, letters, minutes). Each has its number, title, revisions, a link to the file in Google Drive and, where it applies, the date it runs out.

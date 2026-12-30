@@ -804,7 +804,7 @@
   /* ---------- v5.18.0: what to look at before the estimate goes out ---------- */
   function checkHtml(r) {
     var L = r.lines || [], P = r.prices || [], t = r.typed || {}, share = function (v) { return Number(r.net) > 0 ? ' (' + Math.round(v / r.net * 100) + '% of net cost)' : ''; };
-    if (!L.length && !P.length && !Number(t.n) && !(r.block || []).length) return '<div class="note ok">Nothing to check: no line or price raised a warning.</div>';
+    if (!L.length && !P.length && !Number(t.n) && !(r.block || []).length) return '<div class="note ok">Costs and prices: no line or price raised a warning.</div>';
     var badge = function (w) { return '<span class="b ' + (/^(below cost|unit differs|no cost|build-up error|no qty)$/.test(w) ? 'red' : 'amb') + '">' + esc(w) + '</span>'; };
     return (Number(r.red) ? '<div class="note bad"><b>' + r.red + ' line(s) must be looked at:</b> below cost, in another unit, without a cost or quantity, or from a build-up with an error.</div>' : '') +
       ((r.block || []).length ? '<div class="note bad"><b>Before this can go out:</b> ' + r.block.map(esc).join('; ') + '.</div>' : '') +
@@ -817,9 +817,20 @@
         return '<tr><td data-l="Code"><b>' + esc(x.code) + '</b></td><td data-l="Resource">' + esc(x.name) + '</td><td class="r" data-l="Price B$">' + money(x.price) + '<div class="s">per ' + esc(x.unit) + '</div></td><td class="r" data-l="Value here B$">' + money(x.value) + (x.share != null ? '<div class="s">' + esc(x.share) + '%</div>' : '') + '</td><td data-l="Check">' + x.why.map(badge).join(' ') + '</td></tr>'; }).join('') +
         '</tbody></table></div>' + (P.length > 15 ? '<p class="s">The 15 biggest of ' + P.length + ' are shown.</p>' : '') : '');
   }
-  function bindCheck() { document.querySelectorAll('#dlgBody tr[data-chk]').forEach(function (tr) { tr.onclick = function () { pick(Number(tr.dataset.chk)); }; }); }
+  function bindCheck() { document.querySelectorAll('#dlgBody [data-chk]').forEach(function (tr) { tr.onclick = function () { pick(Number(tr.dataset.chk)); }; }); }
+  /* v5.47.0: the BQ itself, by the rules of src/bqcheck.js: what the client left out, and rates that do not hold together */
+  function bqHtml(R) {
+    var one = function (g) {
+      return '<details class="bqg"' + (g.rows.length <= 5 ? ' open' : '') + '><summary><b>' + esc(g.title) + '</b> (' + g.rows.length + ')</summary>' + g.rows.slice(0, 60).map(function (r) {
+        return '<div class="bql" data-chk="' + r.id + '"><b>' + esc(r.item_id) + '</b> ' + esc(String(r.description).slice(0, 110)) + ' <span class="s">' + esc([r.qty == null ? '' : r.qty, r.unit].join(' ').trim()) + (r.amount ? ' · B$' + money(r.amount) : '') + '</span>' + (r.msg ? '<div class="s">' + esc(r.msg) + '</div>' : '') + '</div>'; }).join('') + (g.rows.length > 60 ? '<div class="s">The first 60 are shown.</div>' : '') + '</details>'; };
+    var A = R.groups.filter(function (g) { return g.ask; }), B = R.groups.filter(function (g) { return !g.ask; });
+    return '<h3>The client’s BQ' + (A.length ? ' (' + R.ask + ' to ask)' : '') + '</h3>' + (A.length ? '<p class="s">Found by fixed rules on the wording, units and quantities. Read each one against the preamble and the drawings before you ask the client.</p>' + A.map(one).join('') + '<div class="acts" style="justify-content:flex-start"><button class="btn" id="bqCopy" type="button">Copy as questions</button></div>' : '<p class="s">Units, quantities and descriptions look complete.</p>') +
+      (B.length ? '<h3>Rates against each other</h3>' + B.map(one).join('') : '');
+  }
   function checkDlg() {
-    openDlg('<h2>Check before sending — ' + esc(S.d.tender.arza_no) + '</h2><div id="chkBox" class="s">Checking…</div>');
+    var R = window.BQCheck.run(lines());
+    openDlg('<h2>Check before sending — ' + esc(S.d.tender.arza_no) + '</h2><div id="chkBox" class="s">Checking…</div><div id="chkBq">' + bqHtml(R) + '</div>'); bindCheck();
+    if ($('bqCopy')) $('bqCopy').onclick = function () { var t = window.BQCheck.questions(R); navigator.clipboard.writeText(t).then(function () { toast(t.split('\n').length + ' question(s) copied'); }, function () { toast('This browser did not allow the copy', true); }); };
     rpc('crm_estcheck', { arza_no: S.d.tender.arza_no }).then(function (r) { if (!$('chkBox')) return; $('chkBox').className = ''; $('chkBox').innerHTML = checkHtml(r); bindCheck(); })
       .catch(function (e) { if ($('chkBox')) $('chkBox').textContent = errMsg(e); });
   }
