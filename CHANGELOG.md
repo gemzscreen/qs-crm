@@ -2,6 +2,12 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.54.0 — 2026-12-31
+
+- FM › OCCM › Follow-up letter: a letter on the ARZA letterhead with the OCCMs that wait for the client’s approval and the completed ones that wait for a CPC, with the days each one waits.
+- Set the number of days, untick what should stay out, change the opening paragraph, and show or hide the values. The address and the attention line are kept on this device for the next letter.
+- It prints or saves as PDF. The app sends nothing.
+
 ## v5.53.0 — 2026-12-31
 
 - Search everything: the magnifier in the header, or press / or Ctrl+K. One box finds tenders, projects, FM contracts, OCCMs, FM claims, work orders, RFQs, suppliers, ASOR prices, documents, site records and the pages of the menu.
