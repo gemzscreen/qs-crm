@@ -321,7 +321,7 @@
           '<span class="s" style="flex:1 1 100%">10% to 20%, or 0 for the SOR as it is. Blank = the uplift of the tender.</span></div>' : '') +
         '<div class="acts" style="margin-top:8px">' + (l.ckind ? '<button class="btn" id="dClrC" type="button">Clear cost basis</button>' : '') +
         (l.skind ? '<button class="btn" id="dClrS" type="button">Clear selling rate (back to cost + mark-up)</button>' : '') + '</div></div>' : '') +
-      '<h3>Suggestions</h3><div class="bar"><input id="dQ" type="search" placeholder="Other words to search for…"><button class="btn" id="dQGo" type="button">Search</button></div>' +
+      '<div id="dPast"></div><h3>Suggestions</h3><div class="bar"><input id="dQ" type="search" placeholder="Other words to search for…"><button class="btn" id="dQGo" type="button">Search</button></div>' +
       '<div id="dSug" class="s">Loading…</div>');
     if (w) {
       $('dNetGo').onclick = function () { var v = $('dNet').value; if (v === '') { toast('Type the net cost', true); return; } act('crm_estline', { id: id, ckind: 'net', cnet: Number(v) }, 'Net cost saved', true); };
@@ -360,6 +360,13 @@
     $('dQGo').onclick = function () { sugg($('dQ').value); };
     $('dQ').onkeydown = function (ev) { if (ev.key === 'Enter') sugg(this.value); };
     sugg('');
+    /* v5.45.0: our rates for the same work in other tenders, at today's prices when a price index is kept (Reports > Rate compare). Only a guide: the button types the figure, nothing is saved by it */
+    rpc('crm_bench', { arza_no: S.d.tender.arza_no, from: 'est', id: id }).then(function (b) {
+      var x = (b.lines || [])[0]; if (!$('dPast') || !x || !x.n) return; var adj = b.series && x.adj != null, v = adj ? x.adj : x.med;
+      $('dPast').innerHTML = '<h3>Same work in other tenders</h3><p class="s">' + x.past.slice(0, 5).map(function (y) { return '<b>' + esc(y.no) + '</b> ' + (fdate(y.d) || 'no date') + ' · ' + esc(y.client) + ' · ' + esc(y.status) + ': B$' + money(y.rate) + (b.series && y.adj != null ? ' = B$' + money(y.adj) + ' at today\u2019s prices' : ''); }).join('<br>') + (x.past.length > 5 ? '<br>and ' + (x.n - 5) + ' more on Reports \u203a Rate compare' : '') + '</p>' +
+        '<p class="s">Middle rate' + (adj ? ' at today\u2019s prices' : '') + ': <b>B$' + money(v) + '</b> ' + (w ? '<button class="btn" id="dPastGo" type="button">Put B$' + money(v) + ' in the Rate box</button>' : '') + '</p>';
+      if ($('dPastGo')) $('dPastGo').onclick = function () { $('dRate').value = v; $('dRate').focus(); toast('Typed in the Rate box. Press Use rate to keep it'); };
+    }).catch(function () {});
   }
 
   /* ---------- v5.42.0: the class rule (crm_estrule): shown first, saved only on Apply ---------- */

@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.43.0
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.45.0
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -11657,5 +11657,132 @@ begin
            where n.nspname = 'public' and p.proname in ('crm_buglist', 'crm_bugsave', 'crm_bugshot', 'crm_bugset') loop
     execute format('revoke all on function %s from public, anon', f.sig);
     execute format('grant execute on function %s to authenticated', f.sig);
+  end loop;
+end $$;
+
+-- =====================================================================================================
+-- v5.45.0: rate compare (Reports > Rate compare): our rates for the same work across tenders, by date and client, and older rates brought to
+--   today's prices with an index or a yearly % that the QS types in with its source. Nothing here changes a rate: an adjusted rate is only shown.
+-- =====================================================================================================
+create table if not exists public.rate_series (
+  id bigint generated always as identity primary key, name text not null, kind text not null check (kind in ('index', 'pct')), note text not null default '',
+  is_default boolean not null default false, by_name text, at timestamptz not null default now());
+create unique index if not exists rate_series_name on public.rate_series (lower(name));
+create table if not exists public.rate_points (
+  series_id bigint not null references public.rate_series (id) on delete cascade, period date not null, value numeric not null, source text not null, by_name text, at timestamptz not null default now(),
+  primary key (series_id, period));
+do $$ begin execute 'alter table public.rate_series enable row level security'; execute 'alter table public.rate_points enable row level security'; end $$;
+revoke all on public.rate_series, public.rate_points from public, anon, authenticated;
+
+/* how much prices moved from d0 to d1. index: last figure on or before each date. pct: the yearly % of every year in between, by days. null = a figure is missing */
+create or replace function public.crm_idxf(p_id bigint, d0 date, d1 date) returns numeric language plpgsql stable security definer set search_path = public as $$
+declare k text; a numeric; b numeric; f numeric := 1; y int; v numeric; ys date; ye date;
+begin
+  if p_id is null or d0 is null or d1 is null or d1 <= d0 then return 1; end if;
+  select kind into k from rate_series where id = p_id; if k is null then return 1; end if;
+  if k = 'index' then
+    select value into a from rate_points where series_id = p_id and period <= d0 order by period desc limit 1;
+    select value into b from rate_points where series_id = p_id and period <= d1 order by period desc limit 1;
+    return round(b / nullif(a, 0), 6);
+  end if;
+  for y in extract(year from d0)::int .. extract(year from d1)::int loop
+    ys := make_date(y, 1, 1); ye := make_date(y + 1, 1, 1);
+    if least(d1, ye) - greatest(d0, ys) <= 0 then continue; end if;
+    select value into v from rate_points where series_id = p_id and period = ys; if not found then return null; end if;
+    f := f * power(1 + v / 100, (least(d1, ye) - greatest(d0, ys))::numeric / (ye - ys));
+  end loop;
+  return round(f, 6);
+end $$;
+
+create or replace function public.crm_rateidx(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare me profiles := crm_needs('library', 'read');
+begin
+  return jsonb_build_object('can_write', crm_can(me.role, 'library', 'write'), 'series', coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name, 'kind', s.kind, 'note', s.note,
+      'is_default', s.is_default, 'by', s.by_name, 'at', crm_ftz(s.at), 'points', coalesce((select jsonb_agg(jsonb_build_object('period', crm_fd(x.period), 'value', x.value, 'source', x.source) order by x.period)
+        from rate_points x where x.series_id = s.id), '[]')) order by s.is_default desc, lower(s.name)) from rate_series s), '[]'));
+end $$;
+
+/* p = {id?, name, kind, note, is_default, points: [{period, value, source}]}  or  {id, delete: true} */
+create or replace function public.crm_rateidxsave(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
+declare me profiles := crm_needs('library', 'write'); v_id bigint := crm_prnum(p -> 'id'); nm text := left(btrim(coalesce(p ->> 'name', '')), 80); k text := coalesce(p ->> 'kind', ''); x jsonb; d date; v numeric; n int := 0; seen date[] := '{}'; who text := coalesce(nullif(me.full_name, ''), me.email);
+begin
+  if coalesce((p ->> 'delete')::boolean, false) then
+    delete from rate_series where id = v_id returning name into nm; if nm is null then raise exception 'Price index not found'; end if;
+    perform crm_log('Price index deleted', null, nm); return crm_rateidx();
+  end if;
+  if nm = '' then raise exception 'Give the price index a name'; end if;
+  if k not in ('index', 'pct') then raise exception 'Kind must be an index or a yearly %%'; end if;
+  if exists (select 1 from rate_series where lower(name) = lower(nm) and id is distinct from v_id) then raise exception 'There is already a price index named %', nm; end if;
+  if v_id is null then insert into rate_series (name, kind, note, by_name) values (nm, k, left(btrim(coalesce(p ->> 'note', '')), 500), who) returning id into v_id;
+  else update rate_series set name = nm, kind = k, note = left(btrim(coalesce(p ->> 'note', '')), 500), by_name = who, at = now() where id = v_id; if not found then raise exception 'Price index not found'; end if; end if;
+  delete from rate_points where series_id = v_id;
+  for x in select * from jsonb_array_elements(coalesce(p -> 'points', '[]')) loop
+    if coalesce(btrim(x ->> 'period'), '') = '' and coalesce(btrim(x ->> 'value'), '') = '' then continue; end if;
+    if coalesce(x ->> 'period', '') !~ '^\d{4}(-\d{2}(-\d{2})?)?$' then raise exception 'Give each figure a year (2026) or a month (2026-07)'; end if;
+    d := case when k = 'pct' then make_date(left(x ->> 'period', 4)::int, 1, 1) else (rpad(x ->> 'period', 4, '0') || case when length(x ->> 'period') >= 7 then substr(x ->> 'period', 5, 3) else '-01' end || '-01')::date end;
+    v := crm_prnum(x -> 'value'); if v is null then raise exception 'The figure for % is not a number', x ->> 'period'; end if;
+    if k = 'index' and v <= 0 then raise exception 'An index figure must be above 0 (%)', x ->> 'period'; end if;
+    if k = 'pct' and abs(v) > 50 then raise exception 'A yearly change of % %% looks wrong (%)', v, x ->> 'period'; end if;
+    if length(btrim(coalesce(x ->> 'source', ''))) < 3 then raise exception 'Say where the figure for % comes from (source)', x ->> 'period'; end if;
+    if d = any (seen) then raise exception 'Two figures for %', x ->> 'period'; end if; seen := seen || d;
+    insert into rate_points (series_id, period, value, source, by_name) values (v_id, d, v, left(btrim(x ->> 'source'), 200), who); n := n + 1;
+  end loop;
+  if coalesce((p ->> 'is_default')::boolean, false) then update rate_series set is_default = (id = v_id) where is_default or id = v_id; else update rate_series set is_default = false where id = v_id; end if;
+  perform crm_log('Price index saved', null, nm || ' (' || n || ' figures)');
+  return crm_rateidx() || jsonb_build_object('id', v_id);
+end $$;
+
+/* every rate we tendered or agreed: QS CRM tenders, then the past tenders loaded into the rate library that are not in QS CRM with a BQ */
+create or replace function public.crm_benchpast(p_not text) returns table (no text, d date, client text, status text, src text, item text, description text, unit text, u text, rate numeric, w text[])
+language sql stable security definer set search_path = public as $$
+  select t.arza_no, crm_tdate(t), coalesce(nullif(t.client_group, ''), nullif(t.client, ''), 'Not set'), coalesce(t.status, ''), b.bq_set, b.item_id, b.description, b.unit, crm_estunit(b.unit), b.rate, crm_estkey(b.description, b.heading)
+    from bq_items b join tenders t on t.arza_no = b.arza_no where b.rate > 0 and (b.bq_set = 'Tendered' or b.bq_set = t.contract_rev) and t.arza_no is distinct from p_not and crm_estunit(b.unit) <> 'ls'
+  union all
+  select q.tender, crm_tdate(t), coalesce(nullif(t.client_group, ''), nullif(t.client, ''), 'Not set'), coalesce(t.status, 'Past tender'), 'Tendered', q.item, q.description, q.unit, crm_estunit(q.unit), q.rate, crm_estkey(q.description, q.heading)
+    from pricing.past_bq q left join tenders t on t.arza_no = q.tender where q.rate > 0 and q.tender is distinct from p_not and crm_estunit(q.unit) <> 'ls' and not exists (select 1 from bq_items b where b.arza_no = q.tender and b.bq_set = 'Tendered')
+$$;
+
+/* p = {arza_no, from: est|bq, id?: one estimate line, series, to, client, won} -> our lines beside the rates of the same work in other tenders (series: 0 = none, not given = the default index).
+   Same work = same unit, same numbers, same kind of work (remove, repair ...) and 60% of the words */
+create or replace function public.crm_bench(p jsonb default '{}') returns jsonb language plpgsql stable security definer set search_path = public set jit = off set work_mem = '32MB' as $$
+declare me profiles := crm_needs('library', 'read'); no text := nullif(btrim(coalesce(p ->> 'arza_no', '')), ''); sid bigint := coalesce(crm_prnum(p -> 'series'), (select id from rate_series where is_default)); d1 date := coalesce(nullif(p ->> 'to', '')::date, (now() at time zone 'Asia/Brunei')::date);
+  src text := coalesce(p ->> 'from', ''); one bigint := crm_prnum(p -> 'id'); ln jsonb := '[]'; r jsonb; e est; ga numeric; cl text := coalesce(p ->> 'client', ''); won boolean := coalesce((p ->> 'won')::boolean, false);
+begin
+  if no is not null then
+    perform crm_tender(no);
+    if src not in ('est', 'bq') then src := case when exists (select 1 from bq_items where arza_no = no and bq_set = 'Tendered' and rate > 0) then 'bq' else 'est' end; end if;
+    if src = 'bq' then
+      select coalesce(jsonb_agg(jsonb_build_object('i', b.item_id, 'b', b.bill, 'ds', b.description, 'h', b.heading, 'un', b.unit, 'q', b.qty, 'r', b.rate) order by b.id), '[]') into ln from bq_items b where b.arza_no = no and b.bq_set = 'Tendered';
+    else
+      perform crm_needs('pricing', 'read'); e := crm_estrow(no); ga := crm_estga(no);
+      select coalesce(jsonb_agg(jsonb_build_object('i', l.item_id, 'b', l.bill, 'ds', l.description, 'h', l.heading, 'un', l.unit, 'q', l.qty, 'r', crm_prnum(crm_estlj(l, e, ga) -> 'rate')) order by l.sort, l.id), '[]') into ln
+        from est_lines l where l.arza_no = no and (one is null or l.id = one);
+    end if;
+  end if;
+  with l as materialized (select o, x ->> 'i' i, x ->> 'b' b, x ->> 'ds' ds, x ->> 'un' un, crm_prnum(x -> 'q') q, crm_prnum(x -> 'r') r, crm_estunit(x ->> 'un') u, crm_estkey(x ->> 'ds', x ->> 'h') w from jsonb_array_elements(ln) with ordinality z(x, o)),
+  c as materialized (select *, row_number() over () cid, cardinality(z.w) nw, crm_estnums(z.w) nm, crm_estact(z.w) act from crm_benchpast(no) z where (cl = '' or z.client = cl) and (not won or z.status = 'Won')),
+  f as materialized (select k.no, crm_idxf(sid, k.d, d1) f from (select distinct c.no, c.d from c) k),
+  lw as (select o, u, unnest(w) word from l where u <> 'ls'), cw as (select cid, u, unnest(w) word from c),
+  h as (select lw.o, cw.cid, count(*) n from lw join cw on cw.word = lw.word and cw.u = lw.u group by lw.o, cw.cid),
+  m as materialized (select h.o, c.no, c.d, c.client, c.status, c.src, c.item, c.description, c.unit, c.rate, round(c.rate * f.f, 2) adj, round(2.0 * h.n / (cardinality(l.w) + c.nw), 2) s
+    from h join l on l.o = h.o join c on c.cid = h.cid join f on f.no = c.no where 2.0 * h.n / (cardinality(l.w) + c.nw) >= 0.6 and crm_estnums(l.w) = c.nm and crm_estact(l.w) = c.act)
+  select jsonb_build_object('lines', coalesce((select jsonb_agg(jsonb_build_object('item', l.i, 'bill', l.b, 'description', l.ds, 'unit', l.un, 'qty', l.q, 'rate', l.r, 'ls', l.u = 'ls') || coalesce(g.j, '{"n":0}') order by l.o)
+      from l left join lateral (select jsonb_build_object('n', count(*), 'tenders', count(distinct m.no), 'min', min(m.rate), 'max', max(m.rate), 'med', round((percentile_cont(0.5) within group (order by m.rate))::numeric, 2),
+          'adj', round((percentile_cont(0.5) within group (order by m.adj))::numeric, 2), 'noadj', count(*) filter (where m.adj is null), 'past', (select jsonb_agg(jsonb_build_object('no', y.no, 'd', crm_fd(y.d), 'client', y.client,
+            'status', y.status, 'set', y.src, 'item', y.item, 'description', left(y.description, 200), 'rate', y.rate, 'adj', y.adj, 's', y.s) order by y.d desc nulls last, y.s desc) from (select * from m where m.o = l.o order by m.d desc nulls last, m.s desc limit 20) y)) j
+        from m where m.o = l.o having count(*) > 0) g on true), '[]'),
+    'past_n', (select count(*) from c), 'past_t', (select count(distinct c.no) from c)) into r;
+  return r || jsonb_build_object('arza_no', no, 'from', src, 'to', crm_fd(d1), 'series', nullif(sid, 0), 'can_write', crm_can(me.role, 'library', 'write'),
+    'clients', (select coalesce(jsonb_agg(distinct z.client), '[]') from crm_benchpast(null) z),
+    'tenders', (select coalesce(jsonb_agg(jsonb_build_object('arza_no', t.arza_no, 'title', left(coalesce(nullif(t.title_en, ''), t.title), 80), 'status', t.status, 'd', crm_fd(crm_tdate(t)), 'bq', b.n > 0, 'est', s.n > 0) order by crm_tdate(t) desc nulls last, t.arza_no desc), '[]')
+      from tenders t cross join lateral (select count(*) n from bq_items where arza_no = t.arza_no and bq_set = 'Tendered' and rate > 0) b cross join lateral (select count(*) n from est_lines where arza_no = t.arza_no) s where b.n > 0 or s.n > 0),
+    'nobq', (select coalesce(jsonb_agg(t.arza_no order by pricing.natkey(t.arza_no)), '[]') from tenders t where t.status in ('Submitted', 'Won', 'Lost') and t.arza_no ~ '^T' and not exists (select 1 from bq_items where arza_no = t.arza_no and bq_set = 'Tendered' and rate > 0)
+      and not exists (select 1 from pricing.past_bq where tender = t.arza_no and rate > 0)));
+end $$;
+
+do $$ declare f record; begin
+  for f in select p.oid::regprocedure::text sig, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ('crm_idxf', 'crm_benchpast', 'crm_rateidx', 'crm_rateidxsave', 'crm_bench') loop
+    execute format('revoke all on function %s from public, anon, authenticated', f.sig);
+    if f.proname in ('crm_rateidx', 'crm_rateidxsave', 'crm_bench') then execute format('grant execute on function %s to authenticated', f.sig); end if;
   end loop;
 end $$;
