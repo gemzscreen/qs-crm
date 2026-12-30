@@ -2,6 +2,13 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.51.0 — 2026-12-31
+
+- Load the priced BQs of several tenders at once: BQ Library or Reports › Rate compare › Load priced BQs. Pick many workbooks together; the app finds the tender of each file by its reference, its number in the file name, or its title.
+- A list shows the lines, the BQ total beside our sum in the register, and what to check. Only the files you tick are loaded, and nothing is saved before you press Load.
+- Our sum in the register stays as it is when there is one. A locked BQ, and a BQ with rationalized revisions, is never replaced. A file with no rates is refused.
+- More priced tenders give Rate compare, the BQ checks and the bid pages more past rates to work with.
+
 ## v5.50.0 — 2026-12-31
 
 - New page FM › Manpower & visits › PPM schedule: the planned maintenance of the contract. The app reads the frequency from the BQ (20 times in 60 months = every quarter, 5 times = once a year) and sets out the rounds of each contract year.

@@ -47,6 +47,8 @@ jobs:
         run: node test/t_bq_client.js
       - name: BQ checks by rules (src/bqcheck.js)
         run: node test/t_bqcheck.js
+      - name: Several priced BQs at once
+        run: node test/t_many.js
       - name: FM claim workbook check (src/fmcheck.js)
         run: node test/t_fmcheck.js
       - name: FM 5-year claim view tests

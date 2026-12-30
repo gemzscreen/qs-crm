@@ -30,7 +30,7 @@
     var d = B.d, T = d.tenders, cur = T.filter(function (t) { return t.arza_no === d.arza_no; })[0], L = d.lines, cmp = L.filter(function (l) { return l.n > 0; }), hi = L.filter(function (l) { return side(l) === 'high'; }), lo = L.filter(function (l) { return side(l) === 'low'; }), s = ser(),
       eff = function (x) { return x.reduce(function (a, l) { return a + (l.qty == null ? 0 : Number(l.qty)) * (Number(l.rate) - ref(l)); }, 0); }, miss = cmp.filter(function (l) { return l.noadj > 0; }).length;
     el.innerHTML = '<div class="bar"><div><h2>Rate compare</h2><div class="scope">Each line of a tender beside our rates for the same work in other tenders: same unit, same sizes, same kind of work. Older rates can be brought to today’s prices with a price index. Nothing here changes a rate.</div></div>' +
-        '<div class="fl"><button class="btn" id="bcIx">Price indexes…</button>' + (L.length ? '<button class="btn" id="bcXl">Excel</button>' : '') + '</div></div>' +
+        '<div class="fl">' + (A.can('tender', 'write') ? '<button class="btn" id="bcMany">Load priced BQs…</button>' : '') + '<button class="btn" id="bcIx">Price indexes…</button>' + (L.length ? '<button class="btn" id="bcXl">Excel</button>' : '') + '</div></div>' +
       '<div class="bar"><select id="bcNo" title="Tender" style="max-width:340px">' + (T.length ? '' : opt('', 'No priced tender yet')) + T.map(function (t) { return opt(t.arza_no, t.arza_no + ' ' + (t.title || '').slice(0, 50) + (t.status ? ' (' + t.status + ')' : ''), t.arza_no === d.arza_no); }).join('') + '</select>' +
         (cur && cur.bq && cur.est ? '<select id="bcFrom" title="Rates of">' + opt('bq', 'Tendered BQ', d.from === 'bq') + opt('est', 'Estimate Engine', d.from === 'est') + '</select>' : '') +
         '<select id="bcCl" title="Compare with">' + opt('', 'All clients', !B.client) + d.clients.map(function (c) { return opt(c, c, c === B.client); }).join('') + '</select>' +
@@ -39,10 +39,10 @@
       '<div id="bcBody">' +
       A.kpiRow([['Lines with past rates', cmp.length + ' of ' + L.length, d.past_n + ' past rates in ' + d.past_t + ' other tenders'], ['More than ' + B.gap + '% above', hi.length, hi.length ? 'B$ ' + A.money(eff(hi)) + ' above our usual rate' : ''], ['More than ' + B.gap + '% below', lo.length, lo.length ? 'B$ ' + A.money(-eff(lo)) + ' under our usual rate' : ''],
         ['Price index', s ? A.esc(s.name) : 'none', s ? (miss ? miss + ' lines: a figure is missing for their year' : 'to ' + A.esc(A.fmtDate(B.to))) : 'rates as they were']]) +
-      (d.nobq.length ? '<div class="note">' + d.nobq.length + ' tenders we submitted have no priced BQ in the app, so their rates are not compared: ' + A.esc(d.nobq.join(', ')) + '. Import their workbook on Tender › Import, or load it in ASOR › Load past tenders.</div>' : '') +
+      (d.nobq.length ? '<div class="note">' + d.nobq.length + ' tenders we submitted have no priced BQ in the app, so their rates are not compared: ' + A.esc(d.nobq.join(', ')) + '. Press Load priced BQs and pick their workbooks together.</div>' : '') +
       '<div class="card"><div class="bar" style="margin-top:0"><input id="bcQ" type="search" placeholder="Search item or description" value="' + A.esc(B.q) + '"><select id="bcF">' + [['past', 'Lines with past rates'], ['high', 'Above our usual rate'], ['low', 'Below our usual rate'], ['none', 'No past rate found'], ['all', 'All lines']].map(function (o) { return opt(o[0], o[1], o[0] === B.flt); }).join('') + '</select>' +
         '<label class="chkrow">Flag from <input id="bcG" inputmode="numeric" value="' + B.gap + '" style="width:56px;text-align:right"> %</label></div><div id="bcT"></div></div></div>';
-    $('bcIx').onclick = function () { indexes(); };
+    $('bcIx').onclick = function () { indexes(); }; if ($('bcMany')) $('bcMany').onclick = function () { A.manyBqs(again); };
     if ($('bcXl')) $('bcXl').onclick = excel;
     $('bcNo').onchange = function () { B.no = this.value; B.from = ''; again(); }; if ($('bcFrom')) $('bcFrom').onchange = function () { B.from = this.value; again(); };
     $('bcCl').onchange = function () { B.client = this.value; again(); }; $('bcIdx').onchange = function () { B.series = Number(this.value); again(); }; $('bcWon').onchange = function () { B.won = this.checked; again(); };
