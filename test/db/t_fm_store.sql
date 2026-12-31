@@ -62,9 +62,13 @@ select pg_temp.ok((select (x ->> 'balance')::numeric from jsonb_array_elements(:
 
 -- ---------- remove / undo ----------
 select pg_temp.err(format('select public.crm_fmbuydelete(%L)', jsonb_build_object('id', :'b1')), 'already been issued', 'a receipt whose stock was issued stays');
+select pg_temp.err(format('select public.crm_fmbuydelete(%L)', jsonb_build_object('id', :'b2')), 'using its stock or its price', 'v5.54.3: the card purchase stays too, because the 6 bulbs were issued at an average that holds its price');
+select public.crm_stockundo(jsonb_build_object('id', (select id from public.stock_moves where store = :'tc' and kind = 'Issue' and ikey = :'k_b' order by id desc limit 1))) is not null as u \gset
 select public.crm_fmbuydelete(jsonb_build_object('id', :'b2')) as r \gset
-select pg_temp.ok((select (x ->> 'balance')::numeric = 4 and (x ->> 'value')::numeric = 12.50 from jsonb_array_elements(:'r'::jsonb -> 'stock') x where x ->> 'ikey' = :'k_b')
-  and (:'r'::jsonb #>> '{sum,bought}')::numeric = 60, 'card purchase removed: 4 bulbs left, value 12.50, bought B$60');
+select pg_temp.ok((select (x ->> 'balance')::numeric = 10 and (x ->> 'value')::numeric = 35 from jsonb_array_elements(:'r'::jsonb -> 'stock') x where x ->> 'ikey' = :'k_b')
+  and (:'r'::jsonb #>> '{sum,bought}')::numeric = 60, 'issue undone, card purchase removed: 10 bulbs left at the price paid, value 35.00, bought B$60');
+select public.crm_fmissue(jsonb_build_object('arza_no', :'tc', 'date', :'td', 'wo_id', :'wo', 'rows', jsonb_build_array(jsonb_build_object('ikey', :'k_b', 'qty', '6')))) as r \gset
+select pg_temp.ok((select (x ->> 'balance')::numeric = 4 and (x ->> 'avg_cost')::numeric = 3.50 and (x ->> 'value')::numeric = 14 from jsonb_array_elements(:'r'::jsonb -> 'stock') x where x ->> 'ikey' = :'k_b'), 'issued again: 4 bulbs left at 3.50, value 14.00 (before v5.54.3: 3.125, a price nobody paid)');
 select id::text as iss from public.stock_moves where store = :'tc' and kind = 'Issue' and ikey = :'k_s' order by id desc limit 1 \gset
 select public.crm_stockundo(jsonb_build_object('id', :'iss')) as r \gset
 select pg_temp.ok(public.crm_stbal(:'tc', :'k_s') = 4, 'issue undone: 4 tubes back');

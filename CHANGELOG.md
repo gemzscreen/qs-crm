@@ -2,6 +2,22 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.54.3 — 2026-12-31
+
+- Fixes for ten errors that a third outside review found in the FM store and the OCCM pages, and five small ones. No recorded claim, stock move or OCCM changes.
+- FM store, project stores: a receipt, a delivery, a stock count or a transfer is no longer taken out when later issues used its stock or its price. The message says to undo those issues first. Before, the average cost could go below 0, and one delivery with two lines of the same item could leave fewer than 0 in the store.
+- Stock count: a unit cost below 0 is refused.
+- Undoing a transfer checks the store it went to as well, so a project that is archived keeps its stock.
+- OCCM: the daywork locks on approval, like the total, the deduction and the net cost. An admin can still correct it.
+- OCCM: a proposal with daywork only can be submitted and goes through approval, work order and CPC.
+- The margin of an OCCM is now called Proposal margin on the register, the card, the pricing and the Excel files. It is the value of the proposal less the net cost, and stays the same after the final total.
+- OCCM register in Excel: two columns, Value of the proposal and Value to claim. Before, there was one, and it left out the final total.
+- OCCM cost proposal in Excel: the formulas round each line and the deduction as the CRM does, so the totals are the same to the cent after Excel calculates again. A proposal with daywork only has no formula that refers to itself.
+- SSOR Check sheet: the margin is the claim value less the net cost, as on the screen, with a row for rounding and for items that have no net cost yet.
+- Compare with now: two items with the same item number and wording are both compared. No percentage shows when the total is 0.
+- OCCM programme: a new activity code is changed in every After field, whatever separates the codes. Read-only accounts are not asked to save when they only show the dates.
+- Purchase by receipt: the message shows the total of the receipt just recorded, also when its date is earlier.
+
 ## v5.54.2 — 2026-12-31
 
 - Fixes for nine errors that a second outside review found in the FM claims, the claim workbook and OCCM pricing. No recorded claim, payment or OCCM changes.

@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.54.2
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.54.3
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -4063,6 +4063,11 @@ create table if not exists public.stock_costs (
   move_id bigint primary key references public.stock_moves (id) on delete cascade,
   unit_cost numeric(14, 4) not null default 0
 );
+-- v5.54.3: a cost is never below 0. Not valid = new rows are checked, rows already there cannot stop this file
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'stock_costs_unit_cost_min' and conrelid = 'public.stock_costs'::regclass) then
+    alter table public.stock_costs add constraint stock_costs_unit_cost_min check (unit_cost >= 0) not valid; end if;
+end $$;
 create table if not exists public.material_needs (
   store text not null, ikey text not null, code text, description text not null, unit text not null,
   qty numeric(14, 3) not null check (qty >= 0), note text,
@@ -4107,10 +4112,35 @@ create or replace function public.crm_stbal(p_store text, p_ikey text) returns n
   select coalesce(sum(qty), 0) from stock_moves where store = p_store and ikey = p_ikey
 $$;
 create or replace function public.crm_stavg(p_store text, p_ikey text) returns numeric language sql stable security definer set search_path = public as $$
-  select case when coalesce(sum(m.qty), 0) > 0 then round(sum(m.qty * coalesce(c.unit_cost, 0)) / sum(m.qty), 4)
+  select case when coalesce(sum(m.qty), 0) > 0 then greatest(round(sum(m.qty * coalesce(c.unit_cost, 0)) / sum(m.qty), 4), 0)   -- v5.54.3: cents lost in rounding cannot take the last pieces below 0
     else (select c2.unit_cost from stock_moves m2 join stock_costs c2 on c2.move_id = m2.id where m2.store = p_store and m2.ikey = p_ikey and m2.qty > 0 order by m2.id desc limit 1) end
   from stock_moves m left join stock_costs c on c.move_id = m.id where m.store = p_store and m.ikey = p_ikey
 $$;
+/* v5.54.3: may these moves into a store be taken out again (a receipt, a delivery, an adjustment up, the arrival of a transfer)? Null = yes, else the message.
+   The item is played back in the order it was entered, with and without them. No, when a later issue, transfer or adjustment down would have found too little stock,
+   or was valued at an average that these moves changed: the average cost of what is left would be wrong, even negative */
+create or replace function public.crm_stcut(p_store text, p_ids bigint[], p_do text default 'remove') returns text language plpgsql stable security definer set search_path = public as $$
+declare k record; m record; q0 numeric; v0 numeric; q1 numeric; v1 numeric; a0 numeric; a1 numeric; bad boolean; seen boolean; last_ date;
+begin
+  for k in select ikey, max(description) d, min(id) first_ from stock_moves where id = any (p_ids) and store = p_store and qty > 0 group by ikey order by min(id) loop
+    q0 := 0; v0 := 0; q1 := 0; v1 := 0; bad := false; seen := false; last_ := null;   -- 0 = as recorded, 1 = without these moves
+    for m in select s.id, s.kind, s.qty, s.move_date, coalesce(c.unit_cost, 0) uc from stock_moves s left join stock_costs c on c.move_id = s.id where s.store = p_store and s.ikey = k.ikey order by s.id loop
+      if m.id = any (p_ids) then q0 := q0 + m.qty; v0 := v0 + m.qty * m.uc; continue; end if;
+      if m.id > k.first_ then
+        a0 := case when q0 > 0 then v0 / q0 end; a1 := case when q1 > 0 then v1 / q1 end;
+        if m.qty < 0 then
+          if q1 + m.qty < 0 or abs(a0 - a1) > 0.0005 then bad := true; end if;
+        elsif m.kind = 'Adjustment' and abs(m.uc - a0) <= 0.0001 and (a1 is null or abs(a0 - a1) > 0.0005) then bad := true;   -- counted in at the average
+        end if;
+        if m.qty < 0 or m.kind = 'Adjustment' then seen := true; last_ := greatest(last_, m.move_date); end if;
+      end if;
+      q0 := q0 + m.qty; v0 := v0 + m.qty * m.uc; q1 := q1 + m.qty; v1 := v1 + m.qty * m.uc;
+    end loop;
+    if bad or (seen and (q1 < 0 or v1 < -0.005)) then
+      return format('%s has already been issued, moved or adjusted after it (last on %s), using its stock or its price. Undo those first, the newest first, then %s it and enter them again', k.d, to_char(last_, 'DD Mon YYYY'), p_do); end if;
+  end loop;
+  return null;
+end $$;
 create or replace function public.crm_po_total(p_po text) returns numeric language sql stable security definer set search_path = public as $$
   select round(coalesce(sum(qty * unit_price), 0), 2) from po_lines where po_no = p_po
 $$;
@@ -4314,7 +4344,7 @@ begin
   perform crm_log('po', case when po.store = 'MAIN' then null else po.store end, po.po_no || ' delivery ' || crm_fd(d) || coalesce(' DO ' || nullif(btrim(coalesce(p ->> 'do_no', '')), ''), '') || ': ' || n || ' line' || case when n = 1 then '' else 's' end || ' - ' || st);
   return crm_out(crm_mat(jsonb_build_object('store', po.store)));
 end $$;
-/* undo a delivery (project manager / QS, or who recorded it the same day) - refused if the stock is already used */
+/* undo a delivery (project manager / QS, or who recorded it the same day) - refused if later moves used its stock or its price (crm_stcut) */
 create or replace function public.crm_podeldelete(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
 declare dl deliveries; me profiles; bad text;
 begin
@@ -4322,8 +4352,8 @@ begin
   if not found then raise exception 'Delivery not found'; end if;
   me := crm_stneed(dl.store, 'write');
   if not (crm_store_ok(dl.store, 'manage') or (dl.by_id = me.id and dl.at::date = crm_today())) then raise exception 'Only the project manager or QS can remove a delivery (or who recorded it, on the same day)'; end if;
-  select string_agg(m.description, ', ') into bad from stock_moves m where m.delivery_id = dl.id and crm_stbal(dl.store, m.ikey) - m.qty < 0;
-  if bad is not null then raise exception 'Cannot remove: the stock of % has already been issued or moved', bad; end if;
+  bad := crm_stcut(dl.store, array(select m.id from stock_moves m where m.delivery_id = dl.id));   -- v5.54.3
+  if bad is not null then raise exception 'Cannot remove this delivery: %', bad; end if;
   delete from deliveries where id = dl.id;
   perform crm_po_refresh(dl.po_no);
   perform crm_log('po', case when dl.store = 'MAIN' then null else dl.store end, dl.po_no || ' delivery of ' || crm_fd(dl.del_date) || ' removed');
@@ -4364,7 +4394,9 @@ begin
     v_act := nullif(x ->> 'activity_id', '')::bigint;
     if v_act is not null and not exists (select 1 from prog_activities a where a.id = v_act and a.arza_no = v_st) then raise exception 'Activity not in the programme of %', v_st; end if;
     uc := avg_;
-    if k = 'adjust' and q > 0 and coalesce(x ->> 'unit_cost', '') <> '' and crm_store_ok(v_st, 'money') then uc := replace(x ->> 'unit_cost', ',', '')::numeric; end if;
+    if k = 'adjust' and q > 0 and coalesce(x ->> 'unit_cost', '') <> '' and crm_store_ok(v_st, 'money') then
+      if replace(x ->> 'unit_cost', ',', '') !~ '^\d{1,9}(\.\d{1,4})?$' then raise exception '%: the unit cost must be an amount in B$, 0 or more', ref.description; end if;   -- v5.54.3
+      uc := replace(x ->> 'unit_cost', ',', '')::numeric; end if;
     insert into stock_moves (store, kind, move_date, ikey, code, description, unit, qty, activity_id, bq_item, note, by_id, by_name)
       values (v_st, case k when 'issue' then 'Issue' when 'transfer' then 'Transfer out' else 'Adjustment' end, d, ik, ref.code, ref.description, ref.unit,
         case when k = 'adjust' then q else -q end, v_act, nullif(btrim(coalesce(x ->> 'bq_item', '')), ''),
@@ -4383,7 +4415,7 @@ begin
 end $$;
 /* undo an issue / transfer / adjustment (who entered it, or the manager); receipts go with their delivery */
 create or replace function public.crm_stockundo(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
-declare m stock_moves; o stock_moves; me profiles;
+declare m stock_moves; o stock_moves; me profiles; bad text;
 begin
   select * into m from stock_moves where id = nullif(p ->> 'id', '')::bigint;
   if not found then raise exception 'Stock move not found'; end if;
@@ -4393,8 +4425,14 @@ begin
   if m.by_id is distinct from me.id and not crm_store_ok(m.store, 'manage') then raise exception 'Only the person who entered it, the project manager or QS can undo it'; end if;
   if m.kind = 'Transfer out' then
     select * into o from stock_moves where id = m.pair_id;
-    if found and crm_stbal(o.store, o.ikey) - o.qty < 0 then raise exception 'Cannot undo: the transferred stock has already been used in %', o.store; end if;
-  elsif m.qty > 0 and crm_stbal(m.store, m.ikey) - m.qty < 0 then raise exception 'Cannot undo: the stock has already been used';
+    if found then
+      perform crm_stneed(o.store, 'write');   -- v5.54.3: the stock leaves the other store too, so the same access as for the transfer itself
+      bad := crm_stcut(o.store, array[o.id], 'undo');
+      if bad is not null then raise exception 'Cannot undo this transfer: in store %, %', o.store, bad; end if;
+    end if;
+  elsif m.qty > 0 then
+    bad := crm_stcut(m.store, array[m.id], 'undo');
+    if bad is not null then raise exception 'Cannot undo this adjustment: %', bad; end if;
   end if;
   delete from stock_moves where id in (m.id, coalesce(m.pair_id, -1));
   perform crm_log('po', case when m.store = 'MAIN' then null else m.store end, 'Stock move undone: ' || m.kind || ' ' || m.description || ' ' || trim(to_char(m.qty, 'FM999999990.###')) || ' ' || m.unit);
@@ -5494,7 +5532,7 @@ begin
       'date', crm_fd(l.eff_date), 'by', l.by_name, 'at', crm_ftz(l.at)) order by l.id desc) from occm_log l where l.occm_id = o.id), '[]'));
 end $$;
 
-/* add / edit an OCCM (QS / admin). Amounts lock once approved (admin may still correct them); the final total and LADs stay open. */
+/* add / edit an OCCM (QS / admin). Amounts, daywork included (v5.54.3), lock once approved (admin may still correct them); the final total and LADs stay open. */
 create or replace function public.crm_occmsave(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public set timezone to 'Asia/Brunei' as $$
 declare id_ bigint := nullif(p ->> 'id', '')::bigint; v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); f jsonb := coalesce(p -> 'fields', '{}');
   me profiles; o occm; n occm; k text; ch text[] := '{}'; v numeric;
@@ -5517,9 +5555,9 @@ begin
   if coalesce(btrim(f ->> 'ref_no'), '') <> '' and exists (select 1 from occm where arza_no = v_no and lower(ref_no) = lower(btrim(f ->> 'ref_no')) and id is distinct from id_) then
     raise exception 'OCCM % is already in the register of %', btrim(f ->> 'ref_no'), v_no; end if;
   if id_ is not null and crm_occm_rank(o.status) >= 2 and me.role <> 'admin'
-     and exists (select 1 from jsonb_object_keys(f) x where x in ('total', 'deduct_pct', 'net_cost') and coalesce(f ->> x, '') is distinct from coalesce(to_jsonb(o) ->> x, '')
+     and exists (select 1 from jsonb_object_keys(f) x where x in ('total', 'deduct_pct', 'net_cost', 'daywork') and coalesce(f ->> x, '') is distinct from coalesce(to_jsonb(o) ->> x, '')
        and not (coalesce(f ->> x, '') <> '' and coalesce(to_jsonb(o) ->> x, '') <> '' and replace(f ->> x, ',', '')::numeric = (to_jsonb(o) ->> x)::numeric)) then
-    raise exception '% is approved - the OCCM total, deduction and net cost are locked (record a final total instead)', o.ref_no; end if;
+    raise exception '% is approved - the OCCM total, deduction, daywork and net cost are locked (record a final total instead, or ask an admin)', o.ref_no; end if;
   if id_ is null then
     insert into occm (arza_no, ref_no, label, rev, building, category, scope, prepared_by, target_submit, start_on, end_on, inspection_on, dlp_months, dlp_end,
         total, deduct_pct, net_cost, final_total, lad_amount, daywork, file_url, folder_url, notes, created_by, updated_by)
@@ -5592,7 +5630,7 @@ begin
   if o.wo_id is not null then select * into w from work_orders where id = o.wo_id; end if;
   if tgt = 'Submitted' then
     if o.status not in ('Draft', 'Rejected') then raise exception 'Only a draft or rejected OCCM can be submitted'; end if;
-    if coalesce(o.total, 0) <= 0 then raise exception 'Enter the OCCM total before submitting'; end if;
+    if coalesce(crm_occm_after(o), 0) <= 0 then raise exception 'Enter the OCCM total or its daywork before submitting'; end if;   -- v5.54.3: daywork only is a proposal too
     update occm set status = 'Submitted', submitted_on = d, status_note = nt, updated_at = now(), updated_by = me.id where id = o.id;
     perform crm_occm_freeze(o.id, 'Submitted ' || crm_fd(d));   -- v4.7.0: keep the priced revision as sent
   elsif tgt = 'Draft' then
@@ -7637,16 +7675,15 @@ begin
   perform crm_log('project', v_no, 'FM store: bought from ' || b.supplier || coalesce(' (' || b.ref_no || ')', '') || ', ' || b.paid_by || ', ' || n || ' item' || case when n = 1 then '' else 's' end || ', B$' || crm_m(tot));
   return crm_out(crm_fmstore(jsonb_build_object('arza_no', v_no, 'month', to_char(d, 'YYYY-MM'))));
 end $$;
-/* remove a purchase typed by mistake (its stock must still be in the store) */
+/* remove a purchase typed by mistake (refused if later moves used its stock or its price, crm_stcut) */
 create or replace function public.crm_fmbuydelete(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
-declare b fm_purchases; me profiles; m record;
+declare b fm_purchases; me profiles; bad text;
 begin
   select * into b from fm_purchases where id = nullif(p ->> 'id', '')::bigint;
   if not found then raise exception 'Purchase not found'; end if;
   me := crm_fmneed(b.arza_no, 'write');
-  for m in select ikey, sum(qty) q, max(description) d from stock_moves where purchase_id = b.id group by ikey loop
-    if crm_stbal(b.arza_no, m.ikey) - m.q < -0.0005 then raise exception 'Cannot remove: % from this receipt has already been issued', m.d; end if;
-  end loop;
+  bad := crm_stcut(b.arza_no, array(select m.id from stock_moves m where m.purchase_id = b.id));   -- v5.54.3
+  if bad is not null then raise exception 'Cannot remove this receipt: %', bad; end if;
   delete from fm_purchases where id = b.id;
   perform crm_log('project', b.arza_no, 'FM store: purchase from ' || b.supplier || coalesce(' (' || b.ref_no || ')', '') || ' removed, B$' || crm_m(b.total));
   return crm_out(crm_fmstore(jsonb_build_object('arza_no', b.arza_no, 'month', to_char(b.buy_date, 'YYYY-MM'))));
