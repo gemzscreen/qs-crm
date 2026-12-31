@@ -40,7 +40,7 @@
     var res = { rows: out, bills: names }; if (cols) res.total = total; return res;
   }
 
-  /* amount in words -> number ("SIX THOUSAND ... DOLLARS AND THIRTY-FOUR CENTS ONLY", "BRUNEI DOLLARS TEN AND CENTS FIVE ONLY", "... AND 34/100"); null = not understood */
+  /* amount in words -> number ("SIX THOUSAND ... DOLLARS AND THIRTY-FOUR CENTS ONLY", "BRUNEI DOLLARS TEN AND CENTS FIVE ONLY", "BRUNEI DOLLARS TEN AND FIVE CENTS ONLY", "... AND 34/100"); null = not understood */
   var W = { ZERO: 0, ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5, SIX: 6, SEVEN: 7, EIGHT: 8, NINE: 9, TEN: 10, ELEVEN: 11, TWELVE: 12, THIRTEEN: 13, FOURTEEN: 14, FIFTEEN: 15, SIXTEEN: 16, SEVENTEEN: 17,
     EIGHTEEN: 18, NINETEEN: 19, TWENTY: 20, THIRTY: 30, FORTY: 40, FOURTY: 40, FIFTY: 50, SIXTY: 60, SEVENTY: 70, EIGHTY: 80, NINETY: 90 };
   function wordsInt(L) { var tot = 0, cur = 0, any = false;
@@ -48,17 +48,22 @@
       if (W[w] != null) { cur += W[w]; any = true; } else if (w === 'HUNDRED') { cur = (cur || 1) * 100; any = true; }
       else if (w === 'THOUSAND' || w === 'MILLION') { tot += (cur || 1) * (w === 'MILLION' ? 1e6 : 1e3); cur = 0; any = true; } else return null; }
     return any ? tot + cur : null; }
+  /* cents are one number up to 99 ("FIFTY", "FORTY ONE"); anything else is not guessed */
+  function centsInt(L) { var A = L.filter(function (w) { return w !== 'AND'; }), x = W[A[0]], y = W[A[1]];
+    if (A.length === 1 && x != null) return x; return A.length === 2 && x >= 20 && y >= 1 && y <= 9 ? x + y : null; }
+  /* "... THREE HUNDRED NINE AND FORTY ONE" in front of the word CENTS: the cents are what follows the last AND (v5.54.1) */
+  function splitCents(L) { var k = L.lastIndexOf('AND'); return k > 0 && centsInt(L.slice(k + 1)) != null ? [L.slice(0, k), L.slice(k + 1)] : null; }
   function words(s) {
     var t = str(s).toUpperCase(), fr = /(\d{1,2})\s*\/\s*100/.exec(t), c0 = null; if (fr) { c0 = +fr[1]; t = t.replace(fr[0], ' '); }
     var L = t.replace(/[^A-Z]+/g, ' ').trim().split(' ').filter(function (w) { return w && !/^(BRUNEI|BND|ONLY|SAHAJA|AMOUNT|TOTAL)$/.test(w); });
     if (!L.length) return null;
     var d = -1, c = -1; L.forEach(function (w, i) { if (/^DOLLARS?$/.test(w) && d < 0) d = i; if (/^CENTS?$/.test(w) && c < 0) c = i; });
-    var has = function (A) { return A.some(function (w) { return W[w] != null; }); }, dw, cw = [];
+    var has = function (A) { return A.some(function (w) { return W[w] != null; }); }, dw, cw = [], sp;
     if (d < 0 && c < 0) dw = L;
-    else if (d < 0) { dw = L.slice(0, c); cw = L.slice(c + 1); if (!has(cw)) return null; }
+    else if (d < 0) { dw = L.slice(0, c); cw = L.slice(c + 1); if (!has(cw)) { sp = splitCents(dw); if (!sp) return null; dw = sp[0]; cw = sp[1]; } }
     else if (has(L.slice(0, d))) { dw = L.slice(0, d); if (c > 0) cw = has(L.slice(d + 1, c)) ? L.slice(d + 1, c) : L.slice(c + 1); }
-    else { dw = L.slice(d + 1, c < 0 ? L.length : c); if (c > 0) cw = L.slice(c + 1); }
-    var dn = wordsInt(dw), cn = cw.length ? wordsInt(cw) : 0; if (dn == null || cn == null || cn > 99) return null;
+    else { dw = L.slice(d + 1, c < 0 ? L.length : c); if (c > 0) { cw = L.slice(c + 1); if (!has(cw)) { sp = splitCents(dw); if (!sp) return null; dw = sp[0]; cw = sp[1]; } } }
+    var dn = wordsInt(dw), cn = cw.length ? centsInt(cw) : 0; if (dn == null || cn == null || cn > 99) return null;
     return r2(dn + (c0 != null ? c0 : cn) / 100);
   }
   /* the months named in "1 November 2026 to 30 November 2026" or "01/11/2026 - 30/11/2026" */
@@ -191,7 +196,7 @@
     return f;
   }
 
-  var api = { items: items, words: words, periodDates: periodDates, readBook: readBook, sheetsOf: sheetsOf, check: check, money: money };
+  var api = { items: items, words: words, num: num, periodDates: periodDates, readBook: readBook, sheetsOf: sheetsOf, check: check, money: money };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FmCheck = api;
 })(this);

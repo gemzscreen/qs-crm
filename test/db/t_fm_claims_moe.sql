@@ -131,6 +131,12 @@ select pg_temp.ok((:'r'::jsonb #>> '{lads,0,item_bldg_no}') = '2.4.6' and (:'r':
 select pg_temp.as_user(4);
 select pg_temp.err(format('select public.crm_fmladset(%L)', jsonb_build_object('id', :'k1', 'lads', '[]'::jsonb)), 'only QS and admin|cannot', 'pm cannot tie WRs');
 select public.crm_fmatt(jsonb_build_object('id', :'k2')) as r \gset
+select pg_temp.ok((select (x ->> 'prev_amt')::numeric from jsonb_array_elements(:'r'::jsonb -> 'items') x where x ->> 'label' = 'C7 2.4.5 A') = 0
+  and :'r'::jsonb #>> '{drafts,0,claim_no}' = '1' and jsonb_array_length(:'r'::jsonb -> 'drafts') = 1, 'AttachmentA: Claim 1 is still a draft, so it is not in the previous amounts, and it is named');
+select pg_temp.as_user(2);
+select public.crm_fmclaimstatus(jsonb_build_object('id', :'k1', 'to', 'Submitted', 'note', 'test', 'check_note', 'test')) as r \gset
+select pg_temp.as_user(4);
+select public.crm_fmatt(jsonb_build_object('id', :'k2')) as r \gset
 select pg_temp.ok((select (x ->> 'cur_amt')::numeric from jsonb_array_elements(:'r'::jsonb -> 'items') x where x ->> 'label' = 'C7 2.4.5 A') = 25
   and (select (x ->> 'prev_amt')::numeric from jsonb_array_elements(:'r'::jsonb -> 'items') x where x ->> 'label' = 'C7 2.4.5 A') = 38.71
   and (select (x ->> 'prev_qty')::numeric from jsonb_array_elements(:'r'::jsonb -> 'items') x where x ->> 'label' = 'C7 2.4.5 A') = 0.7742,

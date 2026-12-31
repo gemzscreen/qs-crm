@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.54.0
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.54.1
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -5871,12 +5871,13 @@ $$;
    Instalment: the set instalment (or amount / contract months) x number this month, the last instalment takes the balance;
    amt typed = the amount claimed (work rate = monthly rate for monthly items) */
 -- v5.31.1: the rule stands once in crm_fmlinev, which Postgres can fold into the query that uses it: four years of claims are totalled 20 times faster
-/* an instalment line: the set instalment (or amount / contract months) x number, the last one takes the balance of what was claimed before (other claims, earlier months, and before the CRM) */
+/* an instalment line: the set instalment (or amount / contract months) x number, the last one takes the balance of what was claimed before (earlier months on this and other claims, and before the CRM).
+   v5.54.1: the earlier months of the same claim count too; 0 instalments this month claims nothing, also when a balance is left */
 create or replace function public.crm_fminstal(i public.fm_items, l public.fm_claim_lines, p_mo int) returns numeric language sql stable security definer set search_path = public as $$
   with iv as (select coalesce(i.inst, round(i.amount / nullif(p_mo, 0), 2), 0) inst),
-  pv as (select iv.inst, (select coalesce(sum(coalesce(pl.amt, iv.inst * coalesce(pl.qty, 1))), 0) from fm_claim_lines pl where pl.item_id = i.id and pl.inc and not pl.vacant and pl.claim_id <> l.claim_id and pl.period < l.period) + i.inst_prev_amt pamt,
-    (select coalesce(sum(coalesce(pl.qty, 1)), 0) from fm_claim_lines pl where pl.item_id = i.id and pl.inc and not pl.vacant and pl.claim_id <> l.claim_id and pl.period < l.period) + i.inst_prev_n pn from iv)
-  select case when pv.pn + coalesce(l.qty, 1) >= p_mo then greatest(i.amount - pv.pamt, 0) else round(pv.inst * coalesce(l.qty, 1), 2) end from pv
+  pv as (select iv.inst, (select coalesce(sum(coalesce(pl.amt, iv.inst * coalesce(pl.qty, 1))), 0) from fm_claim_lines pl where pl.item_id = i.id and pl.inc and not pl.vacant and pl.period < l.period) + i.inst_prev_amt pamt,
+    (select coalesce(sum(coalesce(pl.qty, 1)), 0) from fm_claim_lines pl where pl.item_id = i.id and pl.inc and not pl.vacant and pl.period < l.period) + i.inst_prev_n pn from iv)
+  select case when coalesce(l.qty, 1) <= 0 then 0 when pv.pn + coalesce(l.qty, 1) >= p_mo then greatest(i.amount - pv.pamt, 0) else round(pv.inst * coalesce(l.qty, 1), 2) end from pv
 $$;
 create or replace function public.crm_fmlinev(i public.fm_items, l public.fm_claim_lines, p_mo int, p_rd boolean) returns table (work_rate numeric, claim numeric) language sql stable as $$
   select case when not l.inc then 0
@@ -5902,15 +5903,15 @@ language sql stable security definer set search_path = public as $$
   select v.work_rate, v.claim, v.work_rate - v.claim from m cross join lateral crm_fmlinev(i, l, m.mo, m.rd) v
 $$;
 /* LAD of one work request. MOE Claims 11/12 ("CCM - LAD Calculation"): last day to execute = submitted + days in the submission month - 1 (lad_from 'month');
-   or by priority: submitted + days given - 1 (lad_from 'priority'). Days late = completed - last day; LAD per day = round(CCM rate x LAD % / days in the
+   or by priority: submitted + days given - 1 (lad_from 'priority'), never before the day it was submitted. Days late = completed - last day; LAD per day = round(CCM rate x LAD % / days in the
    submission month, 2); charged when the WR is completed (open WRs: days late so far, no LAD yet) */
 create or replace function public.crm_fmlad(d public.fm_lads, p_period date, p_pct numeric, p_rate numeric, p_from text, out last_day date, out days_late int, out per_day numeric, out amount numeric)
 language sql immutable as $$
   with z as (select extract(day from (date_trunc('month', d.submitted_on) + interval '1 month' - interval '1 day'))::int dim)
   select x.ld, x.late, x.pd, case when d.waived or d.completed_on is null then 0 else x.late * x.pd end
-  from (select case when p_from = 'priority' and d.days_given is not null then d.submitted_on + d.days_given - 1 else d.submitted_on + z.dim - 1 end ld,
+  from (select case when p_from = 'priority' and d.days_given is not null then d.submitted_on + greatest(d.days_given - 1, 0) else d.submitted_on + z.dim - 1 end ld,
                greatest(coalesce(d.completed_on, (p_period + interval '1 month' - interval '1 day')::date)
-                 - case when p_from = 'priority' and d.days_given is not null then d.submitted_on + d.days_given - 1 else d.submitted_on + z.dim - 1 end, 0) late,
+                 - case when p_from = 'priority' and d.days_given is not null then d.submitted_on + greatest(d.days_given - 1, 0) else d.submitted_on + z.dim - 1 end, 0) late,
                round(coalesce(p_rate, 0) * p_pct / 100 / z.dim, 2) pd from z) x
 $$;
 /* totals of a claim: per bill and overall (history rows: their stored totals) */
@@ -6137,7 +6138,7 @@ end $$;
 /* new claim (month) or past claim (totals); edit lines and header of a draft */
 create or replace function public.crm_fmclaimsave(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public set timezone to 'Asia/Brunei' as $$
 declare id_ bigint := nullif(p ->> 'id', '')::bigint; v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles; c fm_claims; x jsonb; k text; h jsonb := p -> 'history';
-  bl text[]; pm date; n int;
+  bl text[]; pm date; n int; rq numeric; ac numeric; it fm_items; bk boolean := coalesce((p ->> 'book')::boolean, false);   -- book: lines of a claim workbook, loaded as they are; the claim check lists what is above the BQ
 begin
   if id_ is not null then select * into c from fm_claims where id = id_; if not found then raise exception 'FM claim not found'; end if; v_no := c.arza_no; end if;
   me := crm_fmneed(v_no, 'write');
@@ -6220,11 +6221,20 @@ begin
       end loop;
       if coalesce(x ->> 'amt', '') <> '' and replace(x ->> 'amt', ',', '') !~ '^\d{1,12}(\.\d{1,2})?$' then raise exception 'Item %: amount must be in B$', coalesce(x ->> 'label', x ->> 'item_id'); end if;
       if coalesce(x ->> 'period', '') <> '' and (x ->> 'period') !~ '^\d{4}-\d{2}$' then raise exception 'Item %: month must be YYYY-MM', coalesce(x ->> 'label', x ->> 'item_id'); end if;
-      if coalesce(x ->> 'req', '') <> '' and coalesce(x ->> 'act', '') <> '' and (x ->> 'act')::numeric > (x ->> 'req')::numeric then
-        raise exception 'Item %: actual is more than required', coalesce(x ->> 'label', x ->> 'item_id'); end if;
       pm := coalesce(nullif(x ->> 'period', '') || '-01', to_char(c.period, 'YYYY-MM-DD'))::date;
-      if coalesce(x ->> 'amt', '') <> '' and exists (select 1 from fm_items i where i.id = (x ->> 'item_id')::bigint and i.basis = 'Monthly' and replace(x ->> 'amt', ',', '')::numeric > i.rate) then
+      -- v5.54.1: done against required, whichever of the two is already saved on the line; nothing above a lump sum
+      if x ? 'req' or x ? 'act' then
+        select l.req, l.act into rq, ac from fm_claim_lines l where l.claim_id = c.id and l.item_id = (x ->> 'item_id')::bigint and l.period = pm;
+        if x ? 'req' then rq := nullif(x ->> 'req', '')::numeric; end if; if x ? 'act' then ac := nullif(x ->> 'act', '')::numeric; end if;
+        if ac > rq then raise exception 'Item %: actual is more than required', coalesce(x ->> 'label', x ->> 'item_id'); end if;
+      end if;
+      select * into it from fm_items i where i.id = (x ->> 'item_id')::bigint;
+      if coalesce(x ->> 'amt', '') <> '' and it.basis = 'Monthly' and replace(x ->> 'amt', ',', '')::numeric > it.rate then
         raise exception 'Item %: the amount claimed is more than the monthly rate', coalesce(x ->> 'label', x ->> 'item_id'); end if;
+      if not bk and coalesce(x ->> 'amt', '') <> '' and it.basis in ('Lump sum', 'Instalment') and it.amount > 0 and replace(x ->> 'amt', ',', '')::numeric > it.amount then
+        raise exception 'Item %: the amount claimed is more than the BQ amount (B$%)', coalesce(x ->> 'label', x ->> 'item_id'), crm_m(it.amount); end if;
+      if not bk and it.basis = 'Lump sum' and nullif(x ->> 'qty', '')::numeric > 1 then
+        raise exception 'Item %: % %% is more than the whole lump sum (100 %%)', coalesce(x ->> 'label', x ->> 'item_id'), trim_scale(round((x ->> 'qty')::numeric * 100, 2)); end if;
       update fm_claim_lines set inc = coalesce((x ->> 'inc')::boolean, inc), vacant = coalesce((x ->> 'vacant')::boolean, vacant),
         req = case when x ? 'req' then nullif(x ->> 'req', '')::numeric else req end, act = case when x ? 'act' then nullif(x ->> 'act', '')::numeric else act end,
         qty = case when x ? 'qty' then nullif(x ->> 'qty', '')::numeric else qty end, note = case when x ? 'note' then nullif(btrim(x ->> 'note'), '') else note end,
@@ -6247,7 +6257,7 @@ begin
 end $$;
 /* import / replace the work-request list (LADs) of a draft claim */
 create or replace function public.crm_fmladimport(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
-declare c fm_claims; me profiles; x jsonb; n int := 0; it fm_items; k text;
+declare c fm_claims; me profiles; x jsonb; n int := 0; it fm_items; k text; old jsonb := '{}'; o jsonb; nk int := 0;
 begin
   select * into c from fm_claims where id = nullif(p ->> 'id', '')::bigint;
   if not found then raise exception 'FM claim not found'; end if;
@@ -6270,18 +6280,25 @@ begin
       raise exception 'Row % (%): BQ item % not found', n, x ->> 'wr_no', x ->> 'item'; end if;
     if coalesce(x ->> 'ccm_rate', '') = '' and coalesce(x ->> 'item', '') = '' then raise exception 'Row % (%): give the CCM rate or the BQ item', n, x ->> 'wr_no'; end if;
   end loop;
-  if coalesce((p ->> 'replace')::boolean, true) then delete from fm_lads where claim_id = c.id; end if;
+  -- v5.54.1: a work request that is on the list already keeps its building (BQ item), its note and its waiver, unless the new list gives its own
+  if coalesce((p ->> 'replace')::boolean, true) then
+    select coalesce(jsonb_object_agg(z.k, z.v), '{}') into old from (select distinct on (upper(btrim(d.wr_no))) upper(btrim(d.wr_no)) k, jsonb_build_object('item_id', d.item_id, 'note', d.note, 'waived', d.waived) v
+      from fm_lads d where d.claim_id = c.id order by upper(btrim(d.wr_no)), (d.item_id is null), d.id) z;
+    delete from fm_lads where claim_id = c.id;
+  end if;
   for x in select * from jsonb_array_elements(p -> 'rows') loop
     select * into it from fm_items i where i.arza_no = c.arza_no and coalesce(x ->> 'item', '') <> '' and lower(crm_fmitem_label(i)) = lower(btrim(x ->> 'item')) order by i.seq limit 1;
+    o := coalesce(old -> upper(btrim(x ->> 'wr_no')), '{}');
+    if (it.id is null and o ->> 'item_id' is not null) or (btrim(coalesce(x ->> 'note', '')) = '' and o ->> 'note' is not null) or (x ->> 'waived' is null and (o ->> 'waived')::boolean) then nk := nk + 1; end if;
     insert into fm_lads (claim_id, wr_no, location, block, room, trade, description, priority, submitted_on, days_given, completed_on, ccm_rate, item_id, waived, note)
       values (c.id, btrim(x ->> 'wr_no'), nullif(btrim(coalesce(x ->> 'location', '')), ''), nullif(btrim(coalesce(x ->> 'block', '')), ''), nullif(btrim(coalesce(x ->> 'room', '')), ''),
         nullif(btrim(coalesce(x ->> 'trade', '')), ''), nullif(btrim(coalesce(x ->> 'description', '')), ''), nullif(btrim(coalesce(x ->> 'priority', '')), ''),
         (x ->> 'submitted_on')::date, coalesce(nullif(x ->> 'days_given', '')::int, case when btrim(coalesce(x ->> 'priority', '')) ~ '^[Pp]?[123]$' then (array[2, 14, 30])[right(btrim(x ->> 'priority'), 1)::int] end), nullif(x ->> 'completed_on', '')::date, nullif(replace(coalesce(x ->> 'ccm_rate', ''), ',', ''), '')::numeric,
-        it.id, coalesce((x ->> 'waived')::boolean, false), nullif(btrim(coalesce(x ->> 'note', '')), ''));
+        coalesce(it.id, (o ->> 'item_id')::bigint), coalesce((x ->> 'waived')::boolean, (o ->> 'waived')::boolean, false), coalesce(nullif(btrim(coalesce(x ->> 'note', '')), ''), o ->> 'note'));
     it := null;
   end loop;
   perform crm_log('project', c.arza_no, 'FM Claim No. ' || c.claim_no || ': ' || n || ' work requests imported for LADs, B$' || crm_m((crm_fmclaim_tot(c.id) ->> 'lad')::numeric));
-  return crm_out(crm_fmclaim(jsonb_build_object('id', c.id)));
+  return crm_out(crm_fmclaim(jsonb_build_object('id', c.id)) || jsonb_build_object('kept', nk));
 end $$;
 /* v4.6.5: tie work requests to their BQ item (building / floor + trade letter) so the Summary Bill shows the LADs per building as MOE does */
 create or replace function public.crm_fmladset(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
@@ -6305,7 +6322,9 @@ end $$;
 create or replace function public.crm_fmhistq(i public.fm_items, p_amt numeric) returns numeric language sql immutable as $$
   select case when i.basis in ('Lump sum', 'Instalment') then case when i.amount > 0 then round(p_amt / i.amount, 4) else 0 end when i.rate > 0 then round(p_amt / i.rate, 4) else 0 end
 $$;
-/* v4.6.5: AttachmentA of a claim - per BQ item: tender, work done previous (claims with a lower no.), this claim, to date, % (claims kept in the app only) */
+/* v4.6.5: AttachmentA of a claim - per BQ item: tender, work done previous (claims with a lower no.), this claim, to date, % (claims kept in the app only)
+   v5.54.1: previous = the earlier claims that were sent to the client, returned ones included. A claim that is a draft now is left out, also when it was sent once and put back to draft: 'drafts' names them.
+   Instalments claimed before the CRM (Set-up) are in it, unless the past claims of the item are loaded item by item; pre_amt says how much. An amount typed with no quantity shows the quantity it stands for */
 create or replace function public.crm_fmatt(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
 declare c fm_claims;
 begin
@@ -6313,19 +6332,22 @@ begin
   if not found then raise exception 'FM claim not found'; end if;
   perform crm_fmneed(c.arza_no, 'read');
   return jsonb_build_object('claim_no', c.claim_no,
-    'history', coalesce((select jsonb_agg(jsonb_build_object('claim_no', h.claim_no, 'gross', h.h_gross) order by h.claim_no) from fm_claims h where h.arza_no = c.arza_no and h.history and h.claim_no < c.claim_no and not exists (select 1 from fm_hist_lines z where z.claim_id = h.id)), '[]'),
+    'history', coalesce((select jsonb_agg(jsonb_build_object('claim_no', h.claim_no, 'gross', h.h_gross) order by h.claim_no) from fm_claims h where h.arza_no = c.arza_no and h.history and h.status <> 'Draft' and h.claim_no < c.claim_no and not exists (select 1 from fm_hist_lines z where z.claim_id = h.id)), '[]'),
+    'drafts', coalesce((select jsonb_agg(jsonb_build_object('claim_no', h.claim_no, 'gross', (crm_fmclaim_tot(h.id) ->> 'gross')::numeric, 'first_sub_on', crm_fd(h.first_sub_on)) order by h.claim_no)
+      from fm_claims h where h.arza_no = c.arza_no and h.status = 'Draft' and h.claim_no < c.claim_no), '[]'),
     'items', coalesce((select jsonb_agg(jsonb_build_object('item_id', i.id, 'bill', i.bill, 'page', i.page, 'bldg_no', i.bldg_no, 'bldg', i.bldg, 'letter', i.letter, 'label', crm_fmitem_label(i),
         'description', i.description, 'unit', i.unit, 'basis', i.basis, 'rate', i.rate, 'qty', i.qty, 'amount', i.amount,
-        'prev_qty', coalesce(z.pq, 0), 'prev_amt', coalesce(z.pa, 0), 'cur_qty', coalesce(z.cq, 0), 'cur_amt', coalesce(z.ca, 0)) order by i.seq)
+        'prev_qty', coalesce(z.pq, 0) + coalesce(b.n, 0), 'prev_amt', coalesce(z.pa, 0) + coalesce(b.amt, 0), 'pre_amt', coalesce(b.amt, 0), 'cur_qty', coalesce(z.cq, 0), 'cur_amt', coalesce(z.ca, 0)) order by i.seq)
       from fm_items i left join lateral (
         select sum(case when k.claim_no < c.claim_no then q end) pq, sum(case when k.claim_no < c.claim_no then a end) pa,
                sum(case when k.id = c.id then q end) cq, sum(case when k.id = c.id then a end) ca
         from (select l.claim_id, v.claim a,
-                case i.basis when 'Monthly' then case when i.rate > 0 then round(v.claim / i.rate, 4) else 0 end
-                  when 'Instalment' then case when l.vacant then 0 else coalesce(l.qty, 1) end else coalesce(l.qty, 0) end q
+                case when l.vacant then 0 when i.basis = 'Monthly' then case when i.rate > 0 then round(v.claim / i.rate, 4) else 0 end
+                  when i.basis = 'Instalment' then coalesce(l.qty, 1) when l.amt is not null and coalesce(l.qty, 0) = 0 then crm_fmhistq(i, l.amt) else coalesce(l.qty, 0) end q
               from fm_claim_lines l cross join lateral crm_fmline(i, l) v where l.item_id = i.id and l.inc
               union all select h.claim_id, h.amt, crm_fmhistq(i, h.amt) from fm_hist_lines h where h.item_id = i.id) y   -- v5.22.0
-        join fm_claims k on k.id = y.claim_id and (k.claim_no < c.claim_no or k.id = c.id)) z on true
+        join fm_claims k on k.id = y.claim_id and ((k.claim_no < c.claim_no and k.status <> 'Draft') or k.id = c.id)) z on true
+        left join lateral (select i.inst_prev_n n, i.inst_prev_amt amt where i.basis = 'Instalment' and not exists (select 1 from fm_hist_lines h where h.item_id = i.id)) b on true
       where i.arza_no = c.arza_no), '[]'));
 end $$;
 /* certified FM claim -> term-contract claim (TAFIS, payments, retention, aging as v4.2) */
@@ -6346,13 +6368,19 @@ begin
   insert into claim_lines (claim_id, kind, period, description, amount) values (k, 'Other', c.period, 'FM Claim No. ' || c.claim_no || ' certified', coalesce(c.certified, 0));
   perform crm_claim_calc(k);
 end $$;
+/* v5.54.1: what a claim loses when it is returned, put back to draft or deleted: its certificate, its contract claim and the TAFIS date. Written in its history, or in the activity log */
+create or replace function public.crm_fmpaynote(c public.fm_claims) returns text language sql stable security definer set search_path = public as $$
+  select nullif(concat_ws('; ', case when c.certified is not null then 'certified B$' || crm_m(c.certified) || coalesce(' on ' || to_char(c.certified_on, 'DD Mon YYYY'), '') || coalesce(', cert. ' || c.cert_ref, '') end,
+    (select 'payment record ' || k.claim_no || ', net B$' || crm_m(k.net) || case when k.retention_set then ', retention B$' || crm_m(k.retention) || ' set by hand' else '' end
+       || coalesce(', uploaded to TAFIS on ' || to_char(k.tafis_on, 'DD Mon YYYY'), ', not yet in TAFIS') from claims k where k.id = c.claim_id)), '')
+$$;
 /* steps (v5.5.0): Draft -> Submitted (the GROSS claim) -> OIC verified -> LADs agreed -> Certified; Returned (by the client, with the reason) from any step
    after submission while nothing is paid -> edit -> Submitted again (resubmission); back to Draft while nothing is paid.
    Submitting with required documents not ticked as received needs a reason (kept on the claim and in its history).
    Every step: date of the step = start of the stage (days in stage), and a row in fm_claim_events. Past claims (totals only) move through the same steps. */
 create or replace function public.crm_fmclaimstatus(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public set timezone to 'Asia/Brunei' as $$
 declare c fm_claims; me profiles; tgt text := coalesce(p ->> 'to', ''); d date; tot jsonb; v numeric; k text; nt text := nullif(btrim(coalesce(p ->> 'note', '')), ''); miss int; ev_amt numeric;
-  chk jsonb; ck text := nullif(btrim(coalesce(p ->> 'check_note', '')), ''); bad int := 0;
+  chk jsonb; ck text := nullif(btrim(coalesce(p ->> 'check_note', '')), ''); bad int := 0; lost text;
 begin
   select * into c from fm_claims where id = nullif(p ->> 'id', '')::bigint;
   if not found then raise exception 'FM claim not found'; end if;
@@ -6409,24 +6437,26 @@ begin
     if c.status not in ('Submitted', 'OIC verified', 'LADs agreed', 'Certified') then raise exception 'Only a claim with the client can be returned'; end if;
     if nt is null then raise exception 'Give the reason the client returned it (type "No reason given" if JPPE gave none)'; end if;
     if c.claim_id is not null and exists (select 1 from payments where claim_id = c.claim_id) then raise exception 'Claim No. % has payments - it cannot be returned', c.claim_no; end if;
+    lost := crm_fmpaynote(c);
     if c.claim_id is not null then delete from claims where id = c.claim_id; end if;
     update fm_claims set status = 'Returned', rev = rev + 1, returned_n = returned_n + 1, returned_on = d, return_reason = left(nt, 1000), stage_on = d,
-      oic_on = null, lad_agreed_on = null, lad_agreed = null, certified_on = null, certified = null, claim_id = null, updated_at = now(), updated_by = me.id where id = c.id;
+      oic_on = null, lad_agreed_on = null, lad_agreed = null, certified_on = null, certified = null, cert_ref = null, claim_id = null, updated_at = now(), updated_by = me.id where id = c.id;
   elsif tgt = 'Draft' then
     if c.status = 'Draft' then raise exception 'The claim is already a draft'; end if;
     if c.history then raise exception 'A past claim stays as recorded (admin can delete it)'; end if;
     if c.claim_id is not null and exists (select 1 from payments where claim_id = c.claim_id) then raise exception 'Claim No. % has payments - it cannot go back', c.claim_no; end if;
+    lost := crm_fmpaynote(c);
     if c.claim_id is not null then delete from claims where id = c.claim_id; end if;
-    update fm_claims set status = 'Draft', rev = rev + 1, submitted_on = null, oic_on = null, lad_agreed_on = null, lad_agreed = null, certified_on = null, certified = null, claim_id = null,
+    update fm_claims set status = 'Draft', rev = rev + 1, submitted_on = null, oic_on = null, lad_agreed_on = null, lad_agreed = null, certified_on = null, certified = null, cert_ref = null, claim_id = null,
       stage_on = crm_today(), updated_at = now(), updated_by = me.id where id = c.id;
     d := crm_today();
   else
     raise exception 'Unknown step %', tgt;
   end if;
   insert into fm_claim_events (claim_id, on_date, step, rev, amount, note, by_id, by_name)
-    values (c.id, d, tgt, (select rev from fm_claims where id = c.id), ev_amt, left(nt, 1000), me.id, crm_actor());
+    values (c.id, d, tgt, (select rev from fm_claims where id = c.id), ev_amt, case when lost is null then left(nt, 1000) else concat_ws(' | ', left(nt, 700), 'Taken off the claim: ' || lost) end, me.id, crm_actor());
   perform crm_log('project', c.arza_no, 'FM Claim No. ' || c.claim_no || ': ' || c.status || ' -> ' || case when tgt in ('Draft', 'Returned') then tgt || ' (rev ' || (c.rev + 1) || ')' else tgt end
-    || case tgt when 'Submitted' then ', gross B$' || crm_m((tot ->> 'gross')::numeric) when 'Certified' then ', certified B$' || crm_m(v) when 'Returned' then ': ' || left(nt, 200) else '' end);
+    || case tgt when 'Submitted' then ', gross B$' || crm_m((tot ->> 'gross')::numeric) when 'Certified' then ', certified B$' || crm_m(v) when 'Returned' then ': ' || left(nt, 200) else '' end || coalesce('. Taken off: ' || lost, ''));
   return crm_out(crm_fmclaimj((select z from fm_claims z where z.id = c.id)));
 end $$;
 /* v5.5.0: put a claim on hold (a flag beside its status: why, since when) or clear it */
@@ -6740,8 +6770,12 @@ begin
       end loop;
     end if;
     -- what the prints will miss
-    select count(*), sum(h_gross) into n, am from fm_claims h where arza_no = c.arza_no and history and claim_no < c.claim_no and not exists (select 1 from fm_hist_lines z where z.claim_id = h.id);
+    select count(*), sum(h_gross) into n, am from fm_claims h where arza_no = c.arza_no and history and status <> 'Draft' and claim_no < c.claim_no and not exists (select 1 from fm_hist_lines z where z.claim_id = h.id);
     if n > 0 then f := f || crm_fmf('previous', 'warn', 'AttachmentA', n || ' earlier claim(s) are kept as totals only (B$' || crm_m(am) || '), so the Previous column of AttachmentA leaves them out.', 'Load their item amounts in FM › Claims › 5-year view, or compare the Previous column with the last claim sent.'); end if;
+    -- v5.54.1: AttachmentA counts only the claims that were sent
+    select count(*), string_agg('No. ' || h.claim_no || case when h.first_sub_on is not null then ' (sent ' || to_char(h.first_sub_on, 'DD Mon YYYY') || ', then put back to draft)' else '' end, ', ' order by h.claim_no) into n, s
+      from fm_claims h where h.arza_no = c.arza_no and h.status = 'Draft' and h.claim_no < c.claim_no;
+    if n > 0 then f := f || crm_fmf('prevdraft', 'warn', 'AttachmentA', 'Claim ' || left(s, 200) || case when n = 1 then ' is a draft' else ' are drafts' end || ', so the Previous column of AttachmentA leaves ' || case when n = 1 then 'it' else 'them' end || ' out.', 'Submit the earlier claim first, then make AttachmentA of this one.'); end if;
   end if;
   if coalesce(btrim(t.bank), '') = '' or coalesce(btrim(t.invoice_to), '') = '' or coalesce(btrim(t.signatory), '') = '' or coalesce(btrim(pr.contract_no), '') = '' then
     f := f || crm_fmf('setup', 'warn', 'Cover letter', 'The cover letter has no ' || concat_ws(', ', case when coalesce(btrim(t.bank), '') = '' then 'bank details' end, case when coalesce(btrim(t.invoice_to), '') = '' then 'addressee' end,
@@ -7016,7 +7050,7 @@ begin
     select c.id, i.id, z.pm, false from (select distinct i2.bill, ((x ->> 'period') || '-01')::date pm from jsonb_array_elements(p -> 'lines') x join fm_items i2 on i2.id = (x ->> 'item_id')::bigint) z
       join fm_items i on i.arza_no = v_no and i.bill = z.bill;
   -- through the same checks as typing the lines
-  perform crm_fmclaimsave(jsonb_build_object('id', c.id, 'lines', (select jsonb_agg(jsonb_build_object('item_id', x -> 'item_id', 'period', x -> 'period', 'label', x -> 'label', 'inc', true, 'vacant', coalesce(x -> 'vacant', 'false'),
+  perform crm_fmclaimsave(jsonb_build_object('id', c.id, 'book', true, 'lines', (select jsonb_agg(jsonb_build_object('item_id', x -> 'item_id', 'period', x -> 'period', 'label', x -> 'label', 'inc', true, 'vacant', coalesce(x -> 'vacant', 'false'),
     'qty', coalesce(x ->> 'qty', ''), 'amt', coalesce(x ->> 'amt', ''), 'req', '', 'act', '', 'note', coalesce(x ->> 'note', ''))) from jsonb_array_elements(p -> 'lines') x)));
   update fm_claims set book_check = null, updated_at = now(), updated_by = me.id where id = c.id;
   j := crm_fmclaimj((select z from fm_claims z where z.id = c.id));
@@ -7027,16 +7061,17 @@ begin
 end $$;
 /* delete a draft (or, admin, a past claim) */
 create or replace function public.crm_fmclaimdelete(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
-declare c fm_claims; me profiles;
+declare c fm_claims; me profiles; lost text;
 begin
   select * into c from fm_claims where id = nullif(p ->> 'id', '')::bigint;
   if not found then raise exception 'FM claim not found'; end if;
   me := crm_fmneed(c.arza_no, 'write');
   if not (c.status = 'Draft' or (c.history and me.role = 'admin')) then raise exception 'Only a draft claim can be deleted'; end if;
   if c.claim_id is not null and exists (select 1 from payments where claim_id = c.claim_id) then raise exception 'Claim No. % has payments - it cannot be deleted', c.claim_no; end if;
+  lost := crm_fmpaynote(c);
   if c.claim_id is not null then delete from claims where id = c.claim_id; end if;
   delete from fm_claims where id = c.id;
-  perform crm_log('project', c.arza_no, 'FM Claim No. ' || c.claim_no || ' deleted');
+  perform crm_log('project', c.arza_no, 'FM Claim No. ' || c.claim_no || ' deleted' || coalesce('. Taken off: ' || lost, ''));
   return crm_out(jsonb_build_object('deleted', c.claim_no));
 end $$;
 
