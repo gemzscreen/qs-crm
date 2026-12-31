@@ -2,6 +2,18 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.54.1 — 2026-12-31
+
+- Fixes for ten errors that an outside review found in the FM claims. No recorded claim, payment or OCCM changes.
+- Lines of a claim: an entry that is not a number (3o, B$ 450) is refused with a message and the saved value stays. Before, it became blank, and a blank Done claims 100%. A % sign in “% this month” is accepted.
+- AttachmentA, the claim workbook and the workbook check: Previous counts the earlier claims sent to the client, returned ones included, and leaves out drafts. The Check tab and a message name a draft that is left out. Instalments claimed before the CRM are in it, and an amount typed without a quantity shows its quantity.
+- Returning a certified claim, or putting it back to draft, shows its TAFIS date first and keeps the certificate, the amount and the TAFIS date in the claim’s History. When a past claim is deleted, they go to the activity log.
+- Unsaved lines, notes, document ticks and buildings stay when something else on the claim is saved. Close, × and Esc ask first, and a claim is not submitted while changes are unsaved.
+- Importing a work request list again keeps the building, the note and the waiver of each work request with the same number, and names the ones that would be removed.
+- Claim workbook check: the words “BRUNEI DOLLARS … AND … CENTS ONLY” are read correctly. Words that are not clear are reported, not guessed.
+- Instalments: two months on one claim end at the exact balance, and 0 instalments claims nothing. A lump sum above 100%, an amount above the BQ amount, and done above required are refused. LADs by priority with 0 days given no longer charge a request finished the same day.
+- Messages now show in front of an open window. On the phone they were hidden behind it.
+
 ## v5.54.0 — 2026-12-31
 
 - FM › OCCM › Follow-up letter: a letter on the ARZA letterhead with the OCCMs that wait for the client’s approval and the completed ones that wait for a CPC, with the days each one waits.

@@ -14,6 +14,14 @@ eq(F.words('ONE MILLION TWO HUNDRED THOUSAND DOLLARS'), 1200000, 'words: million
 eq(F.words('FORTY CENTS ONLY'), null, 'words: cents only is not understood as dollars');
 eq(F.words('SIX THOUSND DOLLARS'), null, 'words: spelling mistake is reported, not guessed');
 eq(F.words(''), null, 'words: blank');
+// v5.54.1: DOLLARS in front, CENTS behind the cents (they were added to the dollars)
+eq(F.words('BRUNEI DOLLARS TEN THOUSAND AND FIFTY CENTS ONLY'), 10000.5, 'words: dollars first, fifty cents');
+eq(F.words('BRUNEI DOLLARS ONE THOUSAND FOUR HUNDRED SIX AND FIFTY TWO CENTS ONLY'), 1406.52, 'words: dollars first, fifty two cents');
+eq(F.words('BRUNEI DOLLARS THREE HUNDRED AND NINE AND FORTY-ONE CENTS ONLY'), 309.41, 'words: the last AND is in front of the cents');
+eq(F.words('TEN THOUSAND AND FIFTY CENTS ONLY'), 10000.5, 'words: the cell beside "Brunei Dollars:", cents last');
+eq(F.words('BRUNEI DOLLARS THREE HUNDRED NINE FORTY ONE CENTS'), null, 'words: no AND in front of the cents: reported, not guessed');
+eq(F.words('BRUNEI DOLLARS THREE HUNDRED AND NINE FORTY ONE CENTS'), null, 'words: cents that are no number up to 99: reported, not guessed');
+eq(F.words('BRUNEI DOLLARS TEN AND ZERO CENTS ONLY'), 10, 'words: zero cents');
 eq(F.periodDates('1 November 2026 to 30 November 2026'), ['2026-11-01', '2026-11-30'], 'period in words');
 eq(F.periodDates('01/11/2026 - 30/11/2026'), ['2026-11-01', '2026-11-30'], 'period in figures, day first');
 
