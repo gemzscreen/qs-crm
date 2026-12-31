@@ -76,6 +76,43 @@ const args = net => ({ claim, att: attD, names, project: { title: 'Sample contra
   P = B.plan(bk, BQ, { dates: F.periodDates(bk.cover.period) }); eq([P.gross, P.bills.filter(x => x.on).map(x => [x.bill, x.work_rate, x.gross, x.vacant, x.bad])], [3520, [['A1', 2400, 2400, 0, false], ['C1', 1450, 1010, 1, false], ['C7', 110, 110, 0, false]]], 'and the import makes the same lines again');
   const f = (s, a) => (w.Sheets[s][a] || {}).f; eq([/^'?Summary of Claim'?!E9$/.test(f('Cover Letter', 'G19')), /^'?Summary Bill A1'?!E\d+$/.test(f('Summary of Claim', 'E9')), f('Summary Bill C1', 'D10')], [true, true, 'C10-E10'], 'cover, summary and bills are linked with formulas');
   const cell = Object.keys(w.Sheets.AttachmentA).filter(k => /^R\d/.test(k) && w.Sheets.AttachmentA[k].v === '19 of 20 days').length; eq(cell, 1, 'the note of the line is in Remarks');
+
+  // ---------- v5.54.2: what the second outside review found ----------
+  // a small calculator for the formulas the workbook uses (SUM, +, -, links to other sheets), because the stored results are not what Excel shows after a recalculation
+  const calc = w => { const go = (sh, a, seen) => { const c = w.Sheets[sh][a]; if (!c) return 0; if (!c.f) return typeof c.v === 'number' ? c.v : 0; const k = sh + '!' + a; if (seen.indexOf(k) >= 0) throw new Error('circular ' + k); return ev(sh, c.f, seen.concat(k)); };
+    const ev = (sh, f, seen) => { let t = f.replace(/SUM\(([A-Z]+)(\d+):[A-Z]+(\d+)\)/g, (_, q, x, y) => { let s = 0; for (let n = +x; n <= +y; n++) s += go(sh, q + n, seen); return '(' + s + ')'; });
+      t = t.replace(/'([^']+)'!([A-Z]+\d+)/g, (_, s2, a) => '(' + go(s2, a, seen) + ')').replace(/\b([A-Z]{1,2}\d+)\b/g, (_, a) => '(' + go(sh, a, seen) + ')'); if (!/^[\d+\-().e]+$/.test(t)) throw new Error('formula not understood: ' + f); return Math.round(Function('return ' + t)() * 100) / 100; };
+    return (sh, a) => go(sh, a, []); };
+  const last = (w, sh, col, word) => Object.keys(w.Sheets[sh]).filter(k => k.startsWith(col) && w.Sheets[sh][k].v === word).map(k => +k.slice(1)).pop();
+  const lad = (l, amount, o) => { const i = BQ.find(x => x.label === l) || {}; return Object.assign({ item_id: i.id || null, item: l || null, item_bill: i.bill, item_bldg_no: i.bldg_no, item_bldg: i.bldg, wr_no: 'WR-' + amount, submitted_on: '2026-10-02', last_day: '2026-11-01', completed_on: '2026-11-04', days_late: 3, ccm_rate: 50, per_day: 2.5, amount, waived: false }, o || {}); };
+  // C7: block A is claimed (LAD 7.50), block B is not in the claim (LADs 100 and 50); C2 is not in the claim at all (LAD 20); one LAD with no building (4); one waived
+  const lads1 = [lad('C7/3 2.1 A', 7.5), lad('C7/3 2.2 A', 100), lad('C7/3 2.2 B', 50), lad('C2/1 1 A', 20), lad(null, 4), lad('C7/3 2.2 A', 999, { waived: true })];
+  eq(B.ladRows({ lines, lads: lads1 }), { item: { [id('C7/3 2.1 A')]: 7.5 }, rest: { C7: [{ no: '2.2', name: 'LADs of BLOCK B (not in this claim)', tied: true, amt: 150 }, { no: '', name: 'LADs not tied to a building', tied: false, amt: 4 }], C2: [{ no: '1', name: 'LADs of MAIN OFFICE (not in this claim)', tied: true, amt: 20 }] } }, '1: LADs of places not in the claim get their own rows, a waived one none');
+  const tot1 = bills.map(b => b.bill === 'C7' ? Object.assign({}, b, { lad: 161.5, work_done: b.gross - 161.5 }) : b).concat([{ bill: 'C2', work_rate: 0, deduction: 0, gross: 0, lad: 20, work_done: -20 }]), sum1 = k => tot1.reduce((t, b) => t + b[k], 0);
+  const cl1 = Object.assign({}, claim, { status: 'LADs agreed', lads: lads1, tot: { bills: tot1, work_rate: sum1('work_rate'), deduction: sum1('deduction'), gross: sum1('gross'), lad: sum1('lad'), work_done: sum1('work_done') } });
+  for (const net of [true, false]) { const rows = ['A1', 'C1', 'C2', 'C7'].map(b => { const x = tot1.find(z => z.bill === b); return { bill: b, name: names[b], amt: x.gross - (net ? x.lad : 0) }; }), want = rows.reduce((t, r) => t + r.amt, 0);
+    const w1 = X.read(await B.toExcel(E, Object.assign(args(net), { claim: cl1, cover: { rows, total: want, adj: 0, net } })).xlsx.writeBuffer(), { type: 'buffer', bookFiles: true }), c1 = calc(w1), s1 = last(w1, 'Summary Bill C7', 'A', 'TOTAL'), z1 = last(w1, 'Summary of Claim', 'A', 'TOTAL'), g1 = last(w1, 'Cover Letter', 'D', net ? 'APPROVED AMOUNT' : 'TOTAL PAYABLE AMOUNT');
+    eq([c1('Summary Bill C7', 'F' + s1), c1('Summary Bill C7', 'G' + s1), c1('Summary of Claim', 'F' + z1), c1('Summary of Claim', 'G' + z1), c1('Cover Letter', 'G' + g1), w1.Sheets['Cover Letter']['G' + g1].v], [161.5, -51.5, 181.5, 3338.5, net ? 3338.5 : 3520, net ? 3338.5 : 3520], '1: recalculated by its formulas, the ' + (net ? 'net' : 'gross') + ' workbook gives the figures of the claim');
+    const bk1 = F.readBook(F.sheetsOf(w1, X)); eq(F.check(bk1, Object.assign(ctx(), { work_done: 3338.5 })), [], '1: the claim check finds nothing wrong in it'); eq(B.plan(bk1, BQ, { dates: F.periodDates(bk1.cover.period) }).bills.filter(x => x.on && x.rows).map(x => [x.bill, x.work_rate, x.gross]), [['A1', 2400, 2400], ['C1', 1450, 1010], ['C7', 110, 110]], '1: the LAD rows are not read as items'); }
+
+  // 3: a bill of two months, one item listed for one month only
+  const two = (rows, cur, wr, gr) => F.readBook([cover([['C1', gr]], gr, '1 October 2026 to 30 November 2026'), summ([['C1', wr, gr]]), sb('Summary Bill C1', rows.concat([['TOTAL', '', wr, gr]])), att(cur)]), pl = (b, l) => b.lines.filter(x => x.label === l).map(x => [x.period, x.vacant, x.v]);
+  P = B.plan(two([['A', 'Toilets', 1600, 1600], ['B', 'Supplies', 250, 250]], { 'C1/3 1 A': 1600, 'C1/3 1 B': 250 }, 1850, 1850), BQ, { dates: ['2026-10-01', '2026-11-30'] });
+  eq([P.bills[0].work_rate, P.bills[0].gross, pl(P, 'C1/3 1 B'), /1 item is listed for fewer months/.test(P.bills[0].notes.join())], [1850, 1850, [['2026-10', false, 250]], true], '3: no vacant month is made up: work rate 1,850.00, not 2,100.00');
+  P = B.plan(two([['A', 'Toilets', 1600, 1600], ['A', 'Toilets', 400, 0]], { 'C1/3 1 A': 1600 }, 2000, 1600), BQ, { dates: ['2026-10-01', '2026-11-30'] }); eq([P.bills[0].work_rate, pl(P, 'C1/4 2 A')], [2000, [['2026-10', true, 0]]], '3: a place deducted in full for one month is vacant for one month');
+  P = B.plan(two([['A', 'Toilets', 1600, 1600], ['A', 'Toilets', 800, 400]], { 'C1/3 1 A': 1600, 'C1/4 2 A': 400 }, 2400, 2000), BQ, { dates: ['2026-10-01', '2026-11-30'] }); eq([P.bills[0].work_rate, pl(P, 'C1/4 2 A'), P.bills[0].notes.length], [2400, [['2026-10', false, 400], ['2026-11', true, 0]], 0], '3: listed for both months with one deducted in full: as before');
+  const grp = F.readBook([cover([['C7', 330]], 330, '1 October 2026 to 30 November 2026'), summ([['C7', 330, 330]]), sb('Summary Bill C7', [['2.1', 'BLOCK A', 220, 220], ['2.2', 'BLOCK B', 110, 110], ['TOTAL', '', 330, 330]]), att({ 'C7/3 2.1 A': 100, 'C7/3 2.1 B': 120, 'C7/3 2.2 A': 50, 'C7/3 2.2 B': 60 })]);
+  P = B.plan(grp, BQ, { dates: ['2026-10-01', '2026-11-30'] }); eq([P.bills[0].work_rate, pl(P, 'C7/3 2.1 A').length, pl(P, 'C7/3 2.2 B').length], [330, 2, 1], '3: the same for a building shown as one row');
+
+  // 4: parts of an instalment (115.00 a month)
+  const inst = (c, o) => { const q = B.plan(F.readBook([cover([['A1', c]], c), summ([['A1', c, c]]), att({ 'A1/1 B': c })]), o ? BQ.map(i => i.label === 'A1/1 B' ? Object.assign({}, i, o) : i) : BQ, D).lines[0]; return [q.qty, q.amt]; };
+  eq([inst(28.75), inst(115), inst(230), inst(172.5), inst(114.9), inst(38.33)], [[0.25, 28.75], [1, ''], [2, ''], [1.5, 172.5], [1, 114.9], [0.3333, 38.33]], '4: a quarter is 0.25, whole ones stay whole, a balance a few cents off is still one');
+  eq(inst(28.75, { inst: null, amount: 0 }), [1, 28.75], '4: no instalment known: 1, with the amount');
+
+  // 6: a bill with a figure in the Summary of Claim and no row in AttachmentA
+  P = B.plan(F.readBook([cover([['A1', 2100], ['C2', 300]], 2400), summ([['A1', 2100, 2100], ['C2', 300, 300]]), att({ 'A1/1 A': 2100 })]), BQ, D);
+  eq(P.bills.map(x => [x.bill, x.on, x.rows, x.bq > 0, /no item to load/.test(x.notes.join())]), [['A1', true, 1, true, false], ['C2', true, 0, true, true]], '6: said in the preview');
+
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   eq(html.indexOf(fs.readFileSync(path.join(__dirname, '..', 'src', 'fmbook.js'), 'utf8').trim()) >= 0, true, 'index.html embeds src/fmbook.js verbatim');
   console.log(`t_fmbook: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

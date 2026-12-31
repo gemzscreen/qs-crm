@@ -2,6 +2,19 @@
 
 Generated from the CHANGELOG in `index.html` by `node scripts/version.mjs changelog`. Do not edit by hand.
 
+## v5.54.2 — 2026-12-31
+
+- Fixes for nine errors that a second outside review found in the FM claims, the claim workbook and OCCM pricing. No recorded claim, payment or OCCM changes.
+- Past claims: loading one claim workbook with a bill unticked no longer deletes the item amounts of its other bills. Only the bills ticked are replaced.
+- Loading a workbook: a bill ticked that has no item to load keeps the lines it has in the CRM, and the screen names it. Before, its lines were deleted with no message.
+- Claim workbook and Summary Bill print: the LADs of a building that is not in the claim have their own row on the Summary Bill, so the Cover Letter stays right when Excel calculates again.
+- Check tab: the same work request twice on one claim is named, with the LAD deducted too much. On the same item it is an error, on two items it is something to check. When the list is imported again, each row keeps its own building.
+- Loading a workbook: an item listed for one month of a two-month bill gets no made-up vacant month, and part of an instalment counts as that part, not as a whole one.
+- Check tab: an amount typed with no quantity is compared with the visit record too.
+- The workbook check is kept on a draft or returned claim only. On a claim that went out the result is shown, and the check made before it was sent stays.
+- Lines tab: done filled with required left blank is refused, because it claimed 100%.
+- OCCM pricing: when the costs or all the items are taken out, the total, daywork and net cost that came from the pricing are taken off the register. What you typed in the register stays. Building, scope and deduction are saved before the first item is priced, and a quantity below 0 is refused.
+
 ## v5.54.1 — 2026-12-31
 
 - Fixes for ten errors that an outside review found in the FM claims. No recorded claim, payment or OCCM changes.
