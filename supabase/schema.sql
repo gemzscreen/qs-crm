@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- QS CRM (ARZA SDN BHD) — Supabase database, v5.54.1
+-- QS CRM (ARZA SDN BHD) — Supabase database, v5.54.2
 -- Run the whole file once in Supabase › SQL Editor › New query › Run. Safe to run again (upgrades in place).
 --
 -- Security model
@@ -5872,12 +5872,13 @@ $$;
    amt typed = the amount claimed (work rate = monthly rate for monthly items) */
 -- v5.31.1: the rule stands once in crm_fmlinev, which Postgres can fold into the query that uses it: four years of claims are totalled 20 times faster
 /* an instalment line: the set instalment (or amount / contract months) x number, the last one takes the balance of what was claimed before (earlier months on this and other claims, and before the CRM).
-   v5.54.1: the earlier months of the same claim count too; 0 instalments this month claims nothing, also when a balance is left */
+   v5.54.1: the earlier months of the same claim count too; 0 instalments this month claims nothing, also when a balance is left
+   v5.54.2: parts of an instalment (0.3333 x 3) make a whole one, so the last one still takes the balance */
 create or replace function public.crm_fminstal(i public.fm_items, l public.fm_claim_lines, p_mo int) returns numeric language sql stable security definer set search_path = public as $$
   with iv as (select coalesce(i.inst, round(i.amount / nullif(p_mo, 0), 2), 0) inst),
   pv as (select iv.inst, (select coalesce(sum(coalesce(pl.amt, iv.inst * coalesce(pl.qty, 1))), 0) from fm_claim_lines pl where pl.item_id = i.id and pl.inc and not pl.vacant and pl.period < l.period) + i.inst_prev_amt pamt,
     (select coalesce(sum(coalesce(pl.qty, 1)), 0) from fm_claim_lines pl where pl.item_id = i.id and pl.inc and not pl.vacant and pl.period < l.period) + i.inst_prev_n pn from iv)
-  select case when coalesce(l.qty, 1) <= 0 then 0 when pv.pn + coalesce(l.qty, 1) >= p_mo then greatest(i.amount - pv.pamt, 0) else round(pv.inst * coalesce(l.qty, 1), 2) end from pv
+  select case when coalesce(l.qty, 1) <= 0 then 0 when pv.pn + coalesce(l.qty, 1) >= p_mo - 0.005 then greatest(i.amount - pv.pamt, 0) else round(pv.inst * coalesce(l.qty, 1), 2) end from pv
 $$;
 create or replace function public.crm_fmlinev(i public.fm_items, l public.fm_claim_lines, p_mo int, p_rd boolean) returns table (work_rate numeric, claim numeric) language sql stable as $$
   select case when not l.inc then 0
@@ -6233,6 +6234,9 @@ begin
         raise exception 'Item %: the amount claimed is more than the monthly rate', coalesce(x ->> 'label', x ->> 'item_id'); end if;
       if not bk and coalesce(x ->> 'amt', '') <> '' and it.basis in ('Lump sum', 'Instalment') and it.amount > 0 and replace(x ->> 'amt', ',', '')::numeric > it.amount then
         raise exception 'Item %: the amount claimed is more than the BQ amount (B$%)', coalesce(x ->> 'label', x ->> 'item_id'), crm_m(it.amount); end if;
+      -- v5.54.2: done with no required would claim 100 %. Only looked at when done or required is given, so a line saved that way before can still be opened and corrected
+      if (x ? 'req' or x ? 'act') and it.basis = 'Monthly' and ac is not null and rq is null then
+        raise exception 'Item %: done is %, but required is blank. Fill required too, or clear done for a full month', coalesce(x ->> 'label', x ->> 'item_id'), trim_scale(ac); end if;
       if not bk and it.basis = 'Lump sum' and nullif(x ->> 'qty', '')::numeric > 1 then
         raise exception 'Item %: % %% is more than the whole lump sum (100 %%)', coalesce(x ->> 'label', x ->> 'item_id'), trim_scale(round((x ->> 'qty')::numeric * 100, 2)); end if;
       update fm_claim_lines set inc = coalesce((x ->> 'inc')::boolean, inc), vacant = coalesce((x ->> 'vacant')::boolean, vacant),
@@ -6257,7 +6261,7 @@ begin
 end $$;
 /* import / replace the work-request list (LADs) of a draft claim */
 create or replace function public.crm_fmladimport(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
-declare c fm_claims; me profiles; x jsonb; n int := 0; it fm_items; k text; old jsonb := '{}'; o jsonb; nk int := 0;
+declare c fm_claims; me profiles; x jsonb; n int := 0; it fm_items; k text; old jsonb := '{}'; o jsonb; nk int := 0; seen jsonb := '{}'; w text;
 begin
   select * into c from fm_claims where id = nullif(p ->> 'id', '')::bigint;
   if not found then raise exception 'FM claim not found'; end if;
@@ -6281,14 +6285,16 @@ begin
     if coalesce(x ->> 'ccm_rate', '') = '' and coalesce(x ->> 'item', '') = '' then raise exception 'Row % (%): give the CCM rate or the BQ item', n, x ->> 'wr_no'; end if;
   end loop;
   -- v5.54.1: a work request that is on the list already keeps its building (BQ item), its note and its waiver, unless the new list gives its own
+  -- v5.54.2: a number that is on the list twice (one request on two buildings) keeps each row's own: first with first, second with second
   if coalesce((p ->> 'replace')::boolean, true) then
-    select coalesce(jsonb_object_agg(z.k, z.v), '{}') into old from (select distinct on (upper(btrim(d.wr_no))) upper(btrim(d.wr_no)) k, jsonb_build_object('item_id', d.item_id, 'note', d.note, 'waived', d.waived) v
-      from fm_lads d where d.claim_id = c.id order by upper(btrim(d.wr_no)), (d.item_id is null), d.id) z;
+    select coalesce(jsonb_object_agg(z.k, z.v), '{}') into old from (select upper(btrim(d.wr_no)) || '|' || row_number() over (partition by upper(btrim(d.wr_no)) order by d.id) k, jsonb_build_object('item_id', d.item_id, 'note', d.note, 'waived', d.waived) v
+      from fm_lads d where d.claim_id = c.id) z;
     delete from fm_lads where claim_id = c.id;
   end if;
   for x in select * from jsonb_array_elements(p -> 'rows') loop
     select * into it from fm_items i where i.arza_no = c.arza_no and coalesce(x ->> 'item', '') <> '' and lower(crm_fmitem_label(i)) = lower(btrim(x ->> 'item')) order by i.seq limit 1;
-    o := coalesce(old -> upper(btrim(x ->> 'wr_no')), '{}');
+    w := upper(btrim(x ->> 'wr_no')); seen := seen || jsonb_build_object(w, coalesce((seen ->> w)::int, 0) + 1);
+    o := coalesce(old -> (w || '|' || (seen ->> w)), '{}');
     if (it.id is null and o ->> 'item_id' is not null) or (btrim(coalesce(x ->> 'note', '')) = '' and o ->> 'note' is not null) or (x ->> 'waived' is null and (o ->> 'waived')::boolean) then nk := nk + 1; end if;
     insert into fm_lads (claim_id, wr_no, location, block, room, trade, description, priority, submitted_on, days_given, completed_on, ccm_rate, item_id, waived, note)
       values (c.id, btrim(x ->> 'wr_no'), nullif(btrim(coalesce(x ->> 'location', '')), ''), nullif(btrim(coalesce(x ->> 'block', '')), ''), nullif(btrim(coalesce(x ->> 'room', '')), ''),
@@ -6768,6 +6774,16 @@ begin
         where d.claim_id = c.id and not d.waived and z.amount > 0 and z2.amount > 0 group by k.claim_no order by 1 loop
         f := f || crm_fmf('ladtwice', 'error', 'LADs', r.k || case when r.k = 1 then ' work request is' else ' work requests are' end || ' also charged LADs on Claim No. ' || r.claim_no || ': ' || left(r.lst, 120) || '.', 'Take them off one of the two lists, so the same delay is not deducted twice.', r.a);
       end loop;
+      -- v5.54.2: the same number more than once on this claim. On the same item, or with no building picked, it is one delay deducted twice; on different items it can be one request for two places
+      for r in
+        select z.same, count(*) k, string_agg(z.wr || ' (' || z.n || ' times)', ', ' order by z.wr) lst, sum(z.extra) a from (
+          select upper(btrim(d.wr_no)) wr, count(*) n, count(d.item_id) < count(*) or count(distinct d.item_id) < count(*) same, sum(y.amount) - max(y.amount) extra
+          from fm_lads d left join fm_items i on i.id = d.item_id cross join lateral crm_fmlad(d, c.period, coalesce(t.lad_pct, 15), coalesce(d.ccm_rate, i.rate), coalesce(t.lad_from, 'month')) y
+          where d.claim_id = c.id and not d.waived and y.amount > 0 group by 1 having count(*) > 1) z group by z.same order by z.same desc loop
+        f := f || crm_fmf('ladtwice', case when r.same then 'error' else 'warn' end, 'LADs', r.k || case when r.k = 1 then ' work request is' else ' work requests are' end || ' more than once on this claim'
+            || case when r.same then '' else ', on different BQ items' end || ', and LADs are deducted each time: ' || left(r.lst, 160) || '.',
+          case when r.same then 'Take the repeated row out of the list and import it again, or pick the building of each row on the LADs tab if it is one request for two places.' else 'Check that it is one request for two places. If not, take the repeated row out of the list.' end, r.a);
+      end loop;
     end if;
     -- what the prints will miss
     select count(*), sum(h_gross) into n, am from fm_claims h where arza_no = c.arza_no and history and status <> 'Draft' and claim_no < c.claim_no and not exists (select 1 from fm_hist_lines z where z.claim_id = h.id);
@@ -6784,7 +6800,8 @@ begin
   if not c.history and (coalesce(t.visit_bills, '{}') <> '{}' or exists (select 1 from fm_visits where arza_no = c.arza_no)) then
     for r in
       with st as materialized (select * from crm_fmvisitstat(c.arza_no, per, ids)),
-      z as (select i.bill, i.seq, crm_fmitem_label(i) lab, st.*, l.period pm, case when i.basis = 'Monthly' then case when i.rate > 0 then v.claim / i.rate else 0 end else coalesce(l.qty, 0) end q, i.basis, v.claim cl,
+      z as (select i.bill, i.seq, crm_fmitem_label(i) lab, st.*, l.period pm, case when i.basis = 'Monthly' then case when i.rate > 0 then v.claim / i.rate else 0 end
+                when coalesce(l.qty, 0) = 0 and l.amt is not null then crm_fmhistq(i, l.amt) else coalesce(l.qty, 0) end q, i.basis, v.claim cl,   -- v5.54.2: an amount typed with no quantity stands for amount / rate
               case when st.areq > 0 then st.att / st.areq when i.basis = 'Monthly' then st.done / coalesce(nullif(st.need, 0), 1) else st.done / coalesce(nullif(st.need, 0), 1) end have
             from fm_claim_lines l join fm_items i on i.id = l.item_id cross join lateral crm_fmline(i, l) v join st on st.item_id = l.item_id and st.period = l.period
             where l.claim_id = c.id and l.inc and not l.vacant and v.claim > 0 and i.basis in ('Monthly', 'Quantity')),
@@ -6917,13 +6934,14 @@ begin
   perform crm_fmneed(c.arza_no, 'read');
   return crm_fmcheckcalc(c.id);
 end $$;
-/* keep the result of the workbook check on the claim (or clear it) */
+/* keep the result of the workbook check on the claim (or clear it). v5.54.2: only while the claim is a draft or returned; what was checked before it went out stays as it was */
 create or replace function public.crm_fmcheckbook(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
 declare c fm_claims; me profiles; x jsonb; k text;
 begin
   select * into c from fm_claims where id = nullif(p ->> 'id', '')::bigint;
   if not found then raise exception 'FM claim not found'; end if;
   me := crm_fmneed(c.arza_no, 'write');
+  if c.status not in ('Draft', 'Returned') then raise exception 'Claim No. % is %: a workbook check is kept on a draft or returned claim only. Reload the page to see the result of a file without keeping it', c.claim_no, lower(c.status); end if;
   if coalesce((p ->> 'clear')::boolean, false) then update fm_claims set book_check = null, updated_at = now(), updated_by = me.id where id = c.id; return crm_out(crm_fmcheckcalc(c.id)); end if;
   if jsonb_typeof(p -> 'findings') <> 'array' or p -> 'findings' is null then raise exception 'findings must be a list'; end if;
   if jsonb_array_length(p -> 'findings') > 200 then raise exception 'Too many findings (max 200)'; end if;
@@ -6990,9 +7008,10 @@ begin
     'wo', coalesce((select jsonb_agg(jsonb_build_object('claim_no', k.claim_no, 'period', to_char(k.period, 'YYYY-MM'), 'status', k.status, 'gross', k.gross, 'retention', k.retention) order by k.period, k.claim_no) from claims k where k.arza_no = v_no and coalesce(k.source, '') <> 'fm'), '[]'),
     'can', jsonb_build_object('write', crm_project_ok(v_no, 'write') and crm_can(me.role, 'project', 'claim')));
 end $$;
-/* item amounts of the past claims: the whole list replaces what was loaded before; {clear:true} takes it off. The totals of the claims never change */
+/* item amounts of the past claims: the whole list replaces what was loaded before; {clear:true} takes it off. The totals of the claims never change.
+   {only:true, bills:[...]} = one claim workbook: replaces these bills on the claims in the file, the other bills stay (v5.54.2). With no bills given (a page opened before the update): the bills of the items in the file */
 create or replace function public.crm_fmhist(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
-declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles := crm_fmneed(v_no, 'write'); n int; bad text;
+declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles := crm_fmneed(v_no, 'write'); n int; bad text; one boolean := coalesce((p ->> 'only')::boolean, false); bl text[];
 begin
   if coalesce((p ->> 'clear')::boolean, false) then
     delete from fm_hist_lines where claim_id in (select id from fm_claims where arza_no = v_no);
@@ -7009,18 +7028,26 @@ begin
   select x ->> 1 into bad from jsonb_array_elements(p -> 'cells') x where not exists (select 1 from fm_items i where i.arza_no = v_no and i.id = (x ->> 1)::bigint) limit 1;
   if bad is not null then raise exception 'BQ item % is not in this FM BQ', bad; end if;
   -- v5.28.0: only = the claims in the file (one claim workbook); without it the whole 5-year workbook replaces everything
-  delete from fm_hist_lines where claim_id in (select id from fm_claims k where k.arza_no = v_no and (not coalesce((p ->> 'only')::boolean, false) or k.claim_no in (select (x ->> 0)::int from jsonb_array_elements(p -> 'cells') x)));
+  if one then
+    bl := crm_fmbills(v_no, p -> 'bills');
+    if bl is null then select array_agg(distinct i.bill) into bl from jsonb_array_elements(p -> 'cells') x join fm_items i on i.id = (x ->> 1)::bigint; end if;
+    select x ->> 1 into bad from jsonb_array_elements(p -> 'cells') x join fm_items i on i.id = (x ->> 1)::bigint where not i.bill = any (bl) limit 1;
+    if bad is not null then raise exception 'BQ item % is not in the bills picked', bad; end if;
+    delete from fm_hist_lines h using fm_claims k, fm_items i where k.id = h.claim_id and i.id = h.item_id and k.arza_no = v_no and i.bill = any (bl) and k.claim_no in (select (x ->> 0)::int from jsonb_array_elements(p -> 'cells') x);
+  else
+    delete from fm_hist_lines where claim_id in (select id from fm_claims k where k.arza_no = v_no);
+  end if;
   insert into fm_hist_lines (claim_id, item_id, period, amt)
     select k.id, (x ->> 1)::bigint, ((x ->> 2) || '-01')::date, sum(round((x ->> 3)::numeric, 2)) from jsonb_array_elements(p -> 'cells') x join fm_claims k on k.arza_no = v_no and k.claim_no = (x ->> 0)::int group by 1, 2, 3;
   get diagnostics n = row_count;
-  perform crm_log('project', v_no, 'FM past claims: ' || n || ' item amounts loaded from ' || left(coalesce(p ->> 'file', 'a workbook'), 120));
+  perform crm_log('project', v_no, 'FM past claims: ' || n || ' item amounts loaded from ' || left(coalesce(p ->> 'file', 'a workbook'), 120) || case when one then ', bills ' || array_to_string(bl, ', ') else '' end);
   return crm_out(jsonb_build_object('n', n, 'claims', (select jsonb_agg(jsonb_build_object('claim_no', k.claim_no, 'gross', k.h_gross, 'items', (select sum(h.amt) from fm_hist_lines h where h.claim_id = k.id)) order by k.claim_no)
     from fm_claims k where k.arza_no = v_no and k.history)));
 end $$;
 /* v5.28.0: a claim workbook -> the lines of a monthly claim. The claim is started if it is not in the CRM yet; a draft or returned claim gets the lines of these bills replaced
-   (other bills stay). Only bills, items, months and amounts of the file; the file itself is not kept. {arza_no, claim_no, period, bills:[...], file, lines:[{item_id, period, vacant, qty, amt, note}]} */
+   (other bills stay). v5.54.2: a bill picked with no line in the list keeps the lines it has, and 'skipped' names it. Only bills, items, months and amounts of the file; the file itself is not kept. {arza_no, claim_no, period, bills:[...], file, lines:[{item_id, period, vacant, qty, amt, note}]} */
 create or replace function public.crm_fmclaimbook(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public set timezone to 'Asia/Brunei' as $$
-declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles := crm_fmneed(v_no, 'write'); c fm_claims; bl text[]; bad text; g0 numeric; j jsonb; isnew boolean := false; v_file text := left(coalesce(nullif(btrim(p ->> 'file'), ''), 'a workbook'), 120);
+declare v_no text := upper(btrim(coalesce(p ->> 'arza_no', ''))); me profiles := crm_fmneed(v_no, 'write'); c fm_claims; bl text[]; bad text; g0 numeric; j jsonb; isnew boolean := false; sk text[]; v_file text := left(coalesce(nullif(btrim(p ->> 'file'), ''), 'a workbook'), 120);
 begin
   if coalesce(p ->> 'claim_no', '') !~ '^\d{1,3}$' then raise exception 'Claim no. must be a whole number'; end if;
   if coalesce(p ->> 'period', '') !~ '^\d{4}-(0[1-9]|1[0-2])$' then raise exception 'Claim month must be YYYY-MM'; end if;
@@ -7034,6 +7061,8 @@ begin
   if bad is not null then raise exception 'BQ item % is not in the bills picked', bad; end if;
   select x ->> 'period' into bad from jsonb_array_elements(p -> 'lines') x where ((x ->> 'period') || '-01')::date > crm_today() limit 1;
   if bad is not null then raise exception 'A claim cannot cover a month that has not started'; end if;
+  select array_agg(b order by b) into sk from unnest(bl) b where not exists (select 1 from jsonb_array_elements(p -> 'lines') x join fm_items i on i.id = (x ->> 'item_id')::bigint where i.bill = b);
+  if sk is not null then select array_agg(b order by b) into bl from unnest(bl) b where not b = any (sk); end if;
   select * into c from fm_claims where arza_no = v_no and claim_no = (p ->> 'claim_no')::int for update;
   if found then
     if c.history then raise exception 'Claim No. % is recorded as totals only: load its item amounts instead', c.claim_no; end if;
@@ -7055,9 +7084,9 @@ begin
   update fm_claims set book_check = null, updated_at = now(), updated_by = me.id where id = c.id;
   j := crm_fmclaimj((select z from fm_claims z where z.id = c.id));
   insert into fm_claim_events (claim_id, on_date, step, rev, amount, note, by_id, by_name) values (c.id, crm_today(), 'Lines from the workbook', c.rev, (j -> 'tot' ->> 'gross')::numeric,
-    v_file || ': bills ' || array_to_string(bl, ', ') || case when isnew then '' else ', gross before B$' || crm_m(g0) end, me.id, crm_actor());
+    v_file || ': bills ' || array_to_string(bl, ', ') || coalesce(' (nothing to load for ' || array_to_string(sk, ', ') || ')', '') || case when isnew then '' else ', gross before B$' || crm_m(g0) end, me.id, crm_actor());
   perform crm_log('project', v_no, 'FM Claim No. ' || c.claim_no || ': ' || jsonb_array_length(p -> 'lines') || ' lines of ' || array_to_string(bl, ', ') || ' loaded from ' || v_file || ', gross B$' || crm_m((j -> 'tot' ->> 'gross')::numeric));
-  return crm_out(j || jsonb_build_object('is_new', isnew, 'gross_before', g0));
+  return crm_out(j || jsonb_build_object('is_new', isnew, 'gross_before', g0, 'skipped', coalesce(to_jsonb(sk), '[]'::jsonb)));
 end $$;
 /* delete a draft (or, admin, a past claim) */
 create or replace function public.crm_fmclaimdelete(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public as $$
@@ -8024,10 +8053,11 @@ begin
       and not exists (select 1 from unnest(w) x where strpos(lower(s.item_id || ' ' || s.description || ' ' || coalesce(s.page, '')), x) = 0)
       order by (lower(s.item_id) = q) desc, (lower(s.item_id) like q || '%') desc, s.id limit lim) s), '[]');
 end $$;
-/* save the pricing (header + all lines, replaced in one go); totals go to the register through crm_occmsave */
+/* save the pricing (header + all lines, replaced in one go); totals go to the register through crm_occmsave.
+   v5.54.2: a figure is taken off the register when the pricing no longer has it, but only when it came from the pricing: a net cost or total typed by hand in the register stays */
 create or replace function public.crm_occmprice(p jsonb default '{}') returns jsonb language plpgsql security definer set search_path = public set timezone to 'Asia/Brunei' as $$
 declare o occm := crm_occm_need(nullif(p ->> 'id', '')::bigint, 'write'); me profiles := crm_fmneed(o.arza_no, 'write'); h jsonb := coalesce(p -> 'header', '{}');
-  L jsonb := coalesce(p -> 'lines', '[]'); x jsonb; y jsonb; i int := 0; j int; lid bigint; k text; t jsonb; f jsonb; num text := '^\d{1,12}(\.\d{1,4})?$'; v_sor bigint; nh int := 0; ni int := 0;
+  L jsonb := coalesce(p -> 'lines', '[]'); x jsonb; y jsonb; i int := 0; j int; lid bigint; k text; t jsonb; f jsonb; num text := '^\d{1,12}(\.\d{1,4})?$'; v_sor bigint; nh int := 0; ni int := 0; t0 jsonb := crm_occm_ptot(o.id);   -- t0 = the pricing before this save
 begin
   if crm_occm_rank(o.status) >= 2 and me.role <> 'admin' then raise exception '% is approved - its pricing is locked', o.ref_no; end if;
   if o.status in ('Superseded', 'Cancelled', 'Closed') then raise exception '% is % - reopen it first', o.ref_no, lower(o.status); end if;
@@ -8100,6 +8130,7 @@ begin
           nullif(replace(coalesce(y ->> 'w', ''), ',', ''), '')::numeric, nullif(replace(coalesce(y ->> 'h', ''), ',', ''), '')::numeric, nullif(replace(coalesce(y ->> 'result', ''), ',', ''), '')::numeric,
           nullif(btrim(coalesce(y ->> 'note', '')), ''));
     end loop;
+    if crm_occm_lqty(lid) < 0 then raise exception 'Line % (%): the quantity comes to %. A deduction in Qty Calc cannot be more than what it is taken from', i, coalesce(x ->> 'no', left(btrim(x ->> 'description'), 40)), crm_occm_lqty(lid); end if;
     j := 0;
     for y in select * from jsonb_array_elements(coalesce(x -> 'quotes', '[]')) loop
       j := j + 1;
@@ -8110,15 +8141,19 @@ begin
     end loop;
   end loop;
   -- the register follows the pricing (same checks, locks and work-order sync as an edit)
+  t := crm_occm_ptot(o.id); f := '{}';
   if ni > 0 then
-    t := crm_occm_ptot(o.id);
     f := jsonb_build_object('total', (t ->> 'measured')::numeric::text, 'daywork', case when (t ->> 'daywork')::numeric > 0 then (t ->> 'daywork')::numeric::text else '' end);
     if t ->> 'cost' is not null then f := f || jsonb_build_object('net_cost', (t ->> 'cost')); end if;
-    if coalesce(h ->> 'deduct_pct', '') <> '' then f := f || jsonb_build_object('deduct_pct', h ->> 'deduct_pct'); end if;
-    if coalesce(btrim(h ->> 'building'), '') <> '' then f := f || jsonb_build_object('building', h ->> 'building'); end if;
-    if coalesce(btrim(h ->> 'scope'), '') <> '' then f := f || jsonb_build_object('scope', h ->> 'scope'); end if;
-    perform crm_occmsave(jsonb_build_object('id', o.id, 'fields', f));
+  elsif (t0 ->> 'items')::int > 0 then   -- every item was taken out
+    if o.total = (t0 ->> 'measured')::numeric then f := f || '{"total":""}'; end if;
+    if o.daywork = (t0 ->> 'daywork')::numeric then f := f || '{"daywork":""}'; end if;
   end if;
+  if not f ? 'net_cost' and o.net_cost = (t0 ->> 'cost')::numeric then f := f || jsonb_build_object('net_cost', coalesce(t ->> 'cost', '')); end if;
+  if coalesce(h ->> 'deduct_pct', '') <> '' then f := f || jsonb_build_object('deduct_pct', h ->> 'deduct_pct'); end if;
+  if coalesce(btrim(h ->> 'building'), '') <> '' then f := f || jsonb_build_object('building', h ->> 'building'); end if;
+  if coalesce(btrim(h ->> 'scope'), '') <> '' then f := f || jsonb_build_object('scope', h ->> 'scope'); end if;
+  if f <> '{}' then perform crm_occmsave(jsonb_build_object('id', o.id, 'fields', f)); end if;
   perform crm_log('project', o.arza_no, 'OCCM ' || o.ref_no || ' priced: ' || ni || ' item' || case when ni = 1 then '' else 's' end || ', ' || nh || ' heading' || case when nh = 1 then '' else 's' end
     || coalesce(', B$' || crm_m((crm_occm_ptot(o.id) ->> 'measured')::numeric), ''));
   return crm_out(crm_occmpricing(jsonb_build_object('id', o.id)));

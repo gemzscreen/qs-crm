@@ -1,5 +1,5 @@
 #!/bin/bash
-# Local database test: fresh database -> Supabase stub -> schema.sql twice (must be re-runnable) -> t_proc.sql -> t_roles.sql (v4.0) -> t_projects.sql (v4.1) -> t_term.sql (v4.2) -> t_prog.sql (v4.3) -> t_qty.sql (v4.4) -> t_po.sql (v4.4.1) -> t_val.sql (v4.5.0) -> t_cost.sql (v4.5.1) -> t_fm.sql (v4.6.0) ... -> t_pricing.sql (v5.0.0) -> t_buildups.sql (v5.1.0) -> t_tender_analysis.sql (v5.2.0) -> t_estimate.sql (v5.3.0) ... -> t_audit.sql (v5.10.0) -> t_capture.sql (v5.11.0) -> t_bm.sql (v5.16.0) -> t_learn.sql (v5.18.0) ... -> t_client_sor.sql (v5.40.0) -> t_classrule.sql (v5.42.0) -> t_bugs.sql (v5.43.0) -> t_bench.sql (v5.45.0) -> t_docs.sql (v5.46.0) -> t_measure.sql (v5.47.0) -> t_site.sql (v5.48.0) -> t_fast.sql (v5.49.0) -> t_ppm.sql (v5.50.0) -> t_supauto.sql (v5.52.0) -> t_find.sql (v5.53.0); t_fm_claimfix.sql (v5.54.1) after the visit tests
+# Local database test: fresh database -> Supabase stub -> schema.sql twice (must be re-runnable) -> t_proc.sql -> t_roles.sql (v4.0) -> t_projects.sql (v4.1) -> t_term.sql (v4.2) -> t_prog.sql (v4.3) -> t_qty.sql (v4.4) -> t_po.sql (v4.4.1) -> t_val.sql (v4.5.0) -> t_cost.sql (v4.5.1) -> t_fm.sql (v4.6.0) ... -> t_pricing.sql (v5.0.0) -> t_buildups.sql (v5.1.0) -> t_tender_analysis.sql (v5.2.0) -> t_estimate.sql (v5.3.0) ... -> t_audit.sql (v5.10.0) -> t_capture.sql (v5.11.0) -> t_bm.sql (v5.16.0) -> t_learn.sql (v5.18.0) ... -> t_client_sor.sql (v5.40.0) -> t_classrule.sql (v5.42.0) -> t_bugs.sql (v5.43.0) -> t_bench.sql (v5.45.0) -> t_docs.sql (v5.46.0) -> t_measure.sql (v5.47.0) -> t_site.sql (v5.48.0) -> t_fast.sql (v5.49.0) -> t_ppm.sql (v5.50.0) -> t_supauto.sql (v5.52.0) -> t_find.sql (v5.53.0); t_fm_claimfix.sql (v5.54.1) and t_claimfix2.sql (v5.54.2) after the visit tests
 #   PGHOST=/tmp/pg PGPORT=5433 PGUSER=postgres bash test/db/run.sh
 set -eo pipefail
 cd "$(dirname "$0")/../.."
@@ -56,6 +56,8 @@ psql -q -v ON_ERROR_STOP=1 -d $DB -f test/db/t_fm_visits.sql 2>&1 >/dev/null | s
 echo "test/db/t_fm_visits.sql: $(grep -c "^select pg_temp\.\(ok\|err\)" test/db/t_fm_visits.sql) checks passed"
 psql -q -v ON_ERROR_STOP=1 -d $DB -f test/db/t_fm_claimfix.sql 2>&1 >/dev/null | sed "s/^psql:[^ ]* NOTICE:  //"
 echo "test/db/t_fm_claimfix.sql: $(grep -c "^select pg_temp\.\(ok\|err\)" test/db/t_fm_claimfix.sql) checks passed"
+psql -q -v ON_ERROR_STOP=1 -d $DB -f test/db/t_claimfix2.sql 2>&1 >/dev/null | sed "s/^psql:[^ ]* NOTICE:  //"
+echo "test/db/t_claimfix2.sql: $(grep -c "^select pg_temp\.\(ok\|err\)" test/db/t_claimfix2.sql) checks passed"
 psql -q -v ON_ERROR_STOP=1 -d $DB -f test/db/t_pjdash.sql 2>&1 >/dev/null | sed "s/^psql:[^ ]* NOTICE:  //"
 echo "test/db/t_pjdash.sql: $(grep -c "^select pg_temp\.\(ok\|err\)" test/db/t_pjdash.sql) checks passed"
 psql -q -v ON_ERROR_STOP=1 -d $DB -f test/db/t_tprep.sql 2>&1 >/dev/null | sed "s/^psql:[^ ]* NOTICE:  //"
