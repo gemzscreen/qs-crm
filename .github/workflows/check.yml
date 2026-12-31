@@ -61,6 +61,8 @@ jobs:
         run: node test/t_visits.js
       - name: OCCM method statement and programme
         run: node test/t_occmplan.js
+      - name: OCCM pricing - the Excel proposal calculated again, revision comparison
+        run: node test/t_occmxl.js
       - name: Monthly FM pack
         run: node test/t_fmpack.js
       - name: Unit tests (projects dashboard)
